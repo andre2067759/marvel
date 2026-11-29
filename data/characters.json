@@ -1,0 +1,10 @@
+{
+  "universe": "Marvel-inspired multiverse",
+  "note": "Original companion archetypes for the playable prototype; licensed character likenesses and artwork are not included.",
+  "characters": [
+    {"id":"crimson_web","name":"Ragno Cremisi","role":"Assaltatore","rarity":"Raro","recruitable":true},
+    {"id":"redeemed_sentinel","name":"Sentinella redenta","role":"Difensore","rarity":"Non comune","recruitable":true},
+    {"id":"star_oracle","name":"Oracolo stellare","role":"Supporto","rarity":"Epico","recruitable":true},
+    {"id":"void_archon","name":"Arconte del Vuoto","role":"Boss","rarity":"Leggendario","recruitable":false}
+  ]
+}
