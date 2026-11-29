@@ -1,0 +1,11 @@
+{
+  "rarities": ["Comune","Non comune","Raro","Epico","Leggendario","Mitico"],
+  "equipment_slots": ["Arma","Armatura","Guanti","Stivali","Artefatto"],
+  "items": [
+    {"id":"medkit","name":"Kit medico","type":"consumable","rarity":"Comune","value":45},
+    {"id":"quantum_core","name":"Nucleo quantico","type":"artifact","rarity":"Epico","value":15},
+    {"id":"riftsteel","name":"Lama in Riftsteel","type":"weapon","rarity":"Raro","value":8},
+    {"id":"aegis","name":"Corazza Aegis","type":"armor","rarity":"Epico","value":12}
+  ],
+  "recipes": [{"id":"catalyst","requires":{"quantum_shard":2},"cost":40,"result":"Catalizzatore quantico"}]
+}
