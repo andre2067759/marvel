@@ -657,18 +657,38 @@ func show_journal() -> void:
 
 func show_saves() -> void:
 	_clear("GESTIONE SALVATAGGI")
-	for slot in range(1,4):
-		var n := slot
-		var exists := GameState.slot_exists(n)
-		_button("Slot %d — %s | SALVA" % [n,"presente" if exists else "vuoto"], func():
-			GameState.save_slot(n)
-			show_saves())
-		_button("Carica slot %d" % n, func():
-			if GameState.load_slot(n): show_hub()
-			else: _label("Slot vuoto o non valido."))
-	_button("Esporta backup JSON nello spazio utente", func():
-		var ok := GameState.save_slot(9)
-		_label("Backup locale creato." if ok else "Errore durante il backup."))
+	_label("Otto slot manuali e uno slot dedicato al backup. Se un file si danneggia, il gioco prova automaticamente la copia di sicurezza.",16)
+	for slot in range(1, 9):
+		var slot_number: int = slot
+		var exists: bool = GameState.slot_exists(slot_number)
+		_section("SLOT %d — %s" % [slot_number, "DATI PRESENTI" if exists else "VUOTO"])
+		var save_button := _button("Salva partita nello slot %d" % slot_number, _save_game_slot.bind(slot_number))
+		save_button.disabled = GameState.player.is_empty()
+		var load_button := _button("Carica slot %d" % slot_number, _load_game_slot.bind(slot_number))
+		load_button.disabled = not exists
+	_section("BACKUP DI SICUREZZA")
+	var backup_exists: bool = GameState.slot_exists(9)
+	_label("Slot 9 — " + ("backup disponibile" if backup_exists else "nessun backup creato"))
+	var backup_button := _button("Crea / aggiorna backup", _save_game_slot.bind(9))
+	backup_button.disabled = GameState.player.is_empty()
+	var restore_button := _button("Ripristina backup", _load_game_slot.bind(9))
+	restore_button.disabled = not backup_exists
+	_button("Torna alla centrale", show_hub)
+
+func _save_game_slot(slot_number: int) -> void:
+	if GameState.save_slot(slot_number):
+		GameState.add_log("Salvataggio completato nello slot %d." % slot_number)
+	else:
+		GameState.add_log("Errore: impossibile salvare nello slot %d." % slot_number)
+	show_saves()
+
+func _load_game_slot(slot_number: int) -> void:
+	if GameState.load_slot(slot_number):
+		GameState.add_log("Partita caricata dallo slot %d." % slot_number)
+		show_hub()
+	else:
+		GameState.add_log("Slot %d vuoto o non valido." % slot_number)
+		show_saves()
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and page != "menu":
