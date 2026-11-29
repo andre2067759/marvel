@@ -470,6 +470,13 @@ func _investigate_dimension(destination: String) -> void:
 	GameState.credits += 25
 	GameState.add_item("data_fragment","Frammento dati","Non comune","material")
 	GameState.add_log("Hai recuperato un frammento di dati dimensionali in " + destination + ".")
+	var all_dimensions_investigated: bool = true
+	for dimension_name in ["New York — Terra-616","Asgard — I Nove Regni","Knowhere — Orlo Cosmico","K'un-Lun — Dimensione Mistica","La Zona Negativa","Il Nexus del Vuoto"]:
+		if not bool(GameState.world_flags.get("investigated_" + dimension_name, false)):
+			all_dimensions_investigated = false
+			break
+	if all_dimensions_investigated:
+		GameState.unlock_achievement("Cartografo del multiverso")
 	_autosave_progress()
 	show_world()
 
@@ -590,6 +597,8 @@ func _recruit_catalog_companion(companion_id: String) -> void:
 			"role":str(character.get("role", "Assaltatore")),"level":int(character.get("level", 1)),
 			"loyalty":int(character.get("loyalty", 50)),"bond":0,"hp":int(character.get("hp", 100))}
 		GameState.roster.append(ally)
+		if GameState.roster.size() >= 3:
+			GameState.unlock_achievement("Squadra d'élite")
 		if GameState.active_companion_id.is_empty():
 			GameState.active_companion_id = companion_id
 		GameState.add_log(str(character.get("name", "Un eroe")) + " si è unito alla squadra.")
@@ -666,6 +675,8 @@ func _craft_recipe(recipe_id: String) -> void:
 		"void_seal":
 			GameState.add_item("void_seal","Sigillo del Vuoto","Leggendario","artifact",1,8,0,8)
 	GameState.add_log("Creazione completata: " + recipe_id + ".")
+	GameState.unlock_achievement("Artigiano dimensionale")
+	_autosave_progress()
 	show_inventory()
 
 func _equip_inventory_item(item_id: String) -> void:
@@ -841,8 +852,7 @@ func _choose_nucleus(owner: String) -> void:
 			quest["status"] = "completata"
 	GameState.gain_xp(80)
 	GameState.reputation += 10
-	if not GameState.achievements.has("Prima frattura"):
-		GameState.achievements.append("Prima frattura")
+	GameState.unlock_achievement("Prima frattura")
 	GameState.quests.append({"id":"fractured_realities","name":"Realtà spezzate","description":"Le fratture si propagano tra Asgard e Knowhere. Una scelta determinerà chi potrai salvare.","status":"active","step":0,"steps":["Raggiungi Asgard e stabilizza il portale","Esplora Knowhere e recupera le coordinate","Affronta il predone dimensionale","Decidi il destino del rifugio"]})
 	GameState.add_log("Missione completata: Un segnale dall'impossibile.")
 	_autosave_progress()
@@ -890,8 +900,7 @@ func _choose_ending(ending: String) -> void:
 		if str(quest.get("id", "")) == "last_singularity":
 			quest["status"] = "completata"
 	GameState.gain_xp(300)
-	if not GameState.achievements.has(str(GameState.world_flags["final_ending"])):
-		GameState.achievements.append(str(GameState.world_flags["final_ending"]))
+	GameState.unlock_achievement(str(GameState.world_flags["final_ending"]))
 	GameState.add_log("Il multiverso ricorderà la tua scelta: " + str(GameState.world_flags["final_ending"]) + ".")
 	_autosave_progress()
 	show_quests()
