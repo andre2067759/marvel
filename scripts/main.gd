@@ -279,7 +279,11 @@ func _render_combat(state: Dictionary) -> void:
 	_label("EROE: %s  •  COMBO x%d" % [p.name,state.combo],18)
 	if not GameState.roster.is_empty():
 		var active_ally: Dictionary = GameState.roster[0]
-		_label("ALLEATO IN COMBATTIMENTO: %s • Lealtà %d" % [active_ally.get("name", "Alleato"), active_ally.get("loyalty", 0)],15)
+		for candidate in GameState.roster:
+			if str(candidate.get("id", "")) == GameState.active_companion_id:
+				active_ally = candidate
+				break
+		_label("ALLEATO IN COMBATTIMENTO: %s • %s • Lealtà %d" % [active_ally.get("name", "Alleato"), active_ally.get("role", "Alleato"), active_ally.get("loyalty", 0)],15)
 	_add_stat_bar("SALUTE", int(p.hp), int(p.max_hp), Color("#22c55e"))
 	_add_stat_bar("ENERGIA", int(p.energy), int(p.max_energy), Color("#38bdf8"))
 	var effects: Array = []
@@ -377,31 +381,80 @@ func _investigate_dimension(destination: String) -> void:
 
 func show_team() -> void:
 	_clear("SQUADRA E RELAZIONI")
+	_label("Scegli un compagno attivo: ogni ruolo offre un supporto tattico diverso durante i combattimenti.",16)
 	for ally in GameState.roster:
-		_label("%s — %s | Lv.%d | Lealtà %d | Legame %d" % [ally.name,ally.role,ally.level,ally.loyalty,ally.bond],18)
-		var who = ally
-		_button("Parla con "+ally.name, func():
-			who.bond += 5
-			who.loyalty = mini(100,who.loyalty+3)
-			GameState.add_log("Hai rafforzato il legame con "+who.name+".")
-			show_team())
-	var sentinel_owned: bool = false
-	for ally in GameState.roster:
-		if str(ally.get("id", "")) == "sentinel_ally":
-			sentinel_owned = true
-	var recruit_button := _button("Recluta sentinella redenta (100 crediti)", _recruit_sentinel)
-	recruit_button.disabled = sentinel_owned or GameState.roster.size() >= 5 or GameState.credits < 100
+		var ally_id: String = str(ally.get("id", ""))
+		var is_active: bool = ally_id == GameState.active_companion_id
+		_section(("★ ATTIVO — " if is_active else "") + str(ally.get("name", "Alleato")))
+		_label("%s | Lv.%d | Lealtà %d | Legame %d" % [ally.get("role", "Alleato"),ally.get("level", 1),ally.get("loyalty", 0),ally.get("bond", 0)])
+		if not is_active:
+			_button("Assegna come compagno attivo", _select_active_companion.bind(ally_id))
+		var talk_button := _button("Parla e rafforza il legame", _talk_to_companion.bind(ally_id))
+		talk_button.disabled = int(ally.get("loyalty", 0)) >= 100 and int(ally.get("bond", 0)) >= 100
+	_section("EROI RECLUTABILI")
+	var catalog: Array = _load_character_catalog()
+	var recruitable_count: int = 0
+	for character in catalog:
+		if not bool(character.get("recruitable", false)) or _is_companion_recruited(str(character.get("id", ""))):
+			continue
+		recruitable_count += 1
+		_label("%s — %s | %s | %d crediti" % [character.get("name", "Eroe"),character.get("role", "Alleato"),character.get("rarity", "Comune"),character.get("cost", 0)])
+		_label(str(character.get("description", "")),14)
+		var recruit_button := _button("Recluta " + str(character.get("name", "Eroe")), _recruit_catalog_companion.bind(str(character.get("id", ""))))
+		recruit_button.disabled = GameState.credits < int(character.get("cost", 0)) or GameState.roster.size() >= 5
+	if recruitable_count == 0:
+		_label("Hai già reclutato tutti gli eroi disponibili.")
+	_button("Torna alla centrale", show_hub)
 
-func _recruit_sentinel() -> void:
-	if GameState.credits < 100 or GameState.roster.size() >= 5:
-		return
+func _load_character_catalog() -> Array:
+	var file := FileAccess.open("res://data/characters.json", FileAccess.READ)
+	if file == null:
+		return []
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("characters", [])) != TYPE_ARRAY:
+		return []
+	return parsed.get("characters", [])
+
+func _is_companion_recruited(companion_id: String) -> bool:
 	for ally in GameState.roster:
-		if str(ally.get("id", "")) == "sentinel_ally":
-			return
-	GameState.credits -= 100
-	GameState.roster.append({"id":"sentinel_ally","name":"Sentinella redenta","role":"Difensore","level":1,"loyalty":40,"bond":0,"hp":120})
-	GameState.add_log("La Sentinella redenta si è unita alla squadra.")
+		if str(ally.get("id", "")) == companion_id:
+			return true
+	return false
+
+func _select_active_companion(companion_id: String) -> void:
+	if GameState.set_active_companion(companion_id):
+		show_team()
+
+func _talk_to_companion(companion_id: String) -> void:
+	for ally in GameState.roster:
+		if str(ally.get("id", "")) != companion_id:
+			continue
+		ally["bond"] = mini(100, int(ally.get("bond", 0)) + 5)
+		ally["loyalty"] = mini(100, int(ally.get("loyalty", 0)) + 3)
+		GameState.add_log("Hai rafforzato il legame con " + str(ally.get("name", "il compagno")) + ".")
+		break
 	show_team()
+
+func _recruit_catalog_companion(companion_id: String) -> void:
+	if GameState.roster.size() >= 5 or _is_companion_recruited(companion_id):
+		return
+	for character in _load_character_catalog():
+		if str(character.get("id", "")) != companion_id or not bool(character.get("recruitable", false)):
+			continue
+		var cost: int = int(character.get("cost", 0))
+		if GameState.credits < cost:
+			return
+		GameState.credits -= cost
+		var ally := {"id":companion_id,"name":str(character.get("name", "Alleato")),
+			"role":str(character.get("role", "Assaltatore")),"level":int(character.get("level", 1)),
+			"loyalty":int(character.get("loyalty", 50)),"bond":0,"hp":int(character.get("hp", 100))}
+		GameState.roster.append(ally)
+		if GameState.active_companion_id.is_empty():
+			GameState.active_companion_id = companion_id
+		GameState.add_log(str(character.get("name", "Un eroe")) + " si è unito alla squadra.")
+		show_team()
+		return
 
 func show_inventory() -> void:
 	_clear("INVENTARIO / MERCATO")
