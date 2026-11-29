@@ -50,7 +50,15 @@ func _ready() -> void:
 	if int(engine.enemy.get("max_hp", 0)) <= 180:
 		_fail("La difficoltà Leggendaria non aumenta la salute nemica.")
 		return
-	print("QA PASS: origini, equipaggiamento, abilità, salvataggi e difficoltà.")
+	GameState.start_new_game("Defeat QA", "Esperimento", "Energia cosmica", "Normale")
+	engine.begin(GameState.player, false)
+	engine.enemy["attack"] = 1000
+	var credits_before: int = GameState.credits
+	engine.use_action("basic")
+	if not engine.finished or int(GameState.player.get("hp", 0)) <= 0 or GameState.credits >= credits_before:
+		_fail("Il recupero dopo la sconfitta non funziona.")
+		return
+	print("QA PASS: origini, equipaggiamento, poteri, compagni, salvataggi, difficoltà e recupero.")
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
