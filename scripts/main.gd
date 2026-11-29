@@ -289,7 +289,7 @@ func _dimension_art_path(dimension: String) -> String:
 		return "res://assets/dimension_nexus.svg"
 	return "res://assets/dimension_new_york.svg"
 
-func _play_intro_cinematic() -> void:
+func _play_cinematic_art(asset_path: String, title: String, duration: float = 2.2) -> void:
 	var cinematic_layer := CanvasLayer.new()
 	cinematic_layer.layer = 20
 	add_child(cinematic_layer)
@@ -305,7 +305,7 @@ func _play_intro_cinematic() -> void:
 	center.add_theme_constant_override("separation", 14)
 	shade.add_child(center)
 	var cinematic_art := TextureRect.new()
-	var art_resource: Resource = load("res://assets/hero_nova.svg")
+	var art_resource: Resource = load(asset_path)
 	if art_resource is Texture2D:
 		cinematic_art.texture = art_resource
 	cinematic_art.custom_minimum_size = Vector2(780, 438)
@@ -313,7 +313,7 @@ func _play_intro_cinematic() -> void:
 	cinematic_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	center.add_child(cinematic_art)
 	var chapter := Label.new()
-	chapter.text = "UN'ALTRA REALTÀ. UN'ULTIMA POSSIBILITÀ."
+	chapter.text = title
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chapter.add_theme_font_size_override("font_size", 22)
 	chapter.add_theme_color_override("font_color", Color("#dff7ff"))
@@ -322,12 +322,22 @@ func _play_intro_cinematic() -> void:
 	var fade_in := cinematic_layer.create_tween()
 	fade_in.tween_property(shade, "modulate:a", 1.0, 0.55)
 	await fade_in.finished
-	await get_tree().create_timer(2.4).timeout
+	await get_tree().create_timer(duration).timeout
 	var fade_out := cinematic_layer.create_tween()
 	fade_out.tween_property(shade, "modulate:a", 0.0, 0.65)
 	await fade_out.finished
 	cinematic_layer.queue_free()
+
+func _play_intro_cinematic() -> void:
+	await _play_cinematic_art("res://assets/hero_nova.svg", "UN'ALTRA REALTÀ. UN'ULTIMA POSSIBILITÀ.", 2.4)
 	show_hub()
+
+func _play_dimension_cinematic(destination: String) -> void:
+	await _play_cinematic_art(_dimension_art_path(destination), "PORTALE STABILIZZATO  •  " + destination, 1.8)
+	_show_dimension_arrival(destination)
+
+func _play_boss_cinematic() -> void:
+	await _play_cinematic_art("res://assets/void_archon.svg", "ALLERTA NEXUS  •  L'ARCONTE DEL VUOTO", 2.6)
 
 func show_menu() -> void:
 	page = "menu"
@@ -439,6 +449,8 @@ func show_character() -> void:
 func start_combat(boss: bool) -> void:
 	if GameState.player.is_empty(): show_menu(); return
 	page = "combat"
+	if boss:
+		await _play_boss_cinematic()
 	combat = CombatEngineScript.new()
 	combat.combat_updated.connect(_render_combat)
 	combat.combat_finished.connect(func(victory):
@@ -482,7 +494,7 @@ func _render_combat(state: Dictionary) -> void:
 	if bool(state.get("boss", false)) or str(state.enemy.get("name", "")).to_upper().contains("ARCONTE"):
 		_add_art_banner("res://assets/void_archon.svg", "Boss / Minaccia finale", str(state.enemy.get("name", "Arconte del Vuoto")), "La realtà si piega attorno al tuo avversario. Studia le intenzioni e prepara il finisher.", 190)
 	else:
-		_add_art_banner("res://assets/hero_nova.svg", "Combattimento / Scontro dimensionale", str(state.enemy.get("name", "Nemico dimensionale")), "Ogni turno conta: sfrutta combo, abilità e supporto del compagno attivo.", 164)
+		_add_art_banner("res://assets/rift_stalker.svg", "Combattimento / Scontro dimensionale", str(state.enemy.get("name", "Nemico dimensionale")), "Ogni turno conta: sfrutta combo, abilità e supporto del compagno attivo.", 164)
 	var e = state.enemy
 	var p = state.hero
 	_label("%s  •  Fase %d" % [e.name,state.phase],22)
@@ -617,9 +629,13 @@ func _travel_to_dimension(destination: String) -> void:
 	else:
 		GameState.add_log("Sei tornato in " + destination + ".")
 	_autosave_progress()
+	_play_dimension_cinematic(destination)
+
+func _show_dimension_arrival(destination: String) -> void:
 	_clear("ESPLORAZIONE")
-	_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
+	_add_art_banner(_dimension_art_path(destination), "Coordinate confermate", destination, "Un segnale anomalo pulsa nelle vicinanze. Puoi investigare per recuperare dati e risorse.", 180)
 	_button("Indaga sull'anomalia", _investigate_dimension.bind(destination))
+	_button("Torna all'atlante", show_world)
 
 func _investigate_dimension(destination: String) -> void:
 	var flag: String = "investigated_" + destination
