@@ -56,25 +56,56 @@ func _build_shell() -> void:
 	root.add_child(rule)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 18)
 	root.add_child(body)
+	var nav_panel := PanelContainer.new()
+	nav_panel.custom_minimum_size.x = 224
+	nav_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#101a30"), Color("#293b62")))
+	body.add_child(nav_panel)
 	var nav := VBoxContainer.new()
-	nav.custom_minimum_size.x = 205
-	body.add_child(nav)
+	nav.add_theme_constant_override("separation", 8)
+	nav_panel.add_child(nav)
+	var nav_title := Label.new()
+	nav_title.text = "NEXUS NETWORK"
+	nav_title.add_theme_font_size_override("font_size", 17)
+	nav_title.add_theme_color_override("font_color", CYAN)
+	nav.add_child(nav_title)
+	var nav_subtitle := Label.new()
+	nav_subtitle.text = "CENTRO DI COMANDO"
+	nav_subtitle.add_theme_font_size_override("font_size", 10)
+	nav_subtitle.add_theme_color_override("font_color", Color("#8295bb"))
+	nav.add_child(nav_subtitle)
+	nav.add_child(HSeparator.new())
 	for pair in [["CENTRALE","menu"],["PERSONAGGIO","character"],["COMBATTIMENTO","combat"],["DIMENSIONI","world"],["SQUADRA","team"],["INVENTARIO","inventory"],["POTERI","powers"],["MISSIONI","quests"],["DIARIO","journal"],["SALVATAGGI","saves"]]:
 		var b := Button.new()
 		b.text = pair[0]
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 44
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_style_button(b)
 		b.pressed.connect(_navigate.bind(str(pair[1])))
 		nav.add_child(b)
+	var nav_spacer := Control.new()
+	nav_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav.add_child(nav_spacer)
+	var nav_footer := Label.new()
+	nav_footer.text = "MULTIVERSE LINK  •  ONLINE"
+	nav_footer.add_theme_font_size_override("font_size", 10)
+	nav_footer.add_theme_color_override("font_color", Color("#6d83ac"))
+	nav.add_child(nav_footer)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
+	var content_panel := PanelContainer.new()
+	content_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#111c33"), Color("#293b62")))
+	scroll.add_child(content_panel)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 12)
-	scroll.add_child(content)
+	content.add_theme_constant_override("separation", 16)
+	content_panel.add_child(content)
 	
 func _clear(title: String) -> void:
 	for child in content.get_children(): child.queue_free()
@@ -100,11 +131,29 @@ func _label(text: String, size: int = 16) -> Label:
 	content.add_child(l)
 	return l
 
+func _make_panel_style(panel_color: Color, border_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = panel_color
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.corner_radius_top_left = 12
+	style.corner_radius_top_right = 12
+	style.corner_radius_bottom_left = 12
+	style.corner_radius_bottom_right = 12
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
+	return style
+
 func _style_button(button: Button) -> void:
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = PANEL
 	normal.border_color = Color("#33466f")
-	normal.border_width_bottom = 2
+	normal.border_width_bottom = 1
+	normal.border_width_left = 1
+	normal.border_width_right = 1
+	normal.border_width_top = 1
 	normal.corner_radius_top_left = 7
 	normal.corner_radius_top_right = 7
 	normal.corner_radius_bottom_left = 7
@@ -121,6 +170,7 @@ func _style_button(button: Button) -> void:
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_font_size_override("font_size", 14)
 	button.add_theme_color_override("font_color", TEXT)
 	button.add_theme_color_override("font_hover_color", CYAN)
 	button.add_theme_color_override("font_pressed_color", Color("#ffffff"))
