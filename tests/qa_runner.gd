@@ -4,6 +4,14 @@ const CombatEngineScript = preload("res://scripts/combat_engine.gd")
 
 func _ready() -> void:
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
+	if not GameState.player.skills.has("Sigillo runico"):
+		_fail("L'albero della Magia runica non assegna la tecnica iniziale corretta.")
+		return
+	GameState.start_new_game("Power QA", "Mutazione", "Telecinesi", "Normale")
+	if not GameState.player.skills.has("Impulso cinetico"):
+		_fail("L'albero della Telecinesi non assegna la tecnica iniziale corretta.")
+		return
+	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
 	if GameState.active_companion_id != "spider_ally":
 		_fail("Il compagno iniziale non viene assegnato come attivo.")
 		return
