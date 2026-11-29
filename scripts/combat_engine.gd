@@ -150,12 +150,28 @@ func use_action(action: String) -> void:
 	if int(hero.get("hp", 0)) <= 0:
 		_finish(false)
 		return
+	_companion_assist()
+	if int(enemy.get("hp", 0)) <= 0:
+		_finish(true)
+		return
 	_enemy_turn()
 	if int(hero.get("hp", 0)) <= 0:
 		_finish(false)
 		return
 	round_number += 1
 	combat_updated.emit(snapshot())
+
+func _companion_assist() -> void:
+	if GameState.roster.is_empty():
+		return
+	var ally: Dictionary = GameState.roster[0]
+	var loyalty: int = int(ally.get("loyalty", 50))
+	var assist_chance: float = clampf(0.35 + float(loyalty) / 250.0, 0.35, 0.75)
+	if randf() > assist_chance:
+		return
+	var ally_damage: int = maxi(2, 3 + int(ally.get("level", 1)) * 2 + loyalty / 25)
+	_damage_enemy(ally_damage)
+	log.push_front("%s interviene e infligge %d danni." % [ally.get("name", "Alleato"), ally_damage])
 
 func _damage_enemy(amount: int) -> void:
 	enemy["hp"] = maxi(0, int(enemy.get("hp", 0)) - amount)
