@@ -265,6 +265,15 @@ func _ready() -> void:
 	if engine.enemy_effects.is_empty():
 		_fail("Il ruolo Controllore non applica lo stordimento.")
 		return
+	GameState.start_new_game("Rest QA", "Esperimento", "Energia cosmica", "Normale")
+	GameState.credits = 100
+	GameState.player["hp"] = 25
+	GameState.player["energy"] = 5
+	ui._build_shell()
+	ui._rest_at_refuge()
+	if int(GameState.player["hp"]) != int(GameState.player["max_hp"]) or int(GameState.player["energy"]) != int(GameState.player["max_energy"]) or GameState.credits != 70:
+		_fail("Il riposo al rifugio non ripristina le risorse o non addebita il costo.")
+		return
 	GameState.start_new_game("Craft QA", "Tecnologia aliena", "Nanotecnologia", "Normale")
 	GameState.credits = 500
 	GameState.add_item("kree_alloy", "Lega Kree", "Raro", "material", 2)
@@ -273,7 +282,6 @@ func _ready() -> void:
 	GameState.add_item("antimatter_core", "Nucleo di antimateria", "Epico", "material", 1)
 	GameState.add_item("void_residue", "Residuo del Vuoto", "Leggendario", "material", 2)
 	GameState.add_item("quantum_shard", "Scheggia quantica", "Non comune", "material", 2)
-	ui._build_shell()
 	ui._craft_recipe("riftsteel")
 	if not GameState.has_item("riftsteel") or GameState.has_item("kree_alloy"):
 		_fail("La forgiatura della Lama Riftsteel non consuma correttamente i materiali.")
