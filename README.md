@@ -9,7 +9,8 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 4. Premi **F6/F5** per avviare.
 
 ## Sistemi implementati
-- Creazione dell'eroe con nome, origine, potere e difficoltà.
+- Creazione dell'eroe con nome, origine, potere e difficoltà; le origini modificano le statistiche iniziali.
+- Dieci archetipi di potere, con effetti tattici differenti in combattimento.
 - Combattimento a turni con combo, abilità a energia, difesa, kit medici, effetti di stato e intenzioni nemiche.
 - Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
 - Difficoltà che modifica salute e danni dei nemici.
@@ -19,12 +20,15 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
 - Compagni reclutabili, legami e lealtà.
 - Atlante dimensionale con portali bloccati fino al livello richiesto, esplorazione e ricompense.
+- Campagna in tre atti con scelte persistenti: destino del nucleo, salvataggio del rifugio e tre finali multipli.
+- Le vittorie nei combattimenti aggiornano i flag narrativi e sbloccano la progressione delle missioni.
 - Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
+- I compagni possono intervenire durante i combattimenti e le loro abilità dipendono dalla lealtà.
 - Reputazione, fazioni, diario e achievement.
 - Tre slot di salvataggio, backup manuale e controllo della struttura dei dati caricati.
 
 ## Build Windows
-Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il progetto, controlla gli script, esegue un avvio headless, esporta l'eseguibile Windows e pubblica l'artifact nella pagina Actions.
+Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il progetto, valida i cataloghi JSON, controlla gli script, esegue test automatici di gameplay e salvataggio, avvia il gioco in modalità headless, esporta l'eseguibile Windows e pubblica l'artifact nella pagina Actions.
 
 ## Struttura
 - `scripts/`: logica del gioco e combattimento.
