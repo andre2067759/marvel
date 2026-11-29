@@ -31,6 +31,8 @@ jobs:
           PY
       - name: Validate GDScript
         run: godot --headless --path . --check-only --script res://scripts/game_state.gd
+      - name: Automated gameplay QA
+        run: godot --headless --path . res://tests/qa_runner.tscn
       - name: Headless startup smoke test
         run: godot --headless --path . --quit-after 3
       - name: Export Windows executable
