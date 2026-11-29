@@ -69,6 +69,9 @@ func _ready() -> void:
 		return
 	corrupt_file.store_string("{ file corrotto")
 	corrupt_file.close()
+	if not GameState.slot_exists(8):
+		_fail("Uno slot con backup recuperabile non viene riconosciuto.")
+		return
 	GameState.player["name"] = "Dati modificati"
 	if not GameState.load_slot(8):
 		_fail("Recupero automatico dal backup non riuscito.")
