@@ -313,6 +313,25 @@ func _finish(victory: bool) -> void:
 		GameState.gain_xp(90 if bool(enemy.get("boss", false)) else 45)
 		GameState.credits += 120 if bool(enemy.get("boss", false)) else 45
 		GameState.reputation += 5
+		var drop: Dictionary = {}
+		match str(enemy.get("id", "")):
+			"earth_sentinel":
+				drop = {"id":"quantum_shard","name":"Scheggia quantica","rarity":"Non comune","amount":1}
+			"bifrost_raider":
+				drop = {"id":"bifrost_fragment","name":"Frammento del Bifrost","rarity":"Raro","amount":1}
+			"kree_mercenary":
+				drop = {"id":"kree_alloy","name":"Lega Kree","rarity":"Raro","amount":1}
+			"echo_guardian":
+				drop = {"id":"chi_essence","name":"Essenza del Chi","rarity":"Epico","amount":1}
+			"antimatter_hunter":
+				drop = {"id":"antimatter_core","name":"Nucleo di antimateria","rarity":"Epico","amount":1}
+			"void_herald":
+				drop = {"id":"void_residue","name":"Residuo del Vuoto","rarity":"Leggendario","amount":1}
+			"void_archon":
+				drop = {"id":"void_residue","name":"Residuo del Vuoto","rarity":"Leggendario","amount":2}
+		if not drop.is_empty():
+			GameState.add_item(str(drop["id"]), str(drop["name"]), str(drop["rarity"]), "material", int(drop["amount"]))
+			log.push_front("Materiali recuperati: %s ×%d." % [drop["name"], drop["amount"]])
 	else:
 		log.push_front("SCONFITTA. La frattura ti respinge.")
 		hero["hp"] = maxi(1, int(round(float(hero.get("max_hp", 100)) * 0.25)))
