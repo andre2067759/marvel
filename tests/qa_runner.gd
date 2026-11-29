@@ -38,6 +38,15 @@ func _ready() -> void:
 if not ui_probe.has_method("_add_battle_stage") or not ui_probe.has_method("_battle_actor_card") or not ui_probe.has_method("_animate_battle_action") or not ui_probe.has_method("_execute_combat_action"):
 		_fail("L'arena 2D o le animazioni di combattimento non sono disponibili.")
 		return
+	if not ui_probe.has_method("_power_fx_profile") or not ui_probe.has_method("_spawn_power_fx"):
+		_fail("Gli effetti visivi specifici dei poteri non sono disponibili.")
+		return
+	var visual_powers := ["Energia cosmica","Telecinesi","Magia runica","Manipolazione temporale","Nanotecnologia","Forza primordiale","Controllo elementale","Telepatia","Guarigione","Manipolazione della realtà","Super velocità","Magnetismo","Elettrocinesi","Criocinesi","Invisibilità","Intangibilità","Teletrasporto","Controllo delle ombre","Assorbimento energetico","Clonazione"]
+	for visual_power in visual_powers:
+		var visual_profile: Array = ui_probe._power_fx_profile(str(visual_power))
+		if visual_profile.size() != 2 or str(visual_profile[0]).is_empty() or not visual_profile[1] is Color:
+			_fail("Effetto visivo non configurato per il potere: " + str(visual_power))
+			return
 	ui_probe.free()
 	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
 	GameState.gain_xp(1200)
