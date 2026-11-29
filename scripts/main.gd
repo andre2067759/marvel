@@ -187,6 +187,7 @@ func show_character() -> void:
 		if int(GameState.player.talent_points)>0:
 			GameState.player.talent_points -= 1
 			GameState.player.attack += 2
+			GameState.player.base_attack = int(GameState.player.get("base_attack", 16)) + 2
 			show_character())
 
 func start_combat(boss: bool) -> void:
@@ -287,6 +288,16 @@ func show_inventory() -> void:
 			GameState.credits -= 180
 			GameState.add_item("quantum_core","Nucleo quantico","Epico","artifact",1,15)
 			show_inventory())
+	_button("Acquista Lama in Riftsteel (+8 ATK) — 140 crediti", func():
+		if GameState.credits >= 140:
+			GameState.credits -= 140
+			GameState.add_item("riftsteel","Lama in Riftsteel","Raro","weapon",1,0,8,0)
+			show_inventory())
+	_button("Acquista Corazza Aegis (+12 DEF) — 160 crediti", func():
+		if GameState.credits >= 160:
+			GameState.credits -= 160
+			GameState.add_item("aegis","Corazza Aegis","Epico","armor",1,0,0,12)
+			show_inventory())
 	_section("CRAFTING")
 	_button("Crea catalizzatore quantico (2 schegge + 40 crediti)", func():
 		if GameState.credits >= 40 and GameState.remove_item("quantum_shard",2):
@@ -307,10 +318,12 @@ func show_powers() -> void:
 				show_powers())
 	_section("TRASFORMAZIONE")
 	_button("Attiva Forma trascendente (+8 ATK, costa 20 energia)", func():
-		if int(GameState.player.energy)>=20:
+		if int(GameState.player.energy) >= 20 and str(GameState.player.form) != "Trascendente":
 			GameState.player.energy -= 20
 			GameState.player.form = "Trascendente"
+			GameState.player.form_bonus_attack = int(GameState.player.get("form_bonus_attack", 0)) + 8
 			GameState.player.attack += 8
+			GameState.add_log("Hai raggiunto la Forma trascendente.")
 			show_powers())
 
 func show_quests() -> void:
