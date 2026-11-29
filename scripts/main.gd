@@ -229,9 +229,107 @@ func _navigate(target: String) -> void:
 		"journal": show_journal()
 		"saves": show_saves()
 
+func _add_art_banner(asset_path: String, kicker: String, headline: String, description: String, image_height: int = 176) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#101a31"), Color("#45628e")))
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 18)
+	panel.add_child(layout)
+	var portrait := TextureRect.new()
+	var artwork: Resource = load(asset_path)
+	if artwork is Texture2D:
+		portrait.texture = artwork
+	portrait.custom_minimum_size = Vector2(310, image_height)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(portrait)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	copy.add_theme_constant_override("separation", 8)
+	layout.add_child(copy)
+	var eyebrow := Label.new()
+	eyebrow.text = kicker.to_upper()
+	eyebrow.add_theme_font_size_override("font_size", 11)
+	eyebrow.add_theme_color_override("font_color", CYAN)
+	copy.add_child(eyebrow)
+	var heading := Label.new()
+	heading.text = headline
+	heading.add_theme_font_size_override("font_size", 25)
+	heading.add_theme_color_override("font_color", TEXT)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	copy.add_child(heading)
+	var body := Label.new()
+	body.text = description
+	body.add_theme_font_size_override("font_size", 14)
+	body.add_theme_color_override("font_color", Color("#aebfdf"))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	copy.add_child(body)
+	content.add_child(panel)
+	var pulse := portrait.create_tween().set_loops()
+	pulse.tween_property(portrait, "modulate", Color(0.82, 0.91, 1.0, 1.0), 1.7)
+	pulse.tween_property(portrait, "modulate", Color.WHITE, 1.7)
+
+func _dimension_art_path(dimension: String) -> String:
+	if dimension.contains("Asgard"):
+		return "res://assets/dimension_asgard.svg"
+	if dimension.contains("Knowhere"):
+		return "res://assets/dimension_knowhere.svg"
+	if dimension.contains("K'un-Lun"):
+		return "res://assets/dimension_kunlun.svg"
+	if dimension.contains("Negativa"):
+		return "res://assets/dimension_negative.svg"
+	if dimension.contains("Nexus"):
+		return "res://assets/dimension_nexus.svg"
+	return "res://assets/dimension_new_york.svg"
+
+func _play_intro_cinematic() -> void:
+	var cinematic_layer := CanvasLayer.new()
+	cinematic_layer.layer = 20
+	add_child(cinematic_layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0.015, 0.025, 0.07, 0.97)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cinematic_layer.add_child(shade)
+	var center := VBoxContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	center.position = Vector2(-410, -280)
+	center.size = Vector2(820, 560)
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_theme_constant_override("separation", 14)
+	shade.add_child(center)
+	var cinematic_art := TextureRect.new()
+	var art_resource: Resource = load("res://assets/hero_nova.svg")
+	if art_resource is Texture2D:
+		cinematic_art.texture = art_resource
+	cinematic_art.custom_minimum_size = Vector2(780, 438)
+	cinematic_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cinematic_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	center.add_child(cinematic_art)
+	var chapter := Label.new()
+	chapter.text = "UN'ALTRA REALTÀ. UN'ULTIMA POSSIBILITÀ."
+	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chapter.add_theme_font_size_override("font_size", 22)
+	chapter.add_theme_color_override("font_color", Color("#dff7ff"))
+	center.add_child(chapter)
+	shade.modulate.a = 0.0
+	var fade_in := cinematic_layer.create_tween()
+	fade_in.tween_property(shade, "modulate:a", 1.0, 0.55)
+	await fade_in.finished
+	await get_tree().create_timer(2.4).timeout
+	var fade_out := cinematic_layer.create_tween()
+	fade_out.tween_property(shade, "modulate:a", 0.0, 0.65)
+	await fade_out.finished
+	cinematic_layer.queue_free()
+	show_hub()
+
 func show_menu() -> void:
 	page = "menu"
 	_clear("IL MULTIVERSO È IN PERICOLO")
+	_add_art_banner("res://assets/hero_nova.svg", "Prologo / Il richiamo del Nexus", "La frattura sta arrivando", "Una nuova generazione di eroi deve attraversare sei realtà e fermare il nemico del Vuoto.", 190)
 	_label("Una frattura impossibile attraversa le realtà. Crea il tuo eroe, scegli il tuo destino e decidi quali universi sopravvivranno.", 19)
 	_section("NUOVA PARTITA")
 	name_input = LineEdit.new()
@@ -243,7 +341,7 @@ func show_menu() -> void:
 	_add_picker("Difficoltà", ["Storia","Normale","Eroica","Leggendaria"], "selected_difficulty")
 	_button("INIZIA L'AVVENTURA", func():
 		GameState.start_new_game(name_input.text, selected_origin, selected_power, selected_difficulty)
-		show_hub())
+		_play_intro_cinematic())
 	if not GameState.player.is_empty():
 		_section("CONTINUA")
 		_label("Eroe: %s — Livello %d" % [GameState.player.name, GameState.player.level])
@@ -272,6 +370,7 @@ func _set_picker_value(variable: String, index: int, values: Array) -> void:
 func show_hub() -> void:
 	page = "hub"
 	_clear("CENTRALE OPERATIVA")
+	_add_art_banner(_dimension_art_path(str(GameState.current_dimension)), "Nexus Network / Area attiva", str(GameState.current_dimension), "Il tessuto dimensionale è instabile. Controlla le anomalie, prepara la squadra e scegli la prossima missione.", 164)
 	_label("Benvenuto, %s. La realtà è instabile: ogni decisione lascia una traccia." % GameState.player.name, 19)
 	_section("STATO DELL'EROE")
 	var metrics := HBoxContainer.new()
@@ -316,6 +415,7 @@ func _rest_at_refuge() -> void:
 
 func show_character() -> void:
 	_clear("SCHEDA EROE")
+	_add_art_banner("res://assets/hero_nova.svg", "Identità / Profilo operativo", str(GameState.player.get("name", "Eroe")), "La tua origine e il tuo potere definiscono il modo in cui cambierà il destino del multiverso.", 190)
 	var p = GameState.player
 	_label("%s — %s" % [p.name,p.origin], 22)
 	_label("Potere: %s  •  Forma: %s  •  Fazione: %s" % [p.power,p.form,p.faction])
@@ -376,6 +476,10 @@ func _add_stat_bar(caption: String, current: int, maximum: int, fill_color: Colo
 
 func _render_combat(state: Dictionary) -> void:
 	_clear("ARENA TATTICA — ROUND %d" % state.round)
+	if bool(state.get("boss", false)) or str(state.enemy.get("name", "")).to_upper().contains("ARCONTE"):
+		_add_art_banner("res://assets/void_archon.svg", "Boss / Minaccia finale", str(state.enemy.get("name", "Arconte del Vuoto")), "La realtà si piega attorno al tuo avversario. Studia le intenzioni e prepara il finisher.", 190)
+	else:
+		_add_art_banner("res://assets/hero_nova.svg", "Combattimento / Scontro dimensionale", str(state.enemy.get("name", "Nemico dimensionale")), "Ogni turno conta: sfrutta combo, abilità e supporto del compagno attivo.", 164)
 	var e = state.enemy
 	var p = state.hero
 	_label("%s  •  Fase %d" % [e.name,state.phase],22)
@@ -411,6 +515,7 @@ func _render_combat(state: Dictionary) -> void:
 
 func show_world() -> void:
 	_clear("ATLANTE DELLE DIMENSIONI")
+	_add_art_banner(_dimension_art_path(str(GameState.current_dimension)), "Atlante / Coordinate dimensionali", "Sei realtà. Una sola guerra.", "Ogni mondo ha un ecosistema, una storia e risorse uniche. I portali si aprono con la tua progressione.", 180)
 	_label("I portali collegano realtà differenti. Le destinazioni si sbloccano con le missioni e le scelte.",17)
 	var destinations := [
 		{"name":"New York — Terra-616","level":1},
@@ -497,6 +602,7 @@ func _investigate_dimension(destination: String) -> void:
 
 func show_team() -> void:
 	_clear("SQUADRA E RELAZIONI")
+	_add_art_banner("res://assets/star_oracle.svg", "Roster / Legami e tattica", "Nessun eroe combatte da solo", "Recluta alleati, coltiva la fiducia e scegli il ruolo più adatto alla battaglia.", 170)
 	_label("Scegli un compagno attivo: ogni ruolo offre un supporto tattico diverso durante i combattimenti.",16)
 	for ally in GameState.roster:
 		var ally_id: String = str(ally.get("id", ""))
