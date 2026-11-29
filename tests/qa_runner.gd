@@ -19,11 +19,22 @@ func _ready() -> void:
 		_fail("I dialoghi del ruolo Supporto non vengono caricati.")
 		return
 	var power_branches: Array = ui._load_power_branches("Magia runica")
-	if power_branches.size() != 5:
-		_fail("L'albero di potere non contiene cinque nodi.")
+	if power_branches.size() != 5 or ui._load_power_branches("Super velocità").size() != 5:
+		_fail("Gli alberi di potere non contengono cinque nodi specifici.")
+		return
+	var power_catalog_file := FileAccess.open("res://data/powers.json", FileAccess.READ)
+	var power_catalog: Variant = JSON.parse_string(power_catalog_file.get_as_text()) if power_catalog_file != null else {}
+	if power_catalog_file != null:
+		power_catalog_file.close()
+	if typeof(power_catalog) != TYPE_DICTIONARY or power_catalog.get("trees", []).size() != 20:
+		_fail("Il catalogo non contiene venti archetipi di potere.")
 		return
 	if not GameState.player.skills.has("Sigillo runico"):
 		_fail("L'albero della Magia runica non assegna la tecnica iniziale corretta.")
+		return
+	GameState.start_new_game("Power QA", "Mutazione", "Super velocità", "Normale")
+	if not GameState.player.skills.has("Scatto supersonico"):
+		_fail("L'albero della Super velocità non assegna la tecnica iniziale corretta.")
 		return
 	GameState.start_new_game("Power QA", "Mutazione", "Telecinesi", "Normale")
 	if not GameState.player.skills.has("Impulso cinetico"):
