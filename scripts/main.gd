@@ -11,6 +11,10 @@ var selected_origin := "Esperimento"
 var selected_power := "Energia cosmica"
 var selected_difficulty := "Normale"
 var current_quest := 0
+var combat_action_busy := false
+var battle_hero_art: TextureRect
+var battle_enemy_art: TextureRect
+var battle_ally_art: TextureRect
 
 const BG := Color("#090e1c")
 const PANEL := Color("#141e35")
@@ -490,43 +494,197 @@ func _add_stat_bar(caption: String, current: int, maximum: int, fill_color: Colo
 	wrapper.add_child(bar)
 
 func _render_combat(state: Dictionary) -> void:
-	_clear("ARENA TATTICA — ROUND %d" % state.round)
-	if bool(state.get("boss", false)) or str(state.enemy.get("name", "")).to_upper().contains("ARCONTE"):
-		_add_art_banner("res://assets/void_archon.svg", "Boss / Minaccia finale", str(state.enemy.get("name", "Arconte del Vuoto")), "La realtà si piega attorno al tuo avversario. Studia le intenzioni e prepara il finisher.", 190)
-	else:
-		_add_art_banner("res://assets/rift_stalker.svg", "Combattimento / Scontro dimensionale", str(state.enemy.get("name", "Nemico dimensionale")), "Ogni turno conta: sfrutta combo, abilità e supporto del compagno attivo.", 164)
-	var e = state.enemy
-	var p = state.hero
-	_label("%s  •  Fase %d" % [e.name,state.phase],22)
-	_add_stat_bar("SALUTE NEMICO", int(e.hp), int(e.max_hp), Color("#ef4444"))
-	_label("INTENZIONE NEMICA: %s" % str(e.get("intent", "In attesa")),18)
-	_label("EROE: %s  •  COMBO x%d" % [p.name,state.combo],18)
-	if not GameState.roster.is_empty():
-		var active_ally: Dictionary = GameState.roster[0]
-		for candidate in GameState.roster:
-			if str(candidate.get("id", "")) == GameState.active_companion_id:
-				active_ally = candidate
-				break
-		_label("ALLEATO IN COMBATTIMENTO: %s • %s • Lealtà %d" % [active_ally.get("name", "Alleato"), active_ally.get("role", "Alleato"), active_ally.get("loyalty", 0)],15)
-	_add_stat_bar("SALUTE", int(p.hp), int(p.max_hp), Color("#22c55e"))
-	_add_stat_bar("ENERGIA", int(p.energy), int(p.max_energy), Color("#38bdf8"))
+	_clear("ARENA TATTICA — ROUND %d" % int(state.get("round", 1)))
+	var e: Dictionary = state.get("enemy", {})
+	var p: Dictionary = state.get("hero", {})
+	var is_boss: bool = bool(e.get("boss", false))
+	_label("MINACCIA: %s  •  FASE %d  •  INTENZIONE: %s" % [str(e.get("name", "Nemico")), int(state.get("phase", 1)), str(e.get("intent", "In attesa"))], 17)
+	_add_battle_stage(state)
+	_section("STATO DELLA BATTAGLIA")
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 12)
+	content.add_child(stats)
+	_add_compact_combat_bar(stats, "NEMICO", int(e.get("hp", 0)), int(e.get("max_hp", 1)), Color("#ef4444"))
+	_add_compact_combat_bar(stats, "EROE", int(p.get("hp", 0)), int(p.get("max_hp", 1)), Color("#22c55e"))
+	_add_compact_combat_bar(stats, "ENERGIA", int(p.get("energy", 0)), int(p.get("max_energy", 1)), Color("#38bdf8"))
+	_label("COMBO  ×%d / 8" % int(state.get("combo", 0)), 17)
 	var effects: Array = []
-	for effect in state.hero_effects:
+	for effect in state.get("hero_effects", []):
 		effects.append(str(effect.get("name", "Effetto")) + " (" + str(effect.get("turns", 0)) + ")")
 	if not effects.is_empty():
-		_label("EFFETTI ATTIVI: " + ", ".join(PackedStringArray(effects)),15)
+		_label("EFFETTI ATTIVI: " + ", ".join(PackedStringArray(effects)), 14)
 	_section("SCEGLI LA TUA MOSSA")
-	if not state.finished:
-		_button("Attacco base", func(): combat.use_action("basic"))
-		_button("Abilità speciale (18 energia)", func(): combat.use_action("power"))
-		var finisher_button := _button("FINISHER COMBO — %d / 4  •  12 EN" % state.combo, func(): combat.use_action("combo"))
-		finisher_button.disabled = int(state.combo) < 4 or int(p.get("energy", 0)) < 12
-		_button("Difesa / Recupera energia", func(): combat.use_action("defend"))
-		_button("Usa kit medico", func(): combat.use_action("item"))
+	if not bool(state.get("finished", false)):
+		var basic := _button("⚔  ATTACCO BASE", _execute_combat_action.bind("basic"))
+		basic.disabled = combat_action_busy
+		var power := _button("✦  ABILITÀ SPECIALE  •  18 EN", _execute_combat_action.bind("power"))
+		power.disabled = combat_action_busy or int(p.get("energy", 0)) < (25 if str(p.get("power", "")) == "Manipolazione della realtà" else 18)
+		var finisher := _button("✧  FINISHER COMBO  •  %d / 4  •  12 EN" % int(state.get("combo", 0)), _execute_combat_action.bind("combo"))
+		finisher.disabled = combat_action_busy or int(state.get("combo", 0)) < 4 or int(p.get("energy", 0)) < 12
+		var defend := _button("🛡  DIFESA / RECUPERA 10 EN", _execute_combat_action.bind("defend"))
+		defend.disabled = combat_action_busy
+		var item := _button("＋  USA KIT MEDICO", _execute_combat_action.bind("item"))
+		item.disabled = combat_action_busy or int(p.get("hp", 0)) >= int(p.get("max_hp", 100)) or not GameState.has_item("medkit")
 	else:
-		_button("Torna alla centrale", show_hub)
-	_section("CRONACA")
-	for line in state.log: _label("› "+line,15)
+		var outcome := _label("VITTORIA — REALTÀ STABILIZZATA" if int(e.get("hp", 0)) <= 0 else "SCONFITTA — RITIRATA STRATEGICA", 20)
+		outcome.add_theme_color_override("font_color", Color("#86efac") if int(e.get("hp", 0)) <= 0 else Color("#fca5a5"))
+		_button("TORNA ALLA CENTRALE", show_hub)
+	_section("CRONACA DELLO SCONTRO")
+	for line in state.get("log", []):
+		_label("› " + str(line), 14)
+
+func _add_battle_stage(state: Dictionary) -> void:
+	var enemy: Dictionary = state.get("enemy", {})
+	var hero: Dictionary = state.get("hero", {})
+	var stage := PanelContainer.new()
+	stage.custom_minimum_size.y = 286
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.add_theme_stylebox_override("panel", _make_panel_style(Color("#090f20"), Color("#53658d")))
+	var stage_column := VBoxContainer.new()
+	stage_column.add_theme_constant_override("separation", 8)
+	stage.add_child(stage_column)
+	var arena := HBoxContainer.new()
+	arena.alignment = BoxContainer.ALIGNMENT_CENTER
+	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	arena.add_theme_constant_override("separation", 18)
+	stage_column.add_child(arena)
+	var hero_card := _battle_actor_card(str(hero.get("name", "Eroe")), "EROE / " + str(hero.get("power", "Potere")), "res://assets/hero_nova.svg", Color("#38bdf8"), false)
+	hero_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena.add_child(hero_card)
+	var versus := Label.new()
+	versus.text = "VS"
+	versus.add_theme_font_size_override("font_size", 28)
+	versus.add_theme_color_override("font_color", Color("#c4b5fd"))
+	versus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	arena.add_child(versus)
+	var enemy_path := "res://assets/void_archon.svg" if bool(enemy.get("boss", false)) else "res://assets/rift_stalker.svg"
+	var enemy_card := _battle_actor_card(str(enemy.get("name", "Nemico")), "MINACCIA / " + str(enemy.get("intent", "In attesa")), enemy_path, Color("#fb7185"), true)
+	enemy_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena.add_child(enemy_card)
+	var ally: Dictionary = {}
+	for candidate in GameState.roster:
+		if str(candidate.get("id", "")) == GameState.active_companion_id:
+			ally = candidate
+			break
+	if not ally.is_empty():
+		var ally_row := HBoxContainer.new()
+		ally_row.add_theme_constant_override("separation", 10)
+		stage_column.add_child(ally_row)
+		var ally_portrait := TextureRect.new()
+		ally_portrait.texture = load(_companion_art_path(str(ally.get("role", ""))))
+		ally_portrait.custom_minimum_size = Vector2(54, 54)
+		ally_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ally_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ally_portrait.name = "BattleAllyPortrait"
+		battle_ally_art = ally_portrait
+		ally_row.add_child(ally_portrait)
+		var ally_text := Label.new()
+		ally_text.text = "SUPPORTO ATTIVO  •  %s  /  %s  •  LEALTÀ %d" % [str(ally.get("name", "Alleato")), str(ally.get("role", "Alleato")), int(ally.get("loyalty", 0))]
+		ally_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ally_text.add_theme_color_override("font_color", Color("#a5b4fc"))
+		ally_row.add_child(ally_text)
+	content.add_child(stage)
+
+func _battle_actor_card(actor_name: String, subtitle: String, art_path: String, accent: Color, is_enemy: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(260, 214)
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color("#121d35"), accent))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	card.add_child(column)
+	var portrait := TextureRect.new()
+	var resource: Resource = load(art_path)
+	if resource is Texture2D:
+		portrait.texture = resource
+	portrait.custom_minimum_size = Vector2(240, 150)
+	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CONTAINED
+	portrait.name = "BattleEnemyPortrait" if is_enemy else "BattleHeroPortrait"
+	column.add_child(portrait)
+	if is_enemy:
+		battle_enemy_art = portrait
+	else:
+		battle_hero_art = portrait
+	var name_label := Label.new()
+	name_label.text = actor_name
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.add_theme_color_override("font_color", TEXT)
+	column.add_child(name_label)
+	var sub := Label.new()
+	sub.text = subtitle
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 11)
+	sub.add_theme_color_override("font_color", accent)
+	column.add_child(sub)
+	return card
+
+func _add_compact_combat_bar(parent: Control, caption: String, current: int, maximum: int, tint: Color) -> void:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 3)
+	parent.add_child(column)
+	var label := Label.new()
+	label.text = "%s  %d / %d" % [caption, current, maximum]
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", TEXT)
+	column.add_child(label)
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = maxi(1, maximum)
+	bar.value = clampi(current, 0, maxi(1, maximum))
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 13
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = tint
+	fill.corner_radius_top_left = 5
+	fill.corner_radius_top_right = 5
+	fill.corner_radius_bottom_left = 5
+	fill.corner_radius_bottom_right = 5
+	bar.add_theme_stylebox_override("fill", fill)
+	column.add_child(bar)
+
+func _execute_combat_action(action: String) -> void:
+	if combat == null or combat.finished or combat_action_busy:
+		return
+	combat_action_busy = true
+	await _animate_battle_action(action)
+	combat_action_busy = false
+	if is_instance_valid(combat):
+		combat.use_action(action)
+
+func _animate_battle_action(action: String) -> void:
+	if not is_instance_valid(battle_hero_art) or not is_instance_valid(battle_enemy_art):
+		return
+	var hero_origin: Vector2 = battle_hero_art.position
+	var enemy_origin: Vector2 = battle_enemy_art.position
+	var hero_tween := create_tween()
+	hero_tween.set_parallel(true)
+	if action in ["basic", "power", "combo"]:
+		hero_tween.tween_property(battle_hero_art, "position:x", hero_origin.x + 34, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		hero_tween.tween_property(battle_hero_art, "scale", Vector2(1.07, 1.07), 0.16)
+		hero_tween.tween_property(battle_hero_art, "modulate", Color("#a5f3fc") if action == "power" else Color("#ffffff"), 0.12)
+	elif action == "defend":
+		hero_tween.tween_property(battle_hero_art, "scale", Vector2(0.94, 1.04), 0.16)
+		hero_tween.tween_property(battle_hero_art, "modulate", Color("#93c5fd"), 0.16)
+	elif action == "item":
+		hero_tween.tween_property(battle_hero_art, "modulate", Color("#86efac"), 0.22)
+	await hero_tween.finished
+	if action in ["basic", "power", "combo"]:
+		var impact := create_tween()
+		impact.set_parallel(true)
+		impact.tween_property(battle_enemy_art, "position:x", enemy_origin.x - 12, 0.055)
+		impact.tween_property(battle_enemy_art, "modulate", Color("#fecaca"), 0.07)
+		await impact.finished
+	var reset := create_tween()
+	reset.set_parallel(true)
+	reset.tween_property(battle_hero_art, "position", hero_origin, 0.18)
+	reset.tween_property(battle_hero_art, "scale", Vector2.ONE, 0.18)
+	reset.tween_property(battle_hero_art, "modulate", Color.WHITE, 0.18)
+	reset.tween_property(battle_enemy_art, "position", enemy_origin, 0.18)
+	reset.tween_property(battle_enemy_art, "modulate", Color.WHITE, 0.18)
+	await reset.finished
 
 func _add_dimension_tile(destination: String, unlocked: bool, lock_reason: String) -> void:
 	var tile := PanelContainer.new()
