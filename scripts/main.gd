@@ -338,11 +338,23 @@ func show_team() -> void:
 			who.loyalty = mini(100,who.loyalty+3)
 			GameState.add_log("Hai rafforzato il legame con "+who.name+".")
 			show_team())
-	_button("Recluta sentinella redenta (100 crediti)", func():
-		if GameState.credits >= 100 and GameState.roster.size() < 5:
-			GameState.credits -= 100
-			GameState.roster.append({"id":"sentinel_ally","name":"Sentinella redenta","role":"Difensore","level":1,"loyalty":40,"bond":0,"hp":120})
-			show_team())
+	var sentinel_owned: bool = false
+	for ally in GameState.roster:
+		if str(ally.get("id", "")) == "sentinel_ally":
+			sentinel_owned = true
+	var recruit_button := _button("Recluta sentinella redenta (100 crediti)", _recruit_sentinel)
+	recruit_button.disabled = sentinel_owned or GameState.roster.size() >= 5 or GameState.credits < 100
+
+func _recruit_sentinel() -> void:
+	if GameState.credits < 100 or GameState.roster.size() >= 5:
+		return
+	for ally in GameState.roster:
+		if str(ally.get("id", "")) == "sentinel_ally":
+			return
+	GameState.credits -= 100
+	GameState.roster.append({"id":"sentinel_ally","name":"Sentinella redenta","role":"Difensore","level":1,"loyalty":40,"bond":0,"hp":120})
+	GameState.add_log("La Sentinella redenta si è unita alla squadra.")
+	show_team()
 
 func show_inventory() -> void:
 	_clear("INVENTARIO / MERCATO")
