@@ -16,7 +16,7 @@ var current_dimension: String = "New York — Terra-616"
 var reputation: int = 0
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive(SAVE_DIR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
 
 func start_new_game(hero_name: String, origin: String, power: String, difficulty: String) -> void:
 	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
@@ -77,7 +77,7 @@ func gain_xp(amount: int) -> void:
 func save_slot(slot: int) -> bool:
 	if slot < 1 or slot > 9 or player.is_empty():
 		return false
-	DirAccess.make_dir_recursive(SAVE_DIR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
 	var file := FileAccess.open("%s/slot_%d.json" % [SAVE_DIR, slot], FileAccess.WRITE)
 	if file == null: return false
 	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
