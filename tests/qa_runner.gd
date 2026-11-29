@@ -6,6 +6,10 @@ const MainUIScript = preload("res://scripts/main.gd")
 func _ready() -> void:
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
 	var ui = MainUIScript.new()
+	ui._autosave_progress()
+	if not GameState.slot_exists(9):
+		_fail("Il checkpoint automatico non viene creato.")
+		return
 	var companion_catalog: Array = ui._load_character_catalog()
 	if companion_catalog.size() < 6:
 		_fail("Il catalogo dei compagni non contiene gli eroi previsti.")
