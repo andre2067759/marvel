@@ -23,10 +23,22 @@ func _ready() -> void:
 	show_menu()
 
 func _build_shell() -> void:
+	var background := ColorRect.new()
+	background.color = BG
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	move_child(background, 0)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	add_child(margin)
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 14)
-	add_child(root)
+	margin.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	var brand := Label.new()
@@ -52,6 +64,7 @@ func _build_shell() -> void:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size.y = 42
+		_style_button(b)
 		b.pressed.connect(_navigate.bind(str(pair[1])))
 		nav.add_child(b)
 	var scroll := ScrollContainer.new()
@@ -62,9 +75,7 @@ func _build_shell() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 12)
 	scroll.add_child(content)
-	root.add_theme_constant_override("margin_left", 24)
-	root.add_theme_constant_override("margin_right", 24)
-
+	
 func _clear(title: String) -> void:
 	for child in content.get_children(): child.queue_free()
 	title_label = Label.new()
@@ -89,10 +100,36 @@ func _label(text: String, size: int = 16) -> Label:
 	content.add_child(l)
 	return l
 
+func _style_button(button: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = PANEL
+	normal.border_color = Color("#33466f")
+	normal.border_width_bottom = 2
+	normal.corner_radius_top_left = 7
+	normal.corner_radius_top_right = 7
+	normal.corner_radius_bottom_left = 7
+	normal.corner_radius_bottom_right = 7
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	normal.content_margin_top = 9
+	normal.content_margin_bottom = 9
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#243454")
+	hover.border_color = ACCENT
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#31245a")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_color", TEXT)
+	button.add_theme_color_override("font_hover_color", CYAN)
+	button.add_theme_color_override("font_pressed_color", Color("#ffffff"))
+
 func _button(text: String, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size.y = 42
+	_style_button(b)
 	b.pressed.connect(callback)
 	content.add_child(b)
 	return b
