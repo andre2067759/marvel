@@ -1,0 +1,10 @@
+{
+  "dimensions": [
+    {"id":"terra616","name":"New York — Terra-616","level":1,"unlock":"default"},
+    {"id":"asgard","name":"Asgard — I Nove Regni","level":3,"unlock":"quest"},
+    {"id":"knowhere","name":"Knowhere — Orlo Cosmico","level":5,"unlock":"portal_key"},
+    {"id":"kunlun","name":"K'un-Lun — Dimensione Mistica","level":7,"unlock":"faction"},
+    {"id":"negative_zone","name":"Zona Negativa","level":10,"unlock":"quest"},
+    {"id":"void_nexus","name":"Nexus del Vuoto","level":15,"unlock":"story"}
+  ]
+}
