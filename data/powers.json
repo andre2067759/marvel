@@ -1,0 +1,10 @@
+{
+  "trees": [
+    {"id":"cosmic","name":"Energia cosmica","branches":["Raggio stellare","Nova burst","Scudo fotonico","Forma trascendente"]},
+    {"id":"mystic","name":"Magia runica","branches":["Sigillo","Catena eterea","Runa esplosiva","Avatar arcano"]},
+    {"id":"time","name":"Manipolazione temporale","branches":["Rallentamento","Eco temporale","Salto istantaneo","Paradosso"]},
+    {"id":"telekinesis","name":"Telecinesi","branches":["Impulso","Barriera cinetica","Lama psionica","Singolarità"]},
+    {"id":"tech","name":"Nanotecnologia","branches":["Droni","Armatura adattiva","Sovraccarico","Sciame quantico"]}
+  ],
+  "combos": [{"requires":["Raggio stellare","Barriera cinetica"],"name":"Eclissi cinetica","effect":"Danno ad area"}]
+}
