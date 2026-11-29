@@ -4,6 +4,9 @@ const CombatEngineScript = preload("res://scripts/combat_engine.gd")
 
 func _ready() -> void:
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
+	if GameState.active_companion_id != "spider_ally":
+		_fail("Il compagno iniziale non viene assegnato come attivo.")
+		return
 	if int(GameState.player.get("max_energy", 0)) != 80:
 		_fail("L'origine mistica non applica il bonus energia.")
 		return
@@ -78,6 +81,9 @@ func _ready() -> void:
 		return
 	if str(GameState.player.get("name", "")) != "QA Hero":
 		_fail("Il backup non ripristina l'ultima partita valida.")
+		return
+	if GameState.active_companion_id != "spider_ally":
+		_fail("Il salvataggio non ripristina il compagno attivo.")
 		return
 	var invalid_file := FileAccess.open("user://saves/slot_7.json", FileAccess.WRITE)
 	if invalid_file == null:
