@@ -19,7 +19,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Trasformazione con costo in energia e bonus non ripetibile.
 - Inventario, consumabili, rarità, negozio e crafting: ogni dimensione fornisce materiali unici per forgiare armi, armature e artefatti.
 - Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
-- Compagni reclutabili da catalogo, selezione del compagno attivo, legami e lealtà.
+- Compagni reclutabili da catalogo, selezione del compagno attivo, legami, lealtà e dialoghi ramificati con scelte persistenti.
 - Ruoli alleati distinti in battaglia: assaltatore, difensore, supporto, arcanista e controllore.
 - Atlante dimensionale con portali bloccati fino al livello richiesto, esplorazione e ricompense.
 - Campagna in tre atti con scelte persistenti: destino del nucleo, salvataggio del rifugio e tre finali multipli.
