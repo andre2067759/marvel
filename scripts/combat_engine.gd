@@ -61,16 +61,71 @@ func use_action(action: String) -> void:
 			combo = mini(combo + 1, 8)
 			log.push_front("Colpo preciso: %d danni. Combo x%d." % [damage, combo])
 		"power":
-			if int(hero.get("energy", 0)) < 18:
-				log.push_front("Energia insufficiente: servono 18 punti.")
+			var power_name: String = str(hero.get("power", "Energia cosmica"))
+			var energy_cost: int = 25 if power_name == "Manipolazione della realtà" else 18
+			if int(hero.get("energy", 0)) < energy_cost:
+				log.push_front("Energia insufficiente: servono %d punti." % energy_cost)
 				combat_updated.emit(snapshot())
 				return
-			hero["energy"] = int(hero["energy"]) - 18
-			var damage: int = maxi(1, int(hero.get("attack", 10)) * 2 + 12 - int(enemy.get("defense", 0)))
+			hero["energy"] = int(hero["energy"]) - energy_cost
+			var multiplier: float = 2.0
+			var bonus_damage: int = 12
+			var stun_chance: float = 0.30
+			var burn_damage: int = 0
+			var heal_amount: int = 0
+			var energy_refund: int = 0
+			match power_name:
+				"Telecinesi":
+					multiplier = 1.7
+					bonus_damage = 10
+					stun_chance = 0.40
+				"Magia runica":
+					multiplier = 1.6
+					bonus_damage = 10
+					heal_amount = 18
+				"Manipolazione temporale":
+					multiplier = 1.5
+					bonus_damage = 8
+					stun_chance = 0.75
+				"Nanotecnologia":
+					multiplier = 1.6
+					bonus_damage = 10
+					energy_refund = 7
+				"Forza primordiale":
+					multiplier = 2.3
+					bonus_damage = 15
+					stun_chance = 0.10
+				"Controllo elementale":
+					multiplier = 1.8
+					bonus_damage = 10
+					burn_damage = 7
+				"Telepatia":
+					multiplier = 1.4
+					bonus_damage = 8
+					stun_chance = 0.60
+				"Guarigione":
+					multiplier = 1.2
+					bonus_damage = 6
+					heal_amount = 35
+				"Manipolazione della realtà":
+					multiplier = 2.6
+					bonus_damage = 18
+					stun_chance = 0.35
+			var damage: int = maxi(1, roundi(float(int(hero.get("attack", 10))) * multiplier) + bonus_damage - int(enemy.get("defense", 0)))
 			_damage_enemy(damage)
+			if heal_amount > 0:
+				hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + heal_amount)
+			if energy_refund > 0:
+				hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + energy_refund)
+			if burn_damage > 0:
+				_apply_effect(enemy_effects, "burn", "Bruciatura elementale", 2, burn_damage)
 			combo = mini(combo + 2, 8)
-			log.push_front("Tecnica speciale: %d danni. Combo x%d." % [damage, combo])
-			if randf() < 0.30:
+			log.push_front("%s: %d danni." % [power_name, damage])
+			if heal_amount > 0:
+				log.push_front("Energia vitale recuperata: +%d salute." % heal_amount)
+			if energy_refund > 0:
+				log.push_front("Nanotecnologia: +%d energia recuperata." % energy_refund)
+			if randf() < stun_chance:
 				_apply_effect(enemy_effects, "stun", "Stordito", 1, 0)
 				log.push_front("Il nemico è stordito e perderà il prossimo turno.")
 		"defend":
