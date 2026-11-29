@@ -1,6 +1,6 @@
 # MULTIVERSE: INFINITE LEGACY
 
-GDR a turni 2D realizzato con **Godot 4**. Il repository contiene il progetto sorgente e una pipeline GitHub Actions per generare una build Windows.
+GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto sorgente e una pipeline GitHub Actions per generare una build Windows.
 
 ## Avvio
 1. Installa Godot 4.3 o successivo.
@@ -8,18 +8,23 @@ GDR a turni 2D realizzato con **Godot 4**. Il repository contiene il progetto so
 3. Apri la cartella del progetto in Godot (file `project.godot`).
 4. Premi **F6/F5** per avviare.
 
-## Funzioni presenti nel prototipo
-- Creazione eroe con origine, potere e difficoltà.
-- Combattimento a turni con combo, energia, difesa, status di stordimento e boss a tre fasi.
-- Progressione XP/livelli, punti talento e abilità evolutive.
-- Inventario, consumabili, rarità, negozio, artefatti e crafting di base.
+## Sistemi implementati
+- Creazione dell'eroe con nome, origine, potere e difficoltà.
+- Combattimento a turni con combo, abilità a energia, difesa, kit medici, effetti di stato e intenzioni nemiche.
+- Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
+- Difficoltà che modifica salute e danni dei nemici.
+- Progressione XP/livelli, punti talento e albero abilità con requisiti di livello e bonus permanenti.
+- Trasformazione con costo in energia e bonus non ripetibile.
+- Inventario, consumabili, rarità, negozio, crafting e oggetti equipaggiabili.
+- Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
 - Compagni reclutabili, legami e lealtà.
-- Atlante dimensionale con esplorazione e ricompense.
-- Missione introduttiva, scelte persistenti, reputazione e fazioni.
-- Diario, achievement e tre slot di salvataggio più backup locale.
+- Atlante dimensionale con portali bloccati fino al livello richiesto, esplorazione e ricompense.
+- Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
+- Reputazione, fazioni, diario e achievement.
+- Tre slot di salvataggio, backup manuale e controllo della struttura dei dati caricati.
 
 ## Build Windows
-Ogni push su `main` avvia il workflow **Windows Build**. Il risultato viene pubblicato come artifact scaricabile nella pagina Actions.
+Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il progetto, controlla gli script, esegue un avvio headless, esporta l'eseguibile Windows e pubblica l'artifact nella pagina Actions.
 
 ## Struttura
 - `scripts/`: logica del gioco e combattimento.
@@ -27,5 +32,8 @@ Ogni push su `main` avvia il workflow **Windows Build**. Il risultato viene pubb
 - `data/`: cataloghi JSON estendibili.
 - `.github/workflows/`: build automatica.
 
+## Stato del progetto
+Il progetto è in sviluppo attivo: le funzioni elencate sono sistemi iniziali giocabili, non una dichiarazione di completamento al 100%. Restano da sviluppare e testare contenuti narrativi estesi, personaggi, missioni ramificate, bilanciamento, grafica e animazioni, oltre a test di gioco approfonditi.
+
 ## Nota sul contenuto
-Il progetto usa personaggi e archetipi originali nel prototipo e non include illustrazioni ufficiali Marvel, loghi o asset protetti. È possibile estendere il database con contenuti per cui si possiedono i diritti.
+Il prototipo usa personaggi e archetipi originali e non include illustrazioni ufficiali Marvel, loghi o asset protetti. È possibile estendere il database con contenuti per cui si possiedono i diritti.
