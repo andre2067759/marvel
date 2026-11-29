@@ -4,6 +4,16 @@ const CombatEngineScript = preload("res://scripts/combat_engine.gd")
 const MainUIScript = preload("res://scripts/main.gd")
 
 func _ready() -> void:
+	var backdrop_script = load("res://scripts/nexus_backdrop.gd")
+	if backdrop_script == null:
+		_fail("Lo sfondo procedurale del Nexus non viene caricato.")
+		return
+	var backdrop_preview := ColorRect.new()
+	backdrop_preview.set_script(backdrop_script)
+	if not backdrop_preview.has_method("_draw"):
+		_fail("Il renderer procedurale del Nexus non è inizializzato.")
+		return
+	backdrop_preview.free()
 	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
 	GameState.gain_xp(1200)
 	if not GameState.achievements.has("Ascensione"):
