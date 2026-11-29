@@ -10,7 +10,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 
 ## Sistemi implementati
 - Creazione dell'eroe con nome, origine, potere e difficoltà; le origini modificano le statistiche iniziali.
-- Dieci archetipi di potere, con effetti tattici differenti in combattimento.
+- Venti archetipi di potere, con effetti tattici differenti in combattimento.
 - Combattimento a turni con combo progressive, finisher specifici per potere, abilità a energia, difesa, kit medici, effetti di stato e intenzioni nemiche.
 - Sei archetipi nemici distinti legati alle dimensioni, con statistiche, attacchi e tratti speciali differenti.
 - Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
@@ -38,6 +38,8 @@ Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il 
 - `scripts/`: logica del gioco e combattimento.
 - `scenes/`: scene Godot.
 - `scripts/nexus_backdrop.gd`: sfondo procedurale animato con anelli dimensionali, linee energetiche e stelle dinamiche.
+- `assets/`: illustrazioni vettoriali originali per protagonista, boss, alleati e sei dimensioni; vengono mostrate nella centrale, nella scheda eroe, nell'atlante, nella squadra e nei combattimenti.
+- Le transizioni tra schermate hanno dissolvenze e il prologo include una sequenza cinematografica animata direttamente in Godot, senza dipendenze da video esterni.
 - `data/`: cataloghi JSON estendibili.
 - `.github/workflows/`: build automatica.
 
@@ -45,4 +47,4 @@ Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il 
 Il progetto è in sviluppo attivo: le funzioni elencate sono sistemi iniziali giocabili, non una dichiarazione di completamento al 100%. La pipeline include test automatici per origini, equipaggiamento, poteri, progressione, cure, fasi boss, salvataggi e recupero backup. Restano da sviluppare e testare contenuti narrativi estesi, personaggi, missioni ramificate, bilanciamento, grafica e animazioni, oltre a test di gioco approfonditi.
 
 ## Nota sul contenuto
-Il prototipo usa personaggi e archetipi originali e non include illustrazioni ufficiali Marvel, loghi o asset protetti. È possibile estendere il database con contenuti per cui si possiedono i diritti.
+Il prototipo usa personaggi, ambientazioni e illustrazioni vettoriali originali. Non include loghi, immagini ufficiali Marvel o asset protetti.
