@@ -114,6 +114,24 @@ func _ready() -> void:
 	if int(engine.enemy.get("max_hp", 0)) <= 180:
 		_fail("La difficoltà Leggendaria non aumenta la salute nemica.")
 		return
+	var dimension_enemies := [
+		["New York — Terra-616", "Sentinella dimensionale"],
+		["Asgard — I Nove Regni", "Predone del Bifrost"],
+		["Knowhere — Orlo Cosmico", "Mercenario Kree"],
+		["K'un-Lun — Dimensione Mistica", "Custode dell'Eco"],
+		["La Zona Negativa", "Predatore di Antimateria"],
+		["Il Nexus del Vuoto", "Araldo del Vuoto"]
+	]
+	for dimension_enemy in dimension_enemies:
+		GameState.current_dimension = str(dimension_enemy[0])
+		engine.begin(GameState.player, false)
+		if str(engine.enemy.get("name", "")) != str(dimension_enemy[1]):
+			_fail("Il nemico specifico della dimensione non viene caricato: " + str(dimension_enemy[0]))
+			return
+	engine.begin(GameState.player, true)
+	if str(engine.enemy.get("name", "")) != "ARCONTE DEL VUOTO":
+		_fail("Il profilo del boss finale non viene caricato.")
+		return
 	GameState.start_new_game("Defeat QA", "Esperimento", "Energia cosmica", "Normale")
 	engine.begin(GameState.player, false)
 	engine.enemy["attack"] = 1000
@@ -163,7 +181,7 @@ func _ready() -> void:
 	if engine.enemy_effects.is_empty():
 		_fail("Il ruolo Controllore non applica lo stordimento.")
 		return
-	print("QA PASS: progressione, combattimento, cinque ruoli alleati, cure, boss e backup.")
+	print("QA PASS: progressione, sei dimensioni, cinque ruoli alleati, cure, boss e backup.")
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
