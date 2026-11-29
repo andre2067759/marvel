@@ -27,7 +27,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
 - I compagni possono intervenire durante i combattimenti e le loro abilità dipendono dalla lealtà.
 - Reputazione, fazioni, diario e achievement.
-- Otto slot manuali più uno slot di checkpoint automatico dopo combattimenti e scelte principali, scrittura sicura, validazione dei dati e recupero dalla copia precedente se un file è corrotto.
+- Otto slot manuali più uno slot di checkpoint automatico dopo combattimenti, esplorazione, progressi missione, cambi squadra e scelte principali, scrittura sicura, validazione dei dati e recupero dalla copia precedente se un file è corrotto.
 
 ## Build Windows
 Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il progetto, valida i cataloghi JSON, controlla gli script, esegue test automatici di gameplay e salvataggio, avvia il gioco in modalità headless, esporta l'eseguibile Windows e pubblica l'artifact nella pagina Actions.
