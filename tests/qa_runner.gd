@@ -1,0 +1,49 @@
+extends Node
+
+const CombatEngineScript = preload("res://scripts/combat_engine.gd")
+
+func _ready() -> void:
+	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
+	if int(GameState.player.get("max_energy", 0)) != 80:
+		_fail("L'origine mistica non applica il bonus energia.")
+		return
+	var base_attack: int = int(GameState.player.get("attack", 0))
+	GameState.add_item("qa_blade", "Lama QA", "Raro", "weapon", 1, 0, 7, 0)
+	if not GameState.equip_item("qa_blade"):
+		_fail("Equipaggiamento arma non riuscito.")
+		return
+	if int(GameState.player.get("attack", 0)) != base_attack + 7:
+		_fail("Il bonus attacco dell'arma non viene applicato.")
+		return
+	var engine = CombatEngineScript.new()
+	engine.begin(GameState.player, false)
+	var enemy_hp_before: int = int(engine.enemy.get("hp", 0))
+	var energy_before: int = int(GameState.player.get("energy", 0))
+	engine.use_action("power")
+	if int(engine.enemy.get("hp", 0)) >= enemy_hp_before:
+		_fail("L'abilità speciale non danneggia il nemico.")
+		return
+	if int(GameState.player.get("energy", 0)) >= energy_before:
+		_fail("L'abilità speciale non consuma energia.")
+		return
+	if not GameState.save_slot(8):
+		_fail("Salvataggio QA non riuscito.")
+		return
+	GameState.player["name"] = "Dati modificati"
+	if not GameState.load_slot(8):
+		_fail("Caricamento QA non riuscito.")
+		return
+	if str(GameState.player.get("name", "")) != "QA Hero":
+		_fail("Il caricamento non ripristina i dati del personaggio.")
+		return
+	GameState.start_new_game("Hard QA", "Esperimento", "Forza primordiale", "Leggendaria")
+	engine.begin(GameState.player, false)
+	if int(engine.enemy.get("max_hp", 0)) <= 180:
+		_fail("La difficoltà Leggendaria non aumenta la salute nemica.")
+		return
+	print("QA PASS: origini, equipaggiamento, abilità, salvataggi e difficoltà.")
+	get_tree().quit(0)
+
+func _fail(message: String) -> void:
+	push_error("QA FAIL: " + message)
+	get_tree().quit(1)
