@@ -1,0 +1,11 @@
+{
+  "enemies": [
+    {"id":"earth_sentinel","dimension":"New York — Terra-616","name":"Sentinella dimensionale","hp":180,"attack":13,"defense":5,"intent":"Attacco rapido","special":"standard"},
+    {"id":"bifrost_raider","dimension":"Asgard — I Nove Regni","name":"Predone del Bifrost","hp":205,"attack":15,"defense":7,"intent":"Attacco pesante","special":"heavy"},
+    {"id":"kree_mercenary","dimension":"Knowhere — Orlo Cosmico","name":"Mercenario Kree","hp":195,"attack":17,"defense":4,"intent":"Attacco rapido","special":"drain"},
+    {"id":"echo_guardian","dimension":"K'un-Lun — Dimensione Mistica","name":"Custode dell'Eco","hp":190,"attack":12,"defense":10,"intent":"Onda dimensionale","special":"armor"},
+    {"id":"antimatter_hunter","dimension":"La Zona Negativa","name":"Predatore di Antimateria","hp":230,"attack":16,"defense":6,"intent":"Attacco pesante","special":"burn"},
+    {"id":"void_herald","dimension":"Il Nexus del Vuoto","name":"Araldo del Vuoto","hp":260,"attack":20,"defense":8,"intent":"Onda dimensionale","special":"void"}
+  ],
+  "boss": {"id":"void_archon","name":"ARCONTE DEL VUOTO","hp":520,"attack":22,"defense":10,"intent":"Attacco pesante","special":"void","boss":true}
+}
