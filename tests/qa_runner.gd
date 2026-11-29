@@ -1,9 +1,23 @@
 extends Node
 
 const CombatEngineScript = preload("res://scripts/combat_engine.gd")
+const MainUIScript = preload("res://scripts/main.gd")
 
 func _ready() -> void:
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
+	var ui = MainUIScript.new()
+	var companion_catalog: Array = ui._load_character_catalog()
+	if companion_catalog.size() < 6:
+		_fail("Il catalogo dei compagni non contiene gli eroi previsti.")
+		return
+	var support_dialogue: Dictionary = ui._load_companion_dialogue("Supporto")
+	if str(support_dialogue.get("high", "")).is_empty():
+		_fail("I dialoghi del ruolo Supporto non vengono caricati.")
+		return
+	var power_branches: Array = ui._load_power_branches("Magia runica")
+	if power_branches.size() != 5:
+		_fail("L'albero di potere non contiene cinque nodi.")
+		return
 	if not GameState.player.skills.has("Sigillo runico"):
 		_fail("L'albero della Magia runica non assegna la tecnica iniziale corretta.")
 		return
