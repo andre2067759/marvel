@@ -236,13 +236,46 @@ func start_combat(boss: bool) -> void:
 	combat.begin(GameState.player, boss)
 	_render_combat(combat.snapshot())
 
+func _add_stat_bar(caption: String, current: int, maximum: int, fill_color: Color) -> void:
+	var wrapper := VBoxContainer.new()
+	wrapper.add_theme_constant_override("separation", 3)
+	content.add_child(wrapper)
+	var caption_label := Label.new()
+	caption_label.text = "%s  %d / %d" % [caption, current, maximum]
+	caption_label.add_theme_color_override("font_color", TEXT)
+	wrapper.add_child(caption_label)
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = maxi(1, maximum)
+	bar.value = clampi(current, 0, maxi(1, maximum))
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 14
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#202b42")
+	track.corner_radius_top_left = 5
+	track.corner_radius_top_right = 5
+	track.corner_radius_bottom_left = 5
+	track.corner_radius_bottom_right = 5
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.corner_radius_top_left = 5
+	fill.corner_radius_top_right = 5
+	fill.corner_radius_bottom_left = 5
+	fill.corner_radius_bottom_right = 5
+	bar.add_theme_stylebox_override("background", track)
+	bar.add_theme_stylebox_override("fill", fill)
+	wrapper.add_child(bar)
+
 func _render_combat(state: Dictionary) -> void:
 	_clear("ARENA TATTICA — ROUND %d" % state.round)
 	var e = state.enemy
 	var p = state.hero
-	_label("%s  •  Fase %d  •  HP %d/%d" % [e.name,state.phase,e.hp,e.max_hp],22)
+	_label("%s  •  Fase %d" % [e.name,state.phase],22)
+	_add_stat_bar("SALUTE NEMICO", int(e.hp), int(e.max_hp), Color("#ef4444"))
 	_label("INTENZIONE NEMICA: %s" % str(e.get("intent", "In attesa")),18)
-	_label("EROE: %s  HP %d/%d  |  EN %d/%d  |  COMBO x%d" % [p.name,p.hp,p.max_hp,p.energy,p.max_energy,state.combo])
+	_label("EROE: %s  •  COMBO x%d" % [p.name,state.combo],18)
+	_add_stat_bar("SALUTE", int(p.hp), int(p.max_hp), Color("#22c55e"))
+	_add_stat_bar("ENERGIA", int(p.energy), int(p.max_energy), Color("#38bdf8"))
 	var effects: Array = []
 	for effect in state.hero_effects:
 		effects.append(str(effect.get("name", "Effetto")) + " (" + str(effect.get("turns", 0)) + ")")
