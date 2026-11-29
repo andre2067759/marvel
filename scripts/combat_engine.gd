@@ -170,14 +170,38 @@ func use_action(action: String) -> void:
 func _companion_assist() -> void:
 	if GameState.roster.is_empty():
 		return
-	var ally: Dictionary = GameState.roster[0]
+	var ally: Dictionary = {}
+	for candidate in GameState.roster:
+		if str(candidate.get("id", "")) == GameState.active_companion_id:
+			ally = candidate
+			break
+	if ally.is_empty():
+		ally = GameState.roster[0]
 	var loyalty: int = int(ally.get("loyalty", 50))
 	var assist_chance: float = clampf(0.35 + float(loyalty) / 250.0, 0.35, 0.75)
 	if randf() > assist_chance:
 		return
-	var ally_damage: int = maxi(2, 3 + int(ally.get("level", 1)) * 2 + loyalty / 25)
-	_damage_enemy(ally_damage)
-	log.push_front("%s interviene e infligge %d danni." % [ally.get("name", "Alleato"), ally_damage])
+	var ally_name: String = str(ally.get("name", "Alleato"))
+	var ally_level: int = int(ally.get("level", 1))
+	match str(ally.get("role", "")):
+		"Difensore":
+			defending = true
+			log.push_front("%s intercetta il colpo e prepara una guardia protettiva." % ally_name)
+		"Supporto":
+			var healing: int = 8 + ally_level * 3 + loyalty / 20
+			hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + healing)
+			log.push_front("%s ti cura durante lo scontro." % ally_name)
+		"Arcanista":
+			var restored_energy: int = 5 + ally_level * 2
+			hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + restored_energy)
+			log.push_front("%s ripristina %d energia." % [ally_name, restored_energy])
+		"Controllore":
+			_apply_effect(enemy_effects, "stun", "Interferenza dimensionale", 1, 0)
+			log.push_front("%s interrompe la concentrazione del nemico." % ally_name)
+		_:
+			var ally_damage: int = maxi(2, 5 + ally_level * 2 + loyalty / 20)
+			_damage_enemy(ally_damage)
+			log.push_front("%s interviene e infligge %d danni." % [ally_name, ally_damage])
 
 func _damage_enemy(amount: int) -> void:
 	enemy["hp"] = maxi(0, int(enemy.get("hp", 0)) - amount)
