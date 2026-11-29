@@ -60,6 +60,18 @@ func _ready() -> void:
 	if int(GameState.player.get("energy", 0)) >= energy_before:
 		_fail("L'abilità speciale non consuma energia.")
 		return
+	engine.begin(GameState.player, false)
+	for combo_turn in range(4):
+		engine.use_action("basic")
+	if engine.combo < 4 or engine.finished:
+		_fail("La combo non si carica correttamente.")
+		return
+	var enemy_hp_before_finisher: int = int(engine.enemy.get("hp", 0))
+	var energy_before_finisher: int = int(GameState.player.get("energy", 0))
+	engine.use_action("combo")
+	if int(engine.enemy.get("hp", 0)) >= enemy_hp_before_finisher or engine.combo != 0 or int(GameState.player.get("energy", 0)) >= energy_before_finisher:
+		_fail("Il finisher combo non applica danni, costo energia e reset.")
+		return
 	GameState.remove_item("medkit", 3)
 	engine.begin(GameState.player, false)
 	var enemy_hp_before_item: int = int(engine.enemy.get("hp", 0))
@@ -238,7 +250,7 @@ func _ready() -> void:
 	if not GameState.has_item("void_seal") or GameState.has_item("void_residue"):
 		_fail("La creazione del Sigillo del Vuoto non funziona.")
 		return
-	print("QA PASS: poteri, campagna, sei dimensioni, loot, crafting, compagni, cure, boss e salvataggi.")
+	print("QA PASS: poteri, campagna, sei dimensioni, loot, crafting, combo, compagni, cure, boss e salvataggi.")
 	get_tree().quit(0)
 
 func _count_item(item_id: String) -> int:
