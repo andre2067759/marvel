@@ -6,6 +6,7 @@ const MainUIScript = preload("res://scripts/main.gd")
 func _ready() -> void:
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
 	var ui = MainUIScript.new()
+	var engine = CombatEngineScript.new()
 	ui._autosave_progress()
 	if not GameState.slot_exists(9):
 		_fail("Il checkpoint automatico non viene creato.")
@@ -67,7 +68,6 @@ func _ready() -> void:
 	if int(GameState.player.get("attack", 0)) != base_attack + 7:
 		_fail("Il bonus attacco dell'arma non viene applicato.")
 		return
-	var engine = CombatEngineScript.new()
 	engine.begin(GameState.player, false)
 	var enemy_hp_before: int = int(engine.enemy.get("hp", 0))
 	var energy_before: int = int(GameState.player.get("energy", 0))
@@ -198,6 +198,7 @@ func _ready() -> void:
 	engine._finish(true)
 	if _count_item("void_residue") != boss_drop_before + 2:
 		_fail("Il boss finale non assegna il bottino leggendario.")
+		return
 	GameState.start_new_game("Defeat QA", "Esperimento", "Energia cosmica", "Normale")
 	engine.begin(GameState.player, false)
 	engine.enemy["attack"] = 1000
