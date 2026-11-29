@@ -110,6 +110,9 @@ func _build_shell() -> void:
 	
 func _clear(title: String) -> void:
 	for child in content.get_children(): child.queue_free()
+	content.modulate.a = 0.0
+	var screen_fade := create_tween()
+	screen_fade.tween_property(content, "modulate:a", 1.0, 0.24)
 	title_label = Label.new()
 	title_label.text = title
 	title_label.add_theme_font_size_override("font_size", 30)
@@ -513,6 +516,46 @@ func _render_combat(state: Dictionary) -> void:
 	_section("CRONACA")
 	for line in state.log: _label("› "+line,15)
 
+func _add_dimension_tile(destination: String, unlocked: bool, lock_reason: String) -> void:
+	var tile := PanelContainer.new()
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.add_theme_stylebox_override("panel", _make_panel_style(Color("#111b32"), Color("#354c74")))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	tile.add_child(column)
+	var artwork := TextureRect.new()
+	var art_resource: Resource = load(_dimension_art_path(destination))
+	if art_resource is Texture2D:
+		artwork.texture = art_resource
+	artwork.custom_minimum_size = Vector2(280, 116)
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	column.add_child(artwork)
+	var name_label := Label.new()
+	name_label.text = destination
+	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_color_override("font_color", TEXT)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(name_label)
+	var action := Button.new()
+	action.text = "APRI PORTALE" if unlocked else "BLOCCATO — " + lock_reason
+	action.disabled = not unlocked
+	action.custom_minimum_size.y = 42
+	_style_button(action)
+	action.pressed.connect(_travel_to_dimension.bind(destination))
+	column.add_child(action)
+	content.add_child(tile)
+
+func _companion_art_path(role: String) -> String:
+	match role:
+		"Supporto", "Arcanista":
+			return "res://assets/star_oracle.svg"
+		"Controllore":
+			return "res://assets/dimension_negative.svg"
+		"Difensore":
+			return "res://assets/dimension_asgard.svg"
+	return "res://assets/hero_nova.svg"
+
 func show_world() -> void:
 	_clear("ATLANTE DELLE DIMENSIONI")
 	_add_art_banner(_dimension_art_path(str(GameState.current_dimension)), "Atlante / Coordinate dimensionali", "Sei realtà. Una sola guerra.", "Ogni mondo ha un ecosistema, una storia e risorse uniche. I portali si aprono con la tua progressione.", 180)
@@ -530,8 +573,7 @@ func show_world() -> void:
 		var required_level: int = int(destination_data["level"])
 		var unlocked: bool = _is_dimension_unlocked(destination, required_level)
 		var lock_reason: String = _dimension_lock_reason(destination, required_level)
-		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (" + lock_reason + ")", _travel_to_dimension.bind(destination))
-		portal_button.disabled = not unlocked
+		_add_dimension_tile(destination, unlocked, lock_reason)
 	_button("Torna alla centrale",show_hub)
 
 func _is_dimension_unlocked(destination: String, required_level: int) -> bool:
@@ -607,6 +649,7 @@ func show_team() -> void:
 	for ally in GameState.roster:
 		var ally_id: String = str(ally.get("id", ""))
 		var is_active: bool = ally_id == GameState.active_companion_id
+		_add_art_banner(_companion_art_path(str(ally.get("role", ""))), "Compagno / " + str(ally.get("role", "Alleato")), str(ally.get("name", "Alleato")), "Lealtà %d / 100 • Legame %d / 100" % [int(ally.get("loyalty", 0)), int(ally.get("bond", 0))], 116)
 		_section(("★ ATTIVO — " if is_active else "") + str(ally.get("name", "Alleato")))
 		_label("%s | Lv.%d | Lealtà %d | Legame %d" % [ally.get("role", "Alleato"),ally.get("level", 1),ally.get("loyalty", 0),ally.get("bond", 0)])
 		if not is_active:
@@ -620,6 +663,7 @@ func show_team() -> void:
 		if not bool(character.get("recruitable", false)) or _is_companion_recruited(str(character.get("id", ""))):
 			continue
 		recruitable_count += 1
+		_add_art_banner(_companion_art_path(str(character.get("role", ""))), "Reclutabile / " + str(character.get("rarity", "Comune")), str(character.get("name", "Eroe")), str(character.get("description", "")), 108)
 		_label("%s — %s | %s | %d crediti" % [character.get("name", "Eroe"),character.get("role", "Alleato"),character.get("rarity", "Comune"),character.get("cost", 0)])
 		_label(str(character.get("description", "")),14)
 		var recruit_button := _button("Recluta " + str(character.get("name", "Eroe")), _recruit_catalog_companion.bind(str(character.get("id", ""))))
