@@ -19,6 +19,16 @@ jobs:
           include-templates: true
       - name: Import project
         run: godot --headless --editor --path . --quit
+      - name: Validate JSON catalogs
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in sorted(Path("data").glob("*.json")):
+              with path.open(encoding="utf-8") as file:
+                  json.load(file)
+              print(f"OK: {path}")
+          PY
       - name: Validate GDScript
         run: godot --headless --path . --check-only --script res://scripts/game_state.gd
       - name: Headless startup smoke test
