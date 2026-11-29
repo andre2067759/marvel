@@ -179,8 +179,10 @@ func show_character() -> void:
 	_label("Livello %d | HP %d/%d | Energia %d/%d | ATK %d | DEF %d" % [p.level,p.hp,p.max_hp,p.energy,p.max_energy,p.attack,p.defense])
 	_label("Punti talento: %d | Reputazione: %d" % [p.talent_points,GameState.reputation])
 	_section("EQUIPAGGIAMENTO")
-	for slot in ["Arma","Armatura","Artefatto"]:
-		_label("%s: %s" % [slot,p.get("equip_"+slot,"Vuoto")])
+	var equipment: Dictionary = p.get("equipment", {})
+	for slot_data in [{"key":"weapon","label":"Arma"},{"key":"armor","label":"Armatura"},{"key":"artifact","label":"Artefatto"}]:
+		var equipped: Dictionary = equipment.get(str(slot_data["key"]), {})
+		_label("%s: %s" % [slot_data["label"], str(equipped.get("name", "Vuoto"))])
 	_button("Sblocca talento (+2 ATK)", func():
 		if int(GameState.player.talent_points)>0:
 			GameState.player.talent_points -= 1
@@ -269,6 +271,11 @@ func show_inventory() -> void:
 	_label("Crediti disponibili: %d" % GameState.credits)
 	for item in GameState.inventory:
 		_label("%s [%s] ×%d — %s" % [item.name,item.rarity,item.count,item.type])
+		if str(item.get("type", "")) in ["weapon", "armor", "artifact"]:
+			var item_id: String = str(item.get("id", ""))
+			_button("Equipaggia " + str(item.get("name", item_id)), func():
+				if GameState.equip_item(item_id):
+					show_inventory())
 	_section("NEGOZIO")
 	_button("Acquista kit medico — 60 crediti", func():
 		if GameState.credits >= 60:
