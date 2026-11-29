@@ -1,11 +1,12 @@
 extends Node
 
 const SAVE_DIR := "user://saves"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 var player: Dictionary = {}
 var inventory: Array = []
 var roster: Array = []
+var active_companion_id: String = ""
 var quests: Array = []
 var achievements: Array = []
 var factions: Dictionary = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
@@ -55,6 +56,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 	inventory = [{"id":"medkit","name":"Kit medico","rarity":"Comune","type":"consumable","count":3,"power":45},
 		{"id":"quantum_shard","name":"Scheggia quantica","rarity":"Raro","type":"material","count":2}]
 	roster = [{"id":"spider_ally","name":"Ragno Cremisi","role":"Assaltatore","level":1,"loyalty":50,"bond":0,"hp":90}]
+	active_companion_id = "spider_ally"
 	quests = [{"id":"first_signal","name":"Un segnale dall'impossibile","description":"Indaga sull'anomalia energetica a Manhattan.","status":"active","step":0,"steps":["Raggiungi il punto d'impatto","Sconfiggi i droni dimensionali","Decidi a chi affidare il nucleo"]}]
 	achievements.clear()
 	story_log.clear()
@@ -119,6 +121,19 @@ func equip_item(item_id: String) -> bool:
 		return true
 	return false
 
+func _has_companion(companion_id: String) -> bool:
+	for ally in roster:
+		if str(ally.get("id", "")) == companion_id:
+			return true
+	return false
+
+func set_active_companion(companion_id: String) -> bool:
+	if not _has_companion(companion_id):
+		return false
+	active_companion_id = companion_id
+	add_log("Compagno attivo: " + companion_id + ".")
+	return true
+
 func recalculate_equipment_stats() -> void:
 	if player.is_empty():
 		return
@@ -160,7 +175,7 @@ func save_slot(slot: int) -> bool:
 	var temp_path: String = path + ".tmp"
 	var backup_path: String = path + ".bak"
 	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
-		"quests":quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,
+		"quests":quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,"active_companion_id":active_companion_id,
 		"story_log":story_log,"credits":credits,"dimension":current_dimension,"reputation":reputation}
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
@@ -253,6 +268,9 @@ func load_slot(slot: int) -> bool:
 	for faction_name in parsed.get("factions", {}):
 		factions[faction_name] = int(parsed["factions"][faction_name])
 	world_flags = parsed.get("world_flags", {})
+	active_companion_id = str(parsed.get("active_companion_id", ""))
+	if not _has_companion(active_companion_id):
+		active_companion_id = str(roster[0].get("id", "")) if not roster.is_empty() else ""
 	story_log = parsed.get("story_log", [])
 	credits = maxi(0, int(parsed.get("credits", 0)))
 	current_dimension = str(parsed.get("dimension", "New York — Terra-616"))
