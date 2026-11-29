@@ -385,6 +385,8 @@ func _render_combat(state: Dictionary) -> void:
 	if not state.finished:
 		_button("Attacco base", func(): combat.use_action("basic"))
 		_button("Abilità speciale (18 energia)", func(): combat.use_action("power"))
+		var finisher_button := _button("FINISHER COMBO — %d / 4  •  12 EN" % state.combo, func(): combat.use_action("combo"))
+		finisher_button.disabled = int(state.combo) < 4 or int(p.get("energy", 0)) < 12
 		_button("Difesa / Recupera energia", func(): combat.use_action("defend"))
 		_button("Usa kit medico", func(): combat.use_action("item"))
 	else:
