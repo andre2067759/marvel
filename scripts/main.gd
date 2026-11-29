@@ -313,7 +313,8 @@ func show_world() -> void:
 		var destination: String = str(destination_data["name"])
 		var required_level: int = int(destination_data["level"])
 		var unlocked: bool = _is_dimension_unlocked(destination, required_level)
-		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (Lv. " + str(required_level) + ")", _travel_to_dimension.bind(destination))
+		var lock_reason: String = _dimension_lock_reason(destination, required_level)
+		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (" + lock_reason + ")", _travel_to_dimension.bind(destination))
 		portal_button.disabled = not unlocked
 	_button("Torna alla centrale",show_hub)
 
@@ -333,6 +334,20 @@ func _is_dimension_unlocked(destination: String, required_level: int) -> bool:
 					return true
 			return false
 	return true
+
+func _dimension_lock_reason(destination: String, required_level: int) -> String:
+	if int(GameState.player.get("level", 1)) < required_level:
+		return "richiede Lv. " + str(required_level)
+	match destination:
+		"Knowhere — Orlo Cosmico":
+			return "completa la scelta del nucleo"
+		"K'un-Lun — Dimensione Mistica":
+			return "reputazione 10 o favore dei Guardiani"
+		"La Zona Negativa":
+			return "completa l'atto 2"
+		"Il Nexus del Vuoto":
+			return "sblocca l'ultima missione"
+	return "requisito non soddisfatto"
 
 func _travel_to_dimension(destination: String) -> void:
 	GameState.current_dimension = destination
