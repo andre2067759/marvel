@@ -246,6 +246,8 @@ func _read_save_payload(path: String) -> Dictionary:
 				return {}
 	if typeof(parsed.get("factions", {})) != TYPE_DICTIONARY or typeof(parsed.get("world_flags", {})) != TYPE_DICTIONARY:
 		return {}
+	if parsed.has("active_companion_id") and typeof(parsed["active_companion_id"]) != TYPE_STRING:
+		return {}
 	return parsed
 
 func load_slot(slot: int) -> bool:
