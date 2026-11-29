@@ -14,6 +14,22 @@ func _ready() -> void:
 		_fail("Il renderer procedurale del Nexus non è inizializzato.")
 		return
 	backdrop_preview.free()
+	var artwork_paths := [
+		"res://assets/hero_nova.svg",
+		"res://assets/void_archon.svg",
+		"res://assets/star_oracle.svg",
+		"res://assets/dimension_new_york.svg",
+		"res://assets/dimension_asgard.svg",
+		"res://assets/dimension_knowhere.svg",
+		"res://assets/dimension_kunlun.svg",
+		"res://assets/dimension_negative.svg",
+		"res://assets/dimension_nexus.svg"
+	]
+	for artwork_path in artwork_paths:
+		var artwork_resource: Resource = load(str(artwork_path))
+		if not artwork_resource is Texture2D:
+			_fail("Illustrazione non caricata correttamente: " + str(artwork_path))
+			return
 	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
 	GameState.gain_xp(1200)
 	if not GameState.achievements.has("Ascensione"):
