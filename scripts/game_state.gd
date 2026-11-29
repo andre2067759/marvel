@@ -94,6 +94,12 @@ func add_item(item_id: String, item_name: String, rarity: String, kind: String, 
 			return
 	inventory.append({"id":item_id,"name":item_name,"rarity":rarity,"type":kind,"count":amount,"power":power,"attack_bonus":attack_bonus,"defense_bonus":defense_bonus})
 
+func has_item(item_id: String, amount: int = 1) -> bool:
+	for item in inventory:
+		if str(item.get("id", "")) == item_id and int(item.get("count", 1)) >= amount:
+			return true
+	return false
+
 func remove_item(item_id: String, amount: int = 1) -> bool:
 	for i in range(inventory.size()):
 		if inventory[i].get("id") == item_id and int(inventory[i].get("count", 1)) >= amount:
