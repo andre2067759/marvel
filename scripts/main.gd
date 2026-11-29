@@ -146,6 +146,26 @@ func _make_panel_style(panel_color: Color, border_color: Color) -> StyleBoxFlat:
 	style.content_margin_bottom = 18
 	return style
 
+func _add_metric_card(parent: Control, caption: String, value: String, tint: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.y = 76
+	panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#17243d"), tint))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	var caption_label := Label.new()
+	caption_label.text = caption
+	caption_label.add_theme_font_size_override("font_size", 11)
+	caption_label.add_theme_color_override("font_color", Color("#93a6c8"))
+	column.add_child(caption_label)
+	var value_label := Label.new()
+	value_label.text = value
+	value_label.add_theme_font_size_override("font_size", 19)
+	value_label.add_theme_color_override("font_color", TEXT)
+	column.add_child(value_label)
+	parent.add_child(panel)
+
 func _style_button(button: Button) -> void:
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = PANEL
@@ -249,8 +269,22 @@ func show_hub() -> void:
 	_clear("CENTRALE OPERATIVA")
 	_label("Benvenuto, %s. La realtà è instabile: ogni decisione lascia una traccia." % GameState.player.name, 19)
 	_section("STATO DELL'EROE")
-	_label("Lv.%d  •  Salute %d/%d  •  Energia %d/%d  •  XP %d/%d" % [GameState.player.level,GameState.player.hp,GameState.player.max_hp,GameState.player.energy,GameState.player.max_energy,GameState.player.xp,GameState.player.xp_next])
-	_label("Dimensione: %s  •  Reputazione: %d  •  Crediti: %d" % [GameState.current_dimension,GameState.reputation,GameState.credits])
+	var metrics := HBoxContainer.new()
+	metrics.add_theme_constant_override("separation", 10)
+	content.add_child(metrics)
+	_add_metric_card(metrics, "LIVELLO / ESPERIENZA", "Lv.%d  •  %d / %d XP" % [GameState.player.level,GameState.player.xp,GameState.player.xp_next], ACCENT)
+	_add_metric_card(metrics, "SALUTE", "%d / %d" % [GameState.player.hp,GameState.player.max_hp], Color("#22c55e"))
+	_add_metric_card(metrics, "ENERGIA", "%d / %d" % [GameState.player.energy,GameState.player.max_energy], CYAN)
+	_add_metric_card(metrics, "CREDITI", "◈ %d" % GameState.credits, Color("#fbbf24"))
+	_label("DIMENSIONE ATTUALE: %s  •  REPUTAZIONE: %d" % [GameState.current_dimension,GameState.reputation],15)
+	for quest in GameState.quests:
+		if str(quest.get("status", "")) == "active":
+			var active_steps: Array = quest.get("steps", [])
+			var active_step: int = int(quest.get("step", 0))
+			if active_step < active_steps.size():
+				_section("OBIETTIVO ATTIVO")
+				_label(str(quest.get("name", "Missione")) + " — " + str(active_steps[active_step]),16)
+			break
 	_section("OPERAZIONI DISPONIBILI")
 	_button("Continua missione principale", func(): start_combat(false))
 	_button("Esplora il multiverso", show_world)
