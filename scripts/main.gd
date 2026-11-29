@@ -452,6 +452,7 @@ func _travel_to_dimension(destination: String) -> void:
 		GameState.add_log("Prima visita alla dimensione: " + destination + ".")
 	else:
 		GameState.add_log("Sei tornato in " + destination + ".")
+	_autosave_progress()
 	_clear("ESPLORAZIONE")
 	_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
 	_button("Indaga sull'anomalia", _investigate_dimension.bind(destination))
@@ -467,6 +468,7 @@ func _investigate_dimension(destination: String) -> void:
 	GameState.credits += 25
 	GameState.add_item("data_fragment","Frammento dati","Non comune","material")
 	GameState.add_log("Hai recuperato un frammento di dati dimensionali in " + destination + ".")
+	_autosave_progress()
 	show_world()
 
 func show_team() -> void:
@@ -514,6 +516,7 @@ func _is_companion_recruited(companion_id: String) -> bool:
 
 func _select_active_companion(companion_id: String) -> void:
 	if GameState.set_active_companion(companion_id):
+		_autosave_progress()
 		show_team()
 
 func _talk_to_companion(companion_id: String) -> void:
@@ -568,6 +571,7 @@ func _resolve_companion_dialogue(companion_id: String, topic: String) -> void:
 			return
 		GameState.world_flags[flag] = true
 		break
+	_autosave_progress()
 	show_team()
 
 func _recruit_catalog_companion(companion_id: String) -> void:
@@ -587,6 +591,7 @@ func _recruit_catalog_companion(companion_id: String) -> void:
 		if GameState.active_companion_id.is_empty():
 			GameState.active_companion_id = companion_id
 		GameState.add_log(str(character.get("name", "Un eroe")) + " si è unito alla squadra.")
+		_autosave_progress()
 		show_team()
 		return
 
@@ -801,6 +806,7 @@ func _advance_quest(quest_id: String) -> void:
 		else:
 			GameState.add_log("Obiettivi completati: è il momento di prendere una decisione.")
 		break
+	_autosave_progress()
 	show_quests()
 
 func _choose_nucleus(owner: String) -> void:
