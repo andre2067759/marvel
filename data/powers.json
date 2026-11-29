@@ -4,7 +4,16 @@
     {"id":"mystic","name":"Magia runica","branches":["Sigillo","Catena eterea","Runa esplosiva","Avatar arcano"]},
     {"id":"time","name":"Manipolazione temporale","branches":["Rallentamento","Eco temporale","Salto istantaneo","Paradosso"]},
     {"id":"telekinesis","name":"Telecinesi","branches":["Impulso","Barriera cinetica","Lama psionica","Singolarità"]},
-    {"id":"tech","name":"Nanotecnologia","branches":["Droni","Armatura adattiva","Sovraccarico","Sciame quantico"]}
+    {"id":"tech","name":"Nanotecnologia","branches":["Droni","Armatura adattiva","Sovraccarico","Sciame quantico"]},
+    {"id":"primal","name":"Forza primordiale","branches":["Impatto titanico","Pelle di roccia","Ruggito","Colosso"]},
+    {"id":"elemental","name":"Controllo elementale","branches":["Fiamma viva","Marea","Tempesta","Cuore vulcanico"]},
+    {"id":"telepathy","name":"Telepatia","branches":["Lettura mentale","Illusione","Blocco psichico","Dominio mentale"]},
+    {"id":"healing","name":"Guarigione","branches":["Rigenerazione","Impulso vitale","Purificazione","Rinascita"]},
+    {"id":"reality","name":"Manipolazione della realtà","branches":["Distorsione","Materia instabile","Riscrittura","Singolarità assoluta"]}
   ],
-  "combos": [{"requires":["Raggio stellare","Barriera cinetica"],"name":"Eclissi cinetica","effect":"Danno ad area"}]
+  "combos": [
+    {"requires":["Raggio stellare","Barriera cinetica"],"name":"Eclissi cinetica","effect":"Danno ad area"},
+    {"requires":["Fiamma viva","Tempesta"],"name":"Tempesta solare","effect":"Danni periodici ad area"},
+    {"requires":["Blocco psichico","Paradosso"],"name":"Prigione del tempo","effect":"Stordimento prolungato"}
+  ]
 }
