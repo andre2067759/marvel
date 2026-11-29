@@ -7,6 +7,11 @@ func _ready() -> void:
 	if GameState.active_companion_id != "spider_ally":
 		_fail("Il compagno iniziale non viene assegnato come attivo.")
 		return
+	GameState.roster.append({"id":"qa_support","name":"Supporto QA","role":"Supporto","level":1,"loyalty":50,"bond":0,"hp":100})
+	if not GameState.set_active_companion("qa_support") or GameState.active_companion_id != "qa_support":
+		_fail("La selezione del compagno attivo non funziona.")
+		return
+	GameState.set_active_companion("spider_ally")
 	if int(GameState.player.get("max_energy", 0)) != 80:
 		_fail("L'origine mistica non applica il bonus energia.")
 		return
