@@ -36,6 +36,13 @@ func _ready() -> void:
 	if not GameState.player.skills.has("Scatto supersonico"):
 		_fail("L'albero della Super velocità non assegna la tecnica iniziale corretta.")
 		return
+	engine.begin(GameState.player, false)
+	var speed_enemy_hp: int = int(engine.enemy.get("hp", 0))
+	var speed_energy: int = int(GameState.player.get("energy", 0))
+	engine.use_action("power")
+	if int(engine.enemy.get("hp", 0)) >= speed_enemy_hp or int(GameState.player.get("energy", 0)) >= speed_energy:
+		_fail("Il potere Super velocità non ha un effetto di combattimento.")
+		return
 	GameState.start_new_game("Power QA", "Mutazione", "Telecinesi", "Normale")
 	if not GameState.player.skills.has("Impulso cinetico"):
 		_fail("L'albero della Telecinesi non assegna la tecnica iniziale corretta.")
