@@ -1,15 +1,15 @@
 {
   "trees": [
-    {"id":"cosmic","name":"Energia cosmica","branches":["Raggio stellare","Nova burst","Scudo fotonico","Forma trascendente"]},
-    {"id":"mystic","name":"Magia runica","branches":["Sigillo","Catena eterea","Runa esplosiva","Avatar arcano"]},
-    {"id":"time","name":"Manipolazione temporale","branches":["Rallentamento","Eco temporale","Salto istantaneo","Paradosso"]},
-    {"id":"telekinesis","name":"Telecinesi","branches":["Impulso","Barriera cinetica","Lama psionica","Singolarità"]},
-    {"id":"tech","name":"Nanotecnologia","branches":["Droni","Armatura adattiva","Sovraccarico","Sciame quantico"]},
-    {"id":"primal","name":"Forza primordiale","branches":["Impatto titanico","Pelle di roccia","Ruggito","Colosso"]},
-    {"id":"elemental","name":"Controllo elementale","branches":["Fiamma viva","Marea","Tempesta","Cuore vulcanico"]},
-    {"id":"telepathy","name":"Telepatia","branches":["Lettura mentale","Illusione","Blocco psichico","Dominio mentale"]},
-    {"id":"healing","name":"Guarigione","branches":["Rigenerazione","Impulso vitale","Purificazione","Rinascita"]},
-    {"id":"reality","name":"Manipolazione della realtà","branches":["Distorsione","Materia instabile","Riscrittura","Singolarità assoluta"]}
+    {"id":"cosmic","name":"Energia cosmica","branches":["Raggio stellare","Nova burst","Scudo fotonico","Sovraccarico di plasma","Forma trascendente"]},
+    {"id":"mystic","name":"Magia runica","branches":["Sigillo runico","Catena eterea","Runa esplosiva","Cerchio protettivo","Avatar arcano"]},
+    {"id":"time","name":"Manipolazione temporale","branches":["Rallentamento","Eco temporale","Salto istantaneo","Stasi cronologica","Paradosso"]},
+    {"id":"telekinesis","name":"Telecinesi","branches":["Impulso cinetico","Barriera cinetica","Lama psionica","Presa gravitazionale","Singolarità"]},
+    {"id":"tech","name":"Nanotecnologia","branches":["Droni nanici","Armatura adattiva","Sovraccarico","Sciame quantico","Nucleo senziente"]},
+    {"id":"primal","name":"Forza primordiale","branches":["Impatto titanico","Pelle di roccia","Ruggito","Colpo sismico","Colosso"]},
+    {"id":"elemental","name":"Controllo elementale","branches":["Fiamma viva","Marea","Tempesta","Cuore vulcanico","Tempesta primordiale"]},
+    {"id":"telepathy","name":"Telepatia","branches":["Lettura mentale","Illusione","Blocco psichico","Eco empatica","Dominio mentale"]},
+    {"id":"healing","name":"Guarigione","branches":["Rigenerazione","Impulso vitale","Purificazione","Scudo vitale","Rinascita"]},
+    {"id":"reality","name":"Manipolazione della realtà","branches":["Distorsione","Materia instabile","Riscrittura","Frattura causale","Singolarità assoluta"]}
   ],
   "combos": [
     {"requires":["Raggio stellare","Barriera cinetica"],"name":"Eclissi cinetica","effect":"Danno ad area"},
