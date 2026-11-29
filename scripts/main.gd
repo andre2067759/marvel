@@ -297,7 +297,21 @@ func show_hub() -> void:
 		boss_button.text = "ARCONTE DEL VUOTO — SCONFITTO"
 		boss_button.disabled = true
 	_button("Gestisci squadra e alleati", show_team)
+	var rest_button := _button("Riposo al rifugio — 30 crediti, recupero completo", _rest_at_refuge)
+	rest_button.disabled = GameState.credits < 30 or (int(GameState.player.hp) >= int(GameState.player.max_hp) and int(GameState.player.energy) >= int(GameState.player.max_energy))
 	_button("Salva la partita", func(): GameState.save_slot(1); _label("Partita salvata nello slot 1."))
+
+func _rest_at_refuge() -> void:
+	if GameState.credits < 30 or GameState.player.is_empty():
+		return
+	if int(GameState.player.hp) >= int(GameState.player.max_hp) and int(GameState.player.energy) >= int(GameState.player.max_energy):
+		return
+	GameState.credits -= 30
+	GameState.player["hp"] = int(GameState.player["max_hp"])
+	GameState.player["energy"] = int(GameState.player["max_energy"])
+	GameState.add_log("Riposo completato: salute ed energia ripristinate.")
+	_autosave_progress()
+	show_hub()
 
 func show_character() -> void:
 	_clear("SCHEDA EROE")
