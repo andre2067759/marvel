@@ -303,11 +303,11 @@ func show_world() -> void:
 	_label("I portali collegano realtà differenti. Le destinazioni si sbloccano con le missioni e le scelte.",17)
 	var destinations := [
 		{"name":"New York — Terra-616","level":1},
-		{"name":"Asgard — I Nove Regni","level":3},
-		{"name":"Knowhere — Orlo Cosmico","level":5},
-		{"name":"K'un-Lun — Dimensione Mistica","level":7},
-		{"name":"La Zona Negativa","level":10},
-		{"name":"Il Nexus del Vuoto","level":15}
+		{"name":"Asgard — I Nove Regni","level":2},
+		{"name":"Knowhere — Orlo Cosmico","level":3},
+		{"name":"K'un-Lun — Dimensione Mistica","level":3},
+		{"name":"La Zona Negativa","level":4},
+		{"name":"Il Nexus del Vuoto","level":5}
 	]
 	for destination_data in destinations:
 		var destination: String = str(destination_data["name"])
