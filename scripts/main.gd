@@ -396,13 +396,24 @@ func _choose_nucleus(owner: String) -> void:
 	GameState.world_flags["nucleus_owner"] = owner
 	if owner == "S.H.I.E.L.D.":
 		GameState.factions["S.H.I.E.L.D."] += 10
-		GameState.add_log("Hai affidato il nucleo a S.H.I.E.L.D. La fiducia dell'agenzia cresce.")
+		GameState.world_flags["story_path"] = "alliance"
+		GameState.add_item("shield_clearance","Credenziale S.H.I.E.L.D.","Raro","key_item")
+		GameState.add_log("Hai affidato il nucleo a S.H.I.E.L.D. La credenziale apre nuove operazioni.")
 	elif owner == "Avengers":
 		GameState.factions["Avengers"] += 10
-		GameState.add_log("Hai consegnato il nucleo agli Avengers. Ora combatteranno al tuo fianco.")
+		GameState.world_flags["story_path"] = "avengers"
+		var recruited := false
+		for ally in GameState.roster:
+			if str(ally.get("id", "")) == "avengers_champion":
+				recruited = true
+		if not recruited:
+			GameState.roster.append({"id":"avengers_champion","name":"Campione degli Avengers","role":"Assaltatore","level":2,"loyalty":65,"bond":10,"hp":110})
+		GameState.add_log("Hai consegnato il nucleo agli Avengers. Un campione si unisce alla tua squadra.")
 	else:
 		GameState.factions["Avengers"] -= 5
-		GameState.add_log("Hai trattenuto il nucleo: il suo potere è tuo, ma la fiducia vacilla.")
+		GameState.world_flags["story_path"] = "sovereign"
+		GameState.add_item("quantum_core","Nucleo quantico","Epico","artifact",1,15,5,0)
+		GameState.add_log("Hai trattenuto il nucleo: ottieni un artefatto, ma la fiducia vacilla.")
 	if not GameState.quests.is_empty():
 		GameState.quests[0]["status"] = "completata"
 	GameState.gain_xp(80)
