@@ -208,6 +208,10 @@ func _section(text: String) -> void:
 	var l := _label(text, 20)
 	l.add_theme_color_override("font_color", CYAN)
 
+func _autosave_progress() -> void:
+	if not GameState.player.is_empty():
+		GameState.save_slot(9)
+
 func _navigate(target: String) -> void:
 	if target != "menu" and GameState.player.is_empty():
 		show_menu()
@@ -319,7 +323,9 @@ func start_combat(boss: bool) -> void:
 	page = "combat"
 	combat = CombatEngineScript.new()
 	combat.combat_updated.connect(_render_combat)
-	combat.combat_finished.connect(func(victory): _refresh_status())
+	combat.combat_finished.connect(func(victory):
+		_autosave_progress()
+		_refresh_status())
 	combat.begin(GameState.player, boss)
 	_render_combat(combat.snapshot())
 
@@ -831,6 +837,7 @@ func _choose_nucleus(owner: String) -> void:
 		GameState.achievements.append("Prima frattura")
 	GameState.quests.append({"id":"fractured_realities","name":"Realtà spezzate","description":"Le fratture si propagano tra Asgard e Knowhere. Una scelta determinerà chi potrai salvare.","status":"active","step":0,"steps":["Raggiungi Asgard e stabilizza il portale","Esplora Knowhere e recupera le coordinate","Affronta il predone dimensionale","Decidi il destino del rifugio"]})
 	GameState.add_log("Missione completata: Un segnale dall'impossibile.")
+	_autosave_progress()
 	show_quests()
 
 func _choose_fracture(choice: String) -> void:
@@ -852,6 +859,7 @@ func _choose_fracture(choice: String) -> void:
 			quest["status"] = "completata"
 	GameState.gain_xp(140)
 	GameState.quests.append({"id":"last_singularity","name":"L'ultima singolarità","description":"Il Nexus del Vuoto minaccia ogni realtà. La tua ultima decisione determinerà il destino del multiverso.","status":"active","step":0,"steps":["Raggiungi il Nexus del Vuoto","Sconfiggi l'Arconte del Vuoto","Scegli il destino del multiverso"]})
+	_autosave_progress()
 	show_quests()
 
 func _choose_ending(ending: String) -> void:
@@ -877,6 +885,7 @@ func _choose_ending(ending: String) -> void:
 	if not GameState.achievements.has(str(GameState.world_flags["final_ending"])):
 		GameState.achievements.append(str(GameState.world_flags["final_ending"]))
 	GameState.add_log("Il multiverso ricorderà la tua scelta: " + str(GameState.world_flags["final_ending"]) + ".")
+	_autosave_progress()
 	show_quests()
 
 func show_journal() -> void:
@@ -899,12 +908,12 @@ func show_saves() -> void:
 		save_button.disabled = GameState.player.is_empty()
 		var load_button := _button("Carica slot %d" % slot_number, _load_game_slot.bind(slot_number))
 		load_button.disabled = not exists
-	_section("BACKUP DI SICUREZZA")
+	_section("AUTOSAVE / BACKUP DI SICUREZZA")
 	var backup_exists: bool = GameState.slot_exists(9)
-	_label("Slot 9 — " + ("backup disponibile" if backup_exists else "nessun backup creato"))
-	var backup_button := _button("Crea / aggiorna backup", _save_game_slot.bind(9))
+	_label("Slot 9 — " + ("checkpoint disponibile" if backup_exists else "nessun checkpoint creato"))
+	var backup_button := _button("Crea / aggiorna checkpoint", _save_game_slot.bind(9))
 	backup_button.disabled = GameState.player.is_empty()
-	var restore_button := _button("Ripristina backup", _load_game_slot.bind(9))
+	var restore_button := _button("Ripristina checkpoint", _load_game_slot.bind(9))
 	restore_button.disabled = not backup_exists
 	_button("Torna alla centrale", show_hub)
 
