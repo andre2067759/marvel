@@ -23,6 +23,8 @@ jobs:
         run: |
           godot --headless --path . --check-only --script res://scripts/game_state.gd
           godot --headless --path . --check-only --script res://scripts/main.gd
+      - name: Headless startup smoke test
+        run: godot --headless --path . --quit-after 3
       - name: Export Windows executable
         run: |
           mkdir -p build
