@@ -26,6 +26,36 @@ func _ready() -> void:
 	if int(GameState.player.get("energy", 0)) >= energy_before:
 		_fail("L'abilità speciale non consuma energia.")
 		return
+	GameState.remove_item("medkit", 3)
+	engine.begin(GameState.player, false)
+	var enemy_hp_before_item: int = int(engine.enemy.get("hp", 0))
+	engine.use_action("item")
+	if int(engine.enemy.get("hp", 0)) != enemy_hp_before_item or engine.round_number != 1:
+		_fail("Un oggetto non disponibile non deve consumare il turno.")
+		return
+	GameState.add_item("qa_medkit", "Kit medico", "Comune", "consumable", 1, 45)
+	GameState.player["hp"] = int(GameState.player["max_hp"])
+	engine.use_action("item")
+	if not GameState.inventory.any(func(item): return str(item.get("id", "")) == "qa_medkit"):
+		_fail("Il kit medico è stato consumato con la salute già al massimo.")
+		return
+	GameState.player["hp"] = int(GameState.player["max_hp"]) - 50
+	var hp_before_heal: int = int(GameState.player["hp"])
+	engine.use_action("item")
+	if int(GameState.player["hp"]) <= hp_before_heal:
+		_fail("Il kit medico non ripristina la salute.")
+		return
+	engine.begin(GameState.player, true)
+	engine.enemy["hp"] = int(engine.enemy["max_hp"] * 0.60)
+	engine._set_next_intent()
+	if engine.boss_phase != 2:
+		_fail("La seconda fase del boss non si attiva.")
+		return
+	engine.enemy["hp"] = int(engine.enemy["max_hp"] * 0.20)
+	engine._set_next_intent()
+	if engine.boss_phase != 3:
+		_fail("La terza fase del boss non si attiva.")
+		return
 	if not GameState.save_slot(8):
 		_fail("Salvataggio QA non riuscito.")
 		return
@@ -78,7 +108,7 @@ func _ready() -> void:
 	if not engine.finished or int(GameState.player.get("hp", 0)) <= 0 or GameState.credits >= credits_before:
 		_fail("Il recupero dopo la sconfitta non funziona.")
 		return
-	print("QA PASS: origini, equipaggiamento, poteri, compagni, backup, recupero salvataggi, difficoltà e sconfitta.")
+	print("QA PASS: origini, equipaggiamento, poteri, compagni, backup, recupero salvataggi, cure e fasi boss.")
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
