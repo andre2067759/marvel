@@ -122,7 +122,48 @@ func _ready() -> void:
 	if not engine.finished or int(GameState.player.get("hp", 0)) <= 0 or GameState.credits >= credits_before:
 		_fail("Il recupero dopo la sconfitta non funziona.")
 		return
-	print("QA PASS: origini, equipaggiamento, poteri, compagni, backup, recupero salvataggi, cure e fasi boss.")
+	GameState.start_new_game("Role QA", "Esperimento", "Energia cosmica", "Normale")
+	GameState.roster = [{"id":"qa_assault","name":"Assalto QA","role":"Assaltatore","level":2,"loyalty":100,"bond":0,"hp":100}]
+	GameState.active_companion_id = "qa_assault"
+	engine.begin(GameState.player, false)
+	var enemy_hp_role: int = int(engine.enemy["hp"])
+	for attempt in range(10):
+		engine._companion_assist()
+	if int(engine.enemy["hp"]) >= enemy_hp_role:
+		_fail("Il ruolo Assaltatore non infligge danni.")
+		return
+	GameState.roster[0]["role"] = "Difensore"
+	GameState.active_companion_id = "qa_assault"
+	engine.begin(GameState.player, false)
+	for attempt in range(10):
+		engine._companion_assist()
+	if not engine.defending:
+		_fail("Il ruolo Difensore non attiva la guardia.")
+		return
+	GameState.roster[0]["role"] = "Supporto"
+	GameState.player["hp"] = 20
+	engine.begin(GameState.player, false)
+	for attempt in range(10):
+		engine._companion_assist()
+	if int(GameState.player["hp"]) <= 20:
+		_fail("Il ruolo Supporto non cura l'eroe.")
+		return
+	GameState.roster[0]["role"] = "Arcanista"
+	GameState.player["energy"] = 0
+	engine.begin(GameState.player, false)
+	for attempt in range(10):
+		engine._companion_assist()
+	if int(GameState.player["energy"]) <= 0:
+		_fail("Il ruolo Arcanista non ripristina energia.")
+		return
+	GameState.roster[0]["role"] = "Controllore"
+	engine.begin(GameState.player, false)
+	for attempt in range(10):
+		engine._companion_assist()
+	if engine.enemy_effects.is_empty():
+		_fail("Il ruolo Controllore non applica lo stordimento.")
+		return
+	print("QA PASS: progressione, combattimento, cinque ruoli alleati, cure, boss e backup.")
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
