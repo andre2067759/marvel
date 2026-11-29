@@ -29,13 +29,33 @@ func _ready() -> void:
 	if not GameState.save_slot(8):
 		_fail("Salvataggio QA non riuscito.")
 		return
+	GameState.player["name"] = "QA Backup Snapshot"
+	if not GameState.save_slot(8):
+		_fail("Secondo salvataggio QA non riuscito.")
+		return
+	var corrupt_file := FileAccess.open("user://saves/slot_8.json", FileAccess.WRITE)
+	if corrupt_file == null:
+		_fail("Impossibile preparare il test di recupero backup.")
+		return
+	corrupt_file.store_string("{ file corrotto")
+	corrupt_file.close()
 	GameState.player["name"] = "Dati modificati"
 	if not GameState.load_slot(8):
-		_fail("Caricamento QA non riuscito.")
+		_fail("Recupero automatico dal backup non riuscito.")
 		return
 	if str(GameState.player.get("name", "")) != "QA Hero":
-		_fail("Il caricamento non ripristina i dati del personaggio.")
+		_fail("Il backup non ripristina l'ultima partita valida.")
 		return
+	var invalid_file := FileAccess.open("user://saves/slot_7.json", FileAccess.WRITE)
+	if invalid_file == null:
+		_fail("Impossibile preparare il test di salvataggio corrotto.")
+		return
+	invalid_file.store_string("non JSON")
+	invalid_file.close()
+	if GameState.load_slot(7):
+		_fail("Un salvataggio corrotto senza backup è stato accettato.")
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/slot_7.json"))
 	GameState.start_new_game("Combat QA", "Esperimento", "Energia cosmica", "Normale")
 	engine.begin(GameState.player, false)
 	var combat_turns: int = 0
@@ -58,7 +78,7 @@ func _ready() -> void:
 	if not engine.finished or int(GameState.player.get("hp", 0)) <= 0 or GameState.credits >= credits_before:
 		_fail("Il recupero dopo la sconfitta non funziona.")
 		return
-	print("QA PASS: origini, equipaggiamento, poteri, compagni, salvataggi, difficoltà e recupero.")
+	print("QA PASS: origini, equipaggiamento, poteri, compagni, backup, recupero salvataggi, difficoltà e sconfitta.")
 	get_tree().quit(0)
 
 func _fail(message: String) -> void:
