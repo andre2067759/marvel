@@ -261,6 +261,8 @@ func _read_save_payload(path: String) -> Dictionary:
 				return {}
 	if typeof(parsed.get("factions", {})) != TYPE_DICTIONARY or typeof(parsed.get("world_flags", {})) != TYPE_DICTIONARY:
 		return {}
+	if saved_player.has("skills") and typeof(saved_player["skills"]) != TYPE_ARRAY:
+		return {}
 	if parsed.has("active_companion_id") and typeof(parsed["active_companion_id"]) != TYPE_STRING:
 		return {}
 	return parsed
@@ -277,6 +279,11 @@ func load_slot(slot: int) -> bool:
 	player = parsed.get("player", {})
 	if player.is_empty():
 		return false
+	var saved_skills: Array = player.get("skills", [])
+	var starting_skill: String = _starting_skill_for_power(str(player.get("power", "")))
+	if not saved_skills.has(starting_skill):
+		saved_skills.append(starting_skill)
+	player["skills"] = saved_skills
 	inventory = parsed.get("inventory", [])
 	roster = parsed.get("roster", [])
 	quests = parsed.get("quests", [])
