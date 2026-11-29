@@ -37,6 +37,7 @@ Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il 
 ## Struttura
 - `scripts/`: logica del gioco e combattimento.
 - `scenes/`: scene Godot.
+- `scripts/nexus_backdrop.gd`: sfondo procedurale animato con anelli dimensionali, linee energetiche e stelle dinamiche.
 - `data/`: cataloghi JSON estendibili.
 - `.github/workflows/`: build automatica.
 
