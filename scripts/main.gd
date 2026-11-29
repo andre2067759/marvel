@@ -323,7 +323,14 @@ func _travel_to_dimension(destination: String) -> void:
 	_button("Indaga sull'anomalia", _investigate_dimension.bind(destination))
 
 func _investigate_dimension(destination: String) -> void:
+	var flag: String = "investigated_" + destination
+	if bool(GameState.world_flags.get(flag, false)):
+		GameState.add_log("Hai già esplorato questa anomalia: non ci sono altre ricompense.")
+		show_world()
+		return
+	GameState.world_flags[flag] = true
 	GameState.gain_xp(20)
+	GameState.credits += 25
 	GameState.add_item("data_fragment","Frammento dati","Non comune","material")
 	GameState.add_log("Hai recuperato un frammento di dati dimensionali in " + destination + ".")
 	show_world()
