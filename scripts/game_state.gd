@@ -25,6 +25,33 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 		"max_energy": 60, "attack": 16, "defense": 8, "base_attack": 16, "base_defense": 8, "form_bonus_attack": 0, "equipment": {"weapon": {}, "armor": {}, "artifact": {}}, "talent_points": 0,
 		"skills": ["Impulso primordiale"], "evolution": 0, "form": "Normale",
 		"relationship": {}, "rival": "", "faction": "Indipendente"}
+	match origin:
+		"Esperimento":
+			player["max_hp"] += 15
+			player["hp"] += 15
+			player["base_attack"] += 2
+			player["attack"] += 2
+		"Erede mistico":
+			player["max_energy"] += 20
+			player["energy"] += 20
+			player["base_defense"] += 2
+			player["defense"] += 2
+		"Tecnologia aliena":
+			player["base_attack"] += 1
+			player["attack"] += 1
+			player["base_defense"] += 2
+			player["defense"] += 2
+			credits += 50
+		"Mutazione":
+			player["max_hp"] += 30
+			player["hp"] += 30
+			player["base_defense"] += 1
+			player["defense"] += 1
+		"Variante temporale":
+			player["max_energy"] += 10
+			player["energy"] += 10
+			player["base_attack"] += 2
+			player["attack"] += 2
 	inventory = [{"id":"medkit","name":"Kit medico","rarity":"Comune","type":"consumable","count":3,"power":45},
 		{"id":"quantum_shard","name":"Scheggia quantica","rarity":"Raro","type":"material","count":2}]
 	roster = [{"id":"spider_ally","name":"Ragno Cremisi","role":"Assaltatore","level":1,"loyalty":50,"bond":0,"hp":90}]
