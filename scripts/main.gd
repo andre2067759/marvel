@@ -147,11 +147,15 @@ func _add_picker(caption: String, values: Array, variable: String) -> void:
 	var option := OptionButton.new()
 	for value in values: option.add_item(value)
 	row.add_child(option)
-	option.item_selected.connect(func(index):
-		match variable:
-			"selected_origin": selected_origin = values[index]
-			"selected_power": selected_power = values[index]
-			"selected_difficulty": selected_difficulty = values[index])
+	option.item_selected.connect(func(index): _set_picker_value(variable, index, values))
+
+func _set_picker_value(variable: String, index: int, values: Array) -> void:
+	if variable == "selected_origin":
+		selected_origin = str(values[index])
+	elif variable == "selected_power":
+		selected_power = str(values[index])
+	elif variable == "selected_difficulty":
+		selected_difficulty = str(values[index])
 
 func show_hub() -> void:
 	page = "hub"
