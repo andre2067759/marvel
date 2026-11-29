@@ -255,4 +255,5 @@ func load_slot(slot: int) -> bool:
 func slot_exists(slot: int) -> bool:
 	if slot < 1 or slot > 9:
 		return false
-	return FileAccess.file_exists("%s/slot_%d.json" % [SAVE_DIR, slot])
+	var path: String = "%s/slot_%d.json" % [SAVE_DIR, slot]
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")
