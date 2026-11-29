@@ -17,7 +17,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Difficoltà che modifica salute e danni dei nemici.
 - Progressione XP/livelli, punti talento e dieci alberi abilità distinti, con tecniche iniziali specifiche, requisiti di livello e bonus permanenti.
 - Trasformazione con costo in energia e bonus non ripetibile.
-- Inventario, consumabili, rarità, negozio, crafting e oggetti equipaggiabili.
+- Inventario, consumabili, rarità, negozio e crafting: ogni dimensione fornisce materiali unici per forgiare armi, armature e artefatti.
 - Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
 - Compagni reclutabili da catalogo, selezione del compagno attivo, legami e lealtà.
 - Ruoli alleati distinti in battaglia: assaltatore, difensore, supporto, arcanista e controllore.
