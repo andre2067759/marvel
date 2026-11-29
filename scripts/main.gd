@@ -570,11 +570,46 @@ func show_inventory() -> void:
 			GameState.add_item("aegis","Corazza Aegis","Epico","armor",1,0,0,12)
 			show_inventory())
 	_section("CRAFTING")
-	_button("Crea catalizzatore quantico (2 schegge + 40 crediti)", func():
-		if GameState.credits >= 40 and GameState.remove_item("quantum_shard",2):
-			GameState.credits -= 40
+	var catalyst_button := _button("Crea catalizzatore quantico — 2 Schegge / 40 crediti", _craft_recipe.bind("catalyst"))
+	catalyst_button.disabled = GameState.credits < 40 or not GameState.has_item("quantum_shard", 2)
+	var riftsteel_button := _button("Forgia Lama Riftsteel (+8 ATK) — 2 Leghe Kree + 1 Frammento / 120 crediti", _craft_recipe.bind("riftsteel"))
+	riftsteel_button.disabled = GameState.credits < 120 or not GameState.has_item("kree_alloy", 2) or not GameState.has_item("bifrost_fragment", 1)
+	var aegis_button := _button("Forgia Corazza Aegis (+12 DEF) — 2 Essenze del Chi + 1 Nucleo / 140 crediti", _craft_recipe.bind("aegis"))
+	aegis_button.disabled = GameState.credits < 140 or not GameState.has_item("chi_essence", 2) or not GameState.has_item("antimatter_core", 1)
+	var void_button := _button("Crea Sigillo del Vuoto (+8 ATK / +8 DEF) — 2 Residui + 2 Schegge / 180 crediti", _craft_recipe.bind("void_seal"))
+	void_button.disabled = GameState.credits < 180 or not GameState.has_item("void_residue", 2) or not GameState.has_item("quantum_shard", 2)
+
+func _craft_recipe(recipe_id: String) -> void:
+	var recipe: Dictionary = {}
+	match recipe_id:
+		"catalyst":
+			recipe = {"cost":40,"requirements":{"quantum_shard":2}}
+		"riftsteel":
+			recipe = {"cost":120,"requirements":{"kree_alloy":2,"bifrost_fragment":1}}
+		"aegis":
+			recipe = {"cost":140,"requirements":{"chi_essence":2,"antimatter_core":1}}
+		"void_seal":
+			recipe = {"cost":180,"requirements":{"void_residue":2,"quantum_shard":2}}
+	if recipe.is_empty() or GameState.credits < int(recipe["cost"]):
+		return
+	var requirements: Dictionary = recipe["requirements"]
+	for item_id in requirements:
+		if not GameState.has_item(str(item_id), int(requirements[item_id])):
+			return
+	for item_id in requirements:
+		GameState.remove_item(str(item_id), int(requirements[item_id]))
+	GameState.credits -= int(recipe["cost"])
+	match recipe_id:
+		"catalyst":
 			GameState.add_item("catalyst","Catalizzatore quantico","Raro","material")
-			show_inventory())
+		"riftsteel":
+			GameState.add_item("riftsteel","Lama in Riftsteel","Raro","weapon",1,0,8,0)
+		"aegis":
+			GameState.add_item("aegis","Corazza Aegis","Epico","armor",1,0,0,12)
+		"void_seal":
+			GameState.add_item("void_seal","Sigillo del Vuoto","Leggendario","artifact",1,8,0,8)
+	GameState.add_log("Creazione completata: " + recipe_id + ".")
+	show_inventory()
 
 func _equip_inventory_item(item_id: String) -> void:
 	if GameState.equip_item(item_id):
