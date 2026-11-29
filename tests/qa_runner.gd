@@ -4,6 +4,20 @@ const CombatEngineScript = preload("res://scripts/combat_engine.gd")
 const MainUIScript = preload("res://scripts/main.gd")
 
 func _ready() -> void:
+	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
+	GameState.gain_xp(1200)
+	if not GameState.achievements.has("Ascensione"):
+		_fail("L'achievement di progressione non viene assegnato.")
+		return
+	GameState.unlock_achievement("QA unico")
+	GameState.unlock_achievement("QA unico")
+	var achievement_count: int = 0
+	for achievement in GameState.achievements:
+		if achievement == "QA unico":
+			achievement_count += 1
+	if achievement_count != 1:
+		_fail("Gli achievement duplicati non vengono filtrati.")
+		return
 	GameState.start_new_game("QA Hero", "Erede mistico", "Magia runica", "Normale")
 	var ui = MainUIScript.new()
 	var engine = CombatEngineScript.new()
@@ -199,6 +213,9 @@ func _ready() -> void:
 	if _count_item("void_residue") != boss_drop_before + 2:
 		_fail("Il boss finale non assegna il bottino leggendario.")
 		return
+	if not GameState.achievements.has("Arconte abbattuto"):
+		_fail("La sconfitta del boss finale non assegna l'achievement.")
+		return
 	GameState.start_new_game("Defeat QA", "Esperimento", "Energia cosmica", "Normale")
 	engine.begin(GameState.player, false)
 	engine.enemy["attack"] = 1000
@@ -268,6 +285,9 @@ func _ready() -> void:
 	ui._craft_recipe("void_seal")
 	if not GameState.has_item("void_seal") or GameState.has_item("void_residue"):
 		_fail("La creazione del Sigillo del Vuoto non funziona.")
+		return
+	if not GameState.achievements.has("Artigiano dimensionale"):
+		_fail("La creazione di equipaggiamento non assegna l'achievement.")
 		return
 	print("QA PASS: poteri, campagna, sei dimensioni, loot, crafting, combo, compagni, cure, boss e salvataggi.")
 	get_tree().quit(0)
