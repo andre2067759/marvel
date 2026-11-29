@@ -4,10 +4,10 @@ const SAVE_DIR := "user://saves"
 const SAVE_VERSION := 1
 
 var player: Dictionary = {}
-var inventory: Array[Dictionary] = []
-var roster: Array[Dictionary] = []
-var quests: Array[Dictionary] = []
-var achievements: Array[String] = []
+var inventory: Array = []
+var roster: Array = []
+var quests: Array = []
+var achievements: Array = []
 var factions: Dictionary = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
 var world_flags: Dictionary = {}
 var story_log: Array[String] = []
@@ -16,7 +16,7 @@ var current_dimension: String = "New York — Terra-616"
 var reputation: int = 0
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	DirAccess.make_dir_recursive(SAVE_DIR)
 
 func start_new_game(hero_name: String, origin: String, power: String, difficulty: String) -> void:
 	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
@@ -75,6 +75,9 @@ func gain_xp(amount: int) -> void:
 		add_log("LIVELLO %d raggiunto: +12 salute, +5 energia, +3 attacco, +1 talento." % player["level"])
 
 func save_slot(slot: int) -> bool:
+	if slot < 1 or slot > 9 or player.is_empty():
+		return false
+	DirAccess.make_dir_recursive(SAVE_DIR)
 	var file := FileAccess.open("%s/slot_%d.json" % [SAVE_DIR, slot], FileAccess.WRITE)
 	if file == null: return false
 	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
@@ -85,6 +88,8 @@ func save_slot(slot: int) -> bool:
 	return true
 
 func load_slot(slot: int) -> bool:
+	if slot < 1 or slot > 9:
+		return false
 	var path := "%s/slot_%d.json" % [SAVE_DIR, slot]
 	if not FileAccess.file_exists(path): return false
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -106,4 +111,6 @@ func load_slot(slot: int) -> bool:
 	return true
 
 func slot_exists(slot: int) -> bool:
+	if slot < 1 or slot > 9:
+		return false
 	return FileAccess.file_exists("%s/slot_%d.json" % [SAVE_DIR, slot])
