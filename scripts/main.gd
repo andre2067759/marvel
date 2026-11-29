@@ -247,7 +247,7 @@ func _render_combat(state: Dictionary) -> void:
 	for effect in state.hero_effects:
 		effects.append(str(effect.get("name", "Effetto")) + " (" + str(effect.get("turns", 0)) + ")")
 	if not effects.is_empty():
-		_label("EFFETTI ATTIVI: " + ", ".join(effects),15)
+		_label("EFFETTI ATTIVI: " + ", ".join(PackedStringArray(effects)),15)
 	_section("SCEGLI LA TUA MOSSA")
 	if not state.finished:
 		_button("Attacco base", func(): combat.use_action("basic"))
