@@ -17,6 +17,7 @@ func _ready() -> void:
 	var artwork_paths := [
 		"res://assets/hero_nova.svg",
 		"res://assets/void_archon.svg",
+		"res://assets/rift_stalker.svg",
 		"res://assets/star_oracle.svg",
 		"res://assets/dimension_new_york.svg",
 		"res://assets/dimension_asgard.svg",
@@ -30,6 +31,11 @@ func _ready() -> void:
 		if not artwork_resource is Texture2D:
 			_fail("Illustrazione non caricata correttamente: " + str(artwork_path))
 			return
+	var ui_probe = MainUIScript.new()
+	if not ui_probe.has_method("_play_cinematic_art") or not ui_probe.has_method("_play_dimension_cinematic") or not ui_probe.has_method("_play_boss_cinematic"):
+		_fail("Le sequenze cinematiche di prologo, portali e boss non sono disponibili.")
+		return
+	ui_probe.free()
 	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
 	GameState.gain_xp(1200)
 	if not GameState.achievements.has("Ascensione"):
