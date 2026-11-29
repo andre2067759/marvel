@@ -201,7 +201,13 @@ func _render_combat(state: Dictionary) -> void:
 	var e = state.enemy
 	var p = state.hero
 	_label("%s  •  Fase %d  •  HP %d/%d" % [e.name,state.phase,e.hp,e.max_hp],22)
+	_label("INTENZIONE NEMICA: %s" % str(e.get("intent", "In attesa")),18)
 	_label("EROE: %s  HP %d/%d  |  EN %d/%d  |  COMBO x%d" % [p.name,p.hp,p.max_hp,p.energy,p.max_energy,state.combo])
+	var effects: Array = []
+	for effect in state.hero_effects:
+		effects.append(str(effect.get("name", "Effetto")) + " (" + str(effect.get("turns", 0)) + ")")
+	if not effects.is_empty():
+		_label("EFFETTI ATTIVI: " + ", ".join(effects),15)
 	_section("SCEGLI LA TUA MOSSA")
 	if not state.finished:
 		_button("Attacco base", func(): combat.use_action("basic"))
