@@ -583,14 +583,15 @@ func _equip_inventory_item(item_id: String) -> void:
 func show_powers() -> void:
 	_clear("ALBERO EVOLUTIVO DEI POTERI")
 	_label("Potere attivo: %s | Evoluzione %d | Punti talento: %d" % [GameState.player.power,GameState.player.evolution,GameState.player.talent_points],18)
-	var skills := [
-		{"name":"Impulso primordiale","level":1,"attack":0,"defense":0,"energy":0},
-		{"name":"Lancia astrale","level":2,"attack":3,"defense":0,"energy":0},
-		{"name":"Campo gravitazionale","level":3,"attack":0,"defense":2,"energy":0},
-		{"name":"Risonanza dimensionale","level":5,"attack":0,"defense":0,"energy":10},
-		{"name":"Forma trascendente","level":7,"attack":5,"defense":1,"energy":0}
-	]
-	for skill_data in skills:
+	_label("Questo albero è dedicato al tuo archetipo: ogni ramo sviluppa una tecnica diversa.",15)
+	var branches: Array = _load_power_branches(str(GameState.player.get("power", "")))
+	var required_levels := [1, 2, 3, 5, 7]
+	var attack_bonuses := [0, 3, 0, 0, 5]
+	var defense_bonuses := [0, 0, 2, 0, 1]
+	var energy_bonuses := [0, 0, 0, 10, 0]
+	for index in range(mini(branches.size(), 5)):
+		var skill_data := {"name":str(branches[index]),"level":required_levels[index],
+			"attack":attack_bonuses[index],"defense":defense_bonuses[index],"energy":energy_bonuses[index]}
 		var skill_name: String = str(skill_data["name"])
 		var required_level: int = int(skill_data["level"])
 		var already_unlocked: bool = GameState.player.skills.has(skill_name)
@@ -601,9 +602,25 @@ func show_powers() -> void:
 			description += " • +%d ATK • +%d DEF • +%d EN max" % [skill_data["attack"],skill_data["defense"],skill_data["energy"]]
 		var skill_button := _button(skill_name + " — " + description, _unlock_skill.bind(skill_data))
 		skill_button.disabled = already_unlocked or int(GameState.player.level) < required_level or int(GameState.player.talent_points) <= 0
+	if branches.is_empty():
+		_label("Albero non disponibile: verrà usato il ramo base.")
 	_section("TRASFORMAZIONE")
 	var transform_button := _button("Attiva Forma trascendente (+8 ATK, costa 20 energia)", _activate_transformation)
 	transform_button.disabled = str(GameState.player.form) == "Trascendente" or int(GameState.player.energy) < 20
+
+func _load_power_branches(power_name: String) -> Array:
+	var file := FileAccess.open("res://data/powers.json", FileAccess.READ)
+	if file == null:
+		return []
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return []
+	for tree in parsed.get("trees", []):
+		if typeof(tree) == TYPE_DICTIONARY and str(tree.get("name", "")) == power_name:
+			var branches: Variant = tree.get("branches", [])
+			return branches if typeof(branches) == TYPE_ARRAY else []
+	return []
 
 func _unlock_skill(skill_data: Dictionary) -> void:
 	var skill_name: String = str(skill_data["name"])
