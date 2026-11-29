@@ -266,7 +266,7 @@ func _finish(victory: bool) -> void:
 	else:
 		log.push_front("SCONFITTA. La frattura ti respinge.")
 		hero["hp"] = maxi(1, int(round(float(hero.get("max_hp", 100)) * 0.25)))
-		hero["energy"] = int(hero.get("energy", 0)) / 2
+		hero["energy"] = int(float(hero.get("energy", 0)) / 2.0)
 		GameState.credits = maxi(0, GameState.credits - 20)
 		GameState.add_log("Sconfitta in combattimento: recuperi al rifugio con il 25% della salute e perdi 20 crediti.")
 	combat_finished.emit(victory)
