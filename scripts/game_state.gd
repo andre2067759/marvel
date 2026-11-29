@@ -171,13 +171,21 @@ func save_slot(slot: int) -> bool:
 	var absolute_path: String = ProjectSettings.globalize_path(path)
 	var absolute_temp: String = ProjectSettings.globalize_path(temp_path)
 	var absolute_backup: String = ProjectSettings.globalize_path(backup_path)
-	if FileAccess.file_exists(path) and not _read_save_payload(path).is_empty():
-		if DirAccess.copy_absolute(absolute_path, absolute_backup) != OK:
+	if FileAccess.file_exists(path):
+		if not _read_save_payload(path).is_empty():
+			if FileAccess.file_exists(backup_path):
+				DirAccess.remove_absolute(absolute_backup)
+			if DirAccess.copy_absolute(absolute_path, absolute_backup) != OK:
+				DirAccess.remove_absolute(absolute_temp)
+				return false
+		if DirAccess.remove_absolute(absolute_path) != OK:
 			DirAccess.remove_absolute(absolute_temp)
 			return false
 	var rename_error: int = DirAccess.rename_absolute(absolute_temp, absolute_path)
 	if rename_error != OK:
 		DirAccess.remove_absolute(absolute_temp)
+		if FileAccess.file_exists(backup_path):
+			DirAccess.copy_absolute(absolute_backup, absolute_path)
 		return false
 	return true
 
