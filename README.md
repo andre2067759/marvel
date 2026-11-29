@@ -11,7 +11,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 ## Sistemi implementati
 - Creazione dell'eroe con nome, origine, potere e difficoltà; le origini modificano le statistiche iniziali.
 - Dieci archetipi di potere, con effetti tattici differenti in combattimento.
-- Combattimento a turni con combo, abilità a energia, difesa, kit medici, effetti di stato e intenzioni nemiche.
+- Combattimento a turni con combo progressive, finisher specifici per potere, abilità a energia, difesa, kit medici, effetti di stato e intenzioni nemiche.
 - Sei archetipi nemici distinti legati alle dimensioni, con statistiche, attacchi e tratti speciali differenti.
 - Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
 - Difficoltà che modifica salute e danni dei nemici.
