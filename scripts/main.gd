@@ -314,27 +314,40 @@ func show_quests() -> void:
 		var q = quest
 		if q.status == "active":
 			_label("Obiettivo: "+str(q.steps[q.step]))
-			_button("Completa obiettivo / scegli", func():
-				q.step += 1
-				if q.step >= q.steps.size():
-					q.status = "completata"
-					GameState.gain_xp(80)
-					GameState.reputation += 10
-					GameState.achievements.append("Prima frattura")
-					GameState.add_log("Missione completata: "+q.name)
+			_button("Completa obiettivo", func():
+				if int(q.step) < q.steps.size() - 1:
+					q.step += 1
+					GameState.add_log("Obiettivo aggiornato: " + str(q.steps[q.step]))
 				else:
-					GameState.add_log("Obiettivo aggiornato: "+str(q.steps[q.step]))
+					GameState.add_log("Obiettivo raggiunto: scegli il destino del nucleo.")
 				show_quests())
-	_button("Scelta narrativa: consegna il nucleo a S.H.I.E.L.D.", func():
+	if GameState.world_flags.has("nucleus_owner"):
+		_label("Destino del nucleo: " + str(GameState.world_flags["nucleus_owner"]),18)
+	elif not GameState.quests.is_empty() and int(GameState.quests[0].get("step", 0)) >= 2:
+		_section("SCELTA IRREVERSIBILE — IL NUCLEO")
+		_button("Affidalo a S.H.I.E.L.D.", func(): _choose_nucleus("S.H.I.E.L.D."))
+		_button("Consegnalo agli Avengers", func(): _choose_nucleus("Avengers"))
+		_button("Tienilo per te", func(): _choose_nucleus("hero"))
+
+func _choose_nucleus(owner: String) -> void:
+	GameState.world_flags["nucleus_owner"] = owner
+	if owner == "S.H.I.E.L.D.":
 		GameState.factions["S.H.I.E.L.D."] += 10
-		GameState.world_flags["nucleus_owner"] = "S.H.I.E.L.D."
-		GameState.add_log("Hai affidato il nucleo a S.H.I.E.L.D. Le conseguenze arriveranno.")
-		show_quests())
-	_button("Scelta narrativa: tieni il nucleo", func():
-		GameState.factions["Avengers"] += 5
-		GameState.world_flags["nucleus_owner"] = "hero"
-		GameState.add_log("Hai trattenuto il nucleo. Il potere ora è nelle tue mani.")
-		show_quests())
+		GameState.add_log("Hai affidato il nucleo a S.H.I.E.L.D. La fiducia dell'agenzia cresce.")
+	elif owner == "Avengers":
+		GameState.factions["Avengers"] += 10
+		GameState.add_log("Hai consegnato il nucleo agli Avengers. Ora combatteranno al tuo fianco.")
+	else:
+		GameState.factions["Avengers"] -= 5
+		GameState.add_log("Hai trattenuto il nucleo: il suo potere è tuo, ma la fiducia vacilla.")
+	if not GameState.quests.is_empty():
+		GameState.quests[0]["status"] = "completata"
+	GameState.gain_xp(80)
+	GameState.reputation += 10
+	if not GameState.achievements.has("Prima frattura"):
+		GameState.achievements.append("Prima frattura")
+	GameState.add_log("Missione completata: Un segnale dall'impossibile.")
+	show_quests()
 
 func show_journal() -> void:
 	_clear("DIARIO / ACHIEVEMENT / FAZIONI")
