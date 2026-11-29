@@ -316,8 +316,13 @@ func show_world() -> void:
 
 func _travel_to_dimension(destination: String) -> void:
 	GameState.current_dimension = destination
-	GameState.add_log("Attraversato il portale verso " + destination + ".")
-	GameState.reputation += 1
+	var visit_flag: String = "visited_" + destination
+	if not bool(GameState.world_flags.get(visit_flag, false)):
+		GameState.world_flags[visit_flag] = true
+		GameState.reputation += 1
+		GameState.add_log("Prima visita alla dimensione: " + destination + ".")
+	else:
+		GameState.add_log("Sei tornato in " + destination + ".")
 	_clear("ESPLORAZIONE")
 	_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
 	_button("Indaga sull'anomalia", _investigate_dimension.bind(destination))
