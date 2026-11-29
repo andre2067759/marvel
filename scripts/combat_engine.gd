@@ -4,65 +4,84 @@ class_name CombatEngine
 signal combat_updated(state: Dictionary)
 signal combat_finished(victory: bool)
 
-var hero: Dictionary
-var enemy: Dictionary
-var round_number := 1
-var combo := 0
+var hero: Dictionary = {}
+var enemy: Dictionary = {}
+var round_number: int = 1
+var combo: int = 0
 var hero_effects: Array[Dictionary] = []
 var enemy_effects: Array[Dictionary] = []
-var boss_phase := 1
-var defending := false
-var finished := false
+var boss_phase: int = 1
+var defending: bool = false
+var finished: bool = false
 var log: Array[String] = []
 
 func begin(player_data: Dictionary, boss: bool = false) -> void:
 	hero = player_data
-	enemy = {"name":"Sentinella dimensionale" if not boss else "ARCONTE DEL VUOTO",
-		"hp":180 if not boss else 520,"max_hp":180 if not boss else 520,
-		"attack":13 if not boss else 22,"defense":5 if not boss else 10,
-		"boss":boss,"phase":1,"intent":"attacco"}
+	enemy = {
+		"name": "Sentinella dimensionale" if not boss else "ARCONTE DEL VUOTO",
+		"hp": 180 if not boss else 520,
+		"max_hp": 180 if not boss else 520,
+		"attack": 13 if not boss else 22,
+		"defense": 5 if not boss else 10,
+		"boss": boss,
+		"phase": 1,
+		"intent": "Attacco rapido",
+		"turns_alive": 0
+	}
 	round_number = 1
 	combo = 0
 	boss_phase = 1
 	defending = false
 	finished = false
+	hero_effects.clear()
+	enemy_effects.clear()
 	log.clear()
-	log.append("Il combattimento ha inizio.")
+	log.append("Il combattimento ha inizio. Studia l'intenzione del nemico.")
 	combat_updated.emit(snapshot())
 
 func use_action(action: String) -> void:
-	if finished: return
+	if finished:
+		return
 	match action:
 		"basic":
-			var damage := maxi(1, int(hero.get("attack", 10)) + combo * 2 - int(enemy.get("defense", 0)))
-			enemy["hp"] = maxi(0, int(enemy["hp"]) - damage)
-			combo += 1
+			var damage: int = maxi(1, int(hero.get("attack", 10)) + mini(combo, 5) * 2 - int(enemy.get("defense", 0)))
+			_damage_enemy(damage)
+			combo = mini(combo + 1, 8)
 			log.push_front("Colpo preciso: %d danni. Combo x%d." % [damage, combo])
 		"power":
 			if int(hero.get("energy", 0)) < 18:
-				log.push_front("Energia insufficiente.")
+				log.push_front("Energia insufficiente: servono 18 punti.")
 				combat_updated.emit(snapshot())
 				return
 			hero["energy"] = int(hero["energy"]) - 18
-			var damage := maxi(1, int(hero.get("attack", 10)) * 2 + 12 - int(enemy.get("defense", 0)))
-			enemy["hp"] = maxi(0, int(enemy["hp"]) - damage)
-			combo += 2
-			log.push_front("Tecnica speciale: %d danni. La combo sale a x%d." % [damage, combo])
-			if randf() < 0.28:
-				enemy_effects.append({"id":"stun","name":"Stordito","turns":1})
-				log.push_front("Il nemico è stordito!")
+			var damage: int = maxi(1, int(hero.get("attack", 10)) * 2 + 12 - int(enemy.get("defense", 0)))
+			_damage_enemy(damage)
+			combo = mini(combo + 2, 8)
+			log.push_front("Tecnica speciale: %d danni. Combo x%d." % [damage, combo])
+			if randf() < 0.30:
+				_apply_effect(enemy_effects, "stun", "Stordito", 1, 0)
+				log.push_front("Il nemico è stordito e perderà il prossimo turno.")
 		"defend":
 			defending = true
-			hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + 8)
-			log.push_front("Posizione difensiva: danni ridotti e +8 energia.")
+			hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + 10)
+			_apply_effect(hero_effects, "guard", "Guardia", 1, 0)
+			log.push_front("Guardia attiva: il prossimo colpo sarà fortemente ridotto. +10 energia.")
 		"item":
 			if GameState.remove_item("medkit"):
 				hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + 45)
 				log.push_front("Kit medico utilizzato: +45 salute.")
 			else:
 				log.push_front("Nessun kit medico disponibile.")
-	if int(enemy["hp"]) <= 0:
+		_:
+			log.push_front("Azione non riconosciuta.")
+			combat_updated.emit(snapshot())
+			return
+	if int(enemy.get("hp", 0)) <= 0:
 		_finish(true)
+		return
+	_tick_effects(hero_effects, true)
+	if int(hero.get("hp", 0)) <= 0:
+		_finish(false)
 		return
 	_enemy_turn()
 	if int(hero.get("hp", 0)) <= 0:
@@ -71,47 +90,106 @@ func use_action(action: String) -> void:
 	round_number += 1
 	combat_updated.emit(snapshot())
 
-func _enemy_turn() -> void:
-	for i in range(enemy_effects.size() - 1, -1, -1):
-		if enemy_effects[i]["id"] == "stun":
-			log.push_front("Il nemico perde il turno per lo stordimento.")
-			enemy_effects[i]["turns"] -= 1
-			if enemy_effects[i]["turns"] <= 0: enemy_effects.remove_at(i)
+func _damage_enemy(amount: int) -> void:
+	enemy["hp"] = maxi(0, int(enemy.get("hp", 0)) - amount)
+
+func _apply_effect(target: Array[Dictionary], effect_id: String, effect_name: String, turns: int, damage: int) -> void:
+	for effect in target:
+		if str(effect.get("id", "")) == effect_id:
+			effect["turns"] = maxi(int(effect.get("turns", 0)), turns)
 			return
-	var hp_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
-	if bool(enemy["boss"]) and hp_ratio < 0.66 and boss_phase == 1:
-		boss_phase = 2
-		enemy["attack"] = int(enemy["attack"]) + 8
-		enemy["intent"] = "area"
-		log.push_front("FASE 2 — L'Arconte frantuma il campo di battaglia!")
-	elif bool(enemy["boss"]) and hp_ratio < 0.30 and boss_phase == 2:
-		boss_phase = 3
-		enemy["attack"] = int(enemy["attack"]) + 10
-		enemy["intent"] = "ultimate"
-		log.push_front("FASE 3 — Il Vuoto divora ogni luce!")
-	var damage := int(enemy["attack"])
-	if enemy["intent"] == "ultimate": damage = int(damage * 1.7)
-	elif enemy["intent"] == "area": damage = int(damage * 1.25)
-	if defending: damage = int(damage * 0.35)
-	else: damage = maxi(1, damage - int(hero.get("defense", 0)))
+	target.append({"id": effect_id, "name": effect_name, "turns": turns, "damage": damage})
+
+func _tick_effects(target: Array[Dictionary], is_hero: bool) -> void:
+	for i in range(target.size() - 1, -1, -1):
+		var effect: Dictionary = target[i]
+		var damage: int = int(effect.get("damage", 0))
+		if damage > 0:
+			if is_hero:
+				hero["hp"] = maxi(0, int(hero.get("hp", 0)) - damage)
+			else:
+				enemy["hp"] = maxi(0, int(enemy.get("hp", 0)) - damage)
+			log.push_front("%s: %d danni." % [effect.get("name", "Effetto"), damage])
+		effect["turns"] = int(effect.get("turns", 1)) - 1
+		if int(effect["turns"]) <= 0:
+			target.remove_at(i)
+
+func _enemy_turn() -> void:
+	if not enemy_effects.is_empty():
+		var stunned: bool = false
+		for effect in enemy_effects:
+			if effect.get("id") == "stun":
+				stunned = true
+		_tick_effects(enemy_effects, false)
+		if int(enemy.get("hp", 0)) <= 0:
+			_finish(true)
+			return
+		if stunned:
+			log.push_front("Il nemico perde il turno per lo stordimento.")
+			_set_next_intent()
+			return
+	var intent: String = str(enemy.get("intent", "Attacco rapido"))
+	var damage: int = int(enemy.get("attack", 10))
+	match intent:
+		"Attacco pesante":
+			damage = int(round(float(damage) * 1.45))
+		"Onda dimensionale":
+			damage = int(round(float(damage) * 1.2))
+		"Annientamento":
+			damage = int(round(float(damage) * 1.8))
+	if defending:
+		damage = int(round(float(damage) * 0.25))
+	else:
+		damage = maxi(1, damage - int(hero.get("defense", 0)))
 	hero["hp"] = maxi(0, int(hero.get("hp", 0)) - damage)
 	defending = false
-	log.push_front("%s colpisce: %d danni." % [enemy["name"], damage])
-	enemy["intent"] = "attacco"
+	log.push_front("%s usa %s: %d danni." % [enemy.get("name", "Nemico"), intent, damage])
+	if bool(enemy.get("boss", false)) and randf() < 0.18:
+		_apply_effect(hero_effects, "burn", "Bruciatura", 2, 5)
+		log.push_front("L'energia del Vuoto ti brucia: 5 danni per 2 turni.")
+	_set_next_intent()
+
+func _set_next_intent() -> void:
+	enemy["turns_alive"] = int(enemy.get("turns_alive", 0)) + 1
+	var hp_ratio: float = float(enemy.get("hp", 0)) / maxf(1.0, float(enemy.get("max_hp", 1)))
+	if bool(enemy.get("boss", false)) and hp_ratio < 0.66 and boss_phase == 1:
+		boss_phase = 2
+		enemy["attack"] = int(enemy.get("attack", 0)) + 8
+		log.push_front("FASE 2 — L'Arconte frantuma il campo di battaglia!")
+	elif bool(enemy.get("boss", false)) and hp_ratio < 0.30 and boss_phase == 2:
+		boss_phase = 3
+		enemy["attack"] = int(enemy.get("attack", 0)) + 10
+		log.push_front("FASE 3 — Il Vuoto divora ogni luce!")
+	if boss_phase >= 3 and bool(enemy.get("boss", false)):
+		enemy["intent"] = "Annientamento"
+	elif boss_phase == 2 and bool(enemy.get("boss", false)):
+		enemy["intent"] = "Onda dimensionale" if int(enemy["turns_alive"]) % 2 == 0 else "Attacco pesante"
+	else:
+		enemy["intent"] = "Attacco pesante" if int(enemy["turns_alive"]) % 3 == 2 else "Attacco rapido"
 
 func _finish(victory: bool) -> void:
+	if finished:
+		return
 	finished = true
 	if victory:
 		log.push_front("VITTORIA! Ricompense ottenute.")
-		GameState.gain_xp(90 if bool(enemy["boss"]) else 45)
-		GameState.credits += 120 if bool(enemy["boss"]) else 45
+		GameState.gain_xp(90 if bool(enemy.get("boss", false)) else 45)
+		GameState.credits += 120 if bool(enemy.get("boss", false)) else 45
 		GameState.reputation += 5
 	else:
-		log.push_front("Sconfitta. La frattura ti respinge.")
+		log.push_front("SCONFITTA. La frattura ti respinge.")
 	combat_finished.emit(victory)
 	combat_updated.emit(snapshot())
 
 func snapshot() -> Dictionary:
-	return {"hero":hero,"enemy":enemy,"round":round_number,"combo":combo,
-		"hero_effects":hero_effects,"enemy_effects":enemy_effects,"phase":boss_phase,
-		"finished":finished,"log":log}
+	return {
+		"hero": hero,
+		"enemy": enemy,
+		"round": round_number,
+		"combo": combo,
+		"hero_effects": hero_effects,
+		"enemy_effects": enemy_effects,
+		"phase": boss_phase,
+		"finished": finished,
+		"log": log
+	}
