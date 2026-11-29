@@ -274,6 +274,9 @@ func _render_combat(state: Dictionary) -> void:
 	_add_stat_bar("SALUTE NEMICO", int(e.hp), int(e.max_hp), Color("#ef4444"))
 	_label("INTENZIONE NEMICA: %s" % str(e.get("intent", "In attesa")),18)
 	_label("EROE: %s  •  COMBO x%d" % [p.name,state.combo],18)
+	if not GameState.roster.is_empty():
+		var active_ally: Dictionary = GameState.roster[0]
+		_label("ALLEATO IN COMBATTIMENTO: %s • Lealtà %d" % [active_ally.get("name", "Alleato"), active_ally.get("loyalty", 0)],15)
 	_add_stat_bar("SALUTE", int(p.hp), int(p.max_hp), Color("#22c55e"))
 	_add_stat_bar("ENERGIA", int(p.energy), int(p.max_energy), Color("#38bdf8"))
 	var effects: Array = []
