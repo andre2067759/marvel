@@ -22,7 +22,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
 		"origin": origin, "power": power, "difficulty": difficulty, "level": 1,
 		"xp": 0, "xp_next": 100, "hp": 120, "max_hp": 120, "energy": 60,
-		"max_energy": 60, "attack": 16, "defense": 8, "base_attack": 16, "base_defense": 8, "equipment": {"weapon": {}, "armor": {}, "artifact": {}}, "talent_points": 0,
+		"max_energy": 60, "attack": 16, "defense": 8, "base_attack": 16, "base_defense": 8, "form_bonus_attack": 0, "equipment": {"weapon": {}, "armor": {}, "artifact": {}}, "talent_points": 0,
 		"skills": ["Impulso primordiale"], "evolution": 0, "form": "Normale",
 		"relationship": {}, "rival": "", "faction": "Indipendente"}
 	inventory = [{"id":"medkit","name":"Kit medico","rarity":"Comune","type":"consumable","count":3,"power":45},
@@ -102,6 +102,7 @@ func recalculate_equipment_stats() -> void:
 		if slot is Dictionary:
 			attack_value += int(slot.get("attack_bonus", 0))
 			defense_value += int(slot.get("defense_bonus", 0))
+	attack_value += int(player.get("form_bonus_attack", 0))
 	player["attack"] = attack_value
 	player["defense"] = defense_value
 
@@ -116,6 +117,7 @@ func gain_xp(amount: int) -> void:
 		player["hp"] = int(player["max_hp"])
 		player["max_energy"] = int(player["max_energy"]) + 5
 		player["energy"] = int(player["max_energy"])
+		player["base_attack"] = int(player.get("base_attack", player["attack"])) + 3
 		player["attack"] = int(player["attack"]) + 3
 		player["talent_points"] = int(player["talent_points"]) + 1
 		add_log("LIVELLO %d raggiunto: +12 salute, +5 energia, +3 attacco, +1 talento." % player["level"])
