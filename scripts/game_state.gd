@@ -127,7 +127,10 @@ func recalculate_equipment_stats() -> void:
 	var equipment: Dictionary = player.get("equipment", {})
 	for slot in equipment.values():
 		if slot is Dictionary:
-			attack_value += int(slot.get("attack_bonus", 0))
+			var slot_attack_bonus: int = int(slot.get("attack_bonus", 0))
+			if str(slot.get("type", "")) == "artifact" and slot_attack_bonus == 0:
+				slot_attack_bonus = int(slot.get("power", 0))
+			attack_value += slot_attack_bonus
 			defense_value += int(slot.get("defense_bonus", 0))
 	attack_value += int(player.get("form_bonus_attack", 0))
 	player["attack"] = attack_value
