@@ -312,10 +312,27 @@ func show_world() -> void:
 	for destination_data in destinations:
 		var destination: String = str(destination_data["name"])
 		var required_level: int = int(destination_data["level"])
-		var unlocked: bool = int(GameState.player.get("level", 1)) >= required_level
+		var unlocked: bool = _is_dimension_unlocked(destination, required_level)
 		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (Lv. " + str(required_level) + ")", _travel_to_dimension.bind(destination))
 		portal_button.disabled = not unlocked
 	_button("Torna alla centrale",show_hub)
+
+func _is_dimension_unlocked(destination: String, required_level: int) -> bool:
+	if int(GameState.player.get("level", 1)) < required_level:
+		return false
+	match destination:
+		"Knowhere — Orlo Cosmico":
+			return GameState.world_flags.has("nucleus_owner")
+		"K'un-Lun — Dimensione Mistica":
+			return GameState.reputation >= 10 or int(GameState.factions.get("Guardians", 0)) >= 10
+		"La Zona Negativa":
+			return GameState.world_flags.has("fracture_choice")
+		"Il Nexus del Vuoto":
+			for quest in GameState.quests:
+				if str(quest.get("id", "")) == "last_singularity":
+					return true
+			return false
+	return true
 
 func _travel_to_dimension(destination: String) -> void:
 	GameState.current_dimension = destination
@@ -504,6 +521,14 @@ func _advance_quest(quest_id: String) -> void:
 			continue
 		var steps: Array = quest.get("steps", [])
 		var step_index: int = int(quest.get("step", 0))
+		if quest_id == "fractured_realities" and step_index == 0 and GameState.current_dimension != "Asgard — I Nove Regni":
+			GameState.add_log("Raggiungi prima Asgard attraverso l'atlante dimensionale.")
+			show_quests()
+			return
+		if quest_id == "last_singularity" and step_index == 0 and GameState.current_dimension != "Il Nexus del Vuoto":
+			GameState.add_log("Devi attraversare il portale del Nexus del Vuoto prima di procedere.")
+			show_quests()
+			return
 		if step_index == 1 and quest_id in ["first_signal", "fractured_realities"] and not bool(GameState.world_flags.get("dimensional_enemy_defeated", false)):
 			GameState.add_log("Devi prima vincere un combattimento contro un nemico dimensionale.")
 			show_quests()
