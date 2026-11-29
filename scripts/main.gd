@@ -515,7 +515,7 @@ func show_quests() -> void:
 		_label("Destino del nucleo: " + str(GameState.world_flags["nucleus_owner"]),18)
 	if not GameState.world_flags.has("fracture_choice"):
 		for quest in GameState.quests:
-			if str(quest.get("id", "")) == "fractured_realities" and str(quest.get("status", "")) == "active" and int(quest.get("step", 0)) >= 2:
+			if str(quest.get("id", "")) == "fractured_realities" and str(quest.get("status", "")) == "active" and int(quest.get("step", 0)) >= 3:
 				_section("SCELTA — IL DESTINO DEL RIFUGIO")
 				_button("Salva il rifugio dimensionale", _choose_fracture.bind("refuge"))
 				_button("Insegui il traditore", _choose_fracture.bind("pursuit"))
