@@ -144,6 +144,40 @@ func use_action(action: String) -> void:
 			if randf() < stun_chance:
 				_apply_effect(enemy_effects, "stun", "Stordito", 1, 0)
 				log.push_front("Il nemico è stordito e perderà il prossimo turno.")
+		"combo":
+			if combo < 4:
+				log.push_front("Combo non carica: accumula almeno 4 punti.")
+				combat_updated.emit(snapshot())
+				return
+			if int(hero.get("energy", 0)) < 12:
+				log.push_front("Energia insufficiente: il finisher richiede 12 punti.")
+				combat_updated.emit(snapshot())
+				return
+			hero["energy"] = int(hero["energy"]) - 12
+			var finisher_multiplier: float = 1.65
+			var finisher_bonus: int = combo * 4
+			match str(hero.get("power", "")):
+				"Forza primordiale":
+					finisher_multiplier = 1.9
+				"Manipolazione della realtà":
+					finisher_multiplier = 2.1
+				"Telecinesi", "Manipolazione temporale", "Telepatia":
+					finisher_multiplier = 1.45
+				"Guarigione", "Magia runica":
+					finisher_multiplier = 1.35
+			var finisher_damage: int = maxi(1, roundi(float(hero.get("attack", 10)) * finisher_multiplier) + finisher_bonus - int(enemy.get("defense", 0)))
+			_damage_enemy(finisher_damage)
+			var finisher_power: String = str(hero.get("power", ""))
+			if finisher_power in ["Telecinesi", "Manipolazione temporale", "Telepatia"]:
+				_apply_effect(enemy_effects, "stun", "Blocco da combo", 1, 0)
+			elif finisher_power == "Controllo elementale":
+				_apply_effect(enemy_effects, "burn", "Combustione da combo", 2, 9)
+			elif finisher_power in ["Guarigione", "Magia runica"]:
+				hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + 20)
+			elif finisher_power == "Nanotecnologia":
+				hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + 8)
+			log.push_front("FINISHER %s: %d danni. La combo si azzera." % [finisher_power, finisher_damage])
+			combo = 0
 		"defend":
 			defending = true
 			hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + 10)
