@@ -26,6 +26,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Campagna in tre atti con scelte persistenti: destino del nucleo, salvataggio del rifugio e tre finali multipli.
 - Le vittorie nei combattimenti aggiornano i flag narrativi e sbloccano la progressione delle missioni.
 - Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
+- Bacheca con cinque contratti secondari persistenti: indagini ad Asgard, contrabbando a Knowhere, legami a K'un-Lun, recupero di antimateria e missione post-boss; obiettivi verificabili e ricompense riscattabili in XP, crediti, reputazione e materiali.
 - I compagni possono intervenire durante i combattimenti e le loro abilità dipendono dalla lealtà.
 - Reputazione, fazioni, diario e achievement sbloccati da progressione, boss, esplorazione, crafting e scelte narrative.
 - Otto slot manuali più uno slot di checkpoint automatico dopo combattimenti, esplorazione, progressi missione, cambi squadra e scelte principali, scrittura sicura, validazione dei dati e recupero dalla copia precedente se un file è corrotto.
