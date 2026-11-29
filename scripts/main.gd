@@ -52,7 +52,7 @@ func _build_shell() -> void:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size.y = 42
-		b.pressed.connect(func(): _navigate(pair[1]))
+		b.pressed.connect(_navigate.bind(str(pair[1])))
 		nav.add_child(b)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
