@@ -35,6 +35,9 @@ func _ready() -> void:
 	if not ui_probe.has_method("_play_cinematic_art") or not ui_probe.has_method("_play_dimension_cinematic") or not ui_probe.has_method("_play_boss_cinematic"):
 		_fail("Le sequenze cinematiche di prologo, portali e boss non sono disponibili.")
 		return
+if not ui_probe.has_method("_add_battle_stage") or not ui_probe.has_method("_battle_actor_card") or not ui_probe.has_method("_animate_battle_action") or not ui_probe.has_method("_execute_combat_action"):
+		_fail("L'arena 2D o le animazioni di combattimento non sono disponibili.")
+		return
 	ui_probe.free()
 	GameState.start_new_game("Achievement QA", "Esperimento", "Energia cosmica", "Normale")
 	GameState.gain_xp(1200)
