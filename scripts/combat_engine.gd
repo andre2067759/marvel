@@ -256,6 +256,10 @@ func _finish(victory: bool) -> void:
 	finished = true
 	if victory:
 		log.push_front("VITTORIA! Ricompense ottenute.")
+		if bool(enemy.get("boss", false)):
+			GameState.world_flags["arconte_defeated"] = true
+		else:
+			GameState.world_flags["dimensional_enemy_defeated"] = true
 		GameState.gain_xp(90 if bool(enemy.get("boss", false)) else 45)
 		GameState.credits += 120 if bool(enemy.get("boss", false)) else 45
 		GameState.reputation += 5
