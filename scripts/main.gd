@@ -489,6 +489,14 @@ func _advance_quest(quest_id: String) -> void:
 			continue
 		var steps: Array = quest.get("steps", [])
 		var step_index: int = int(quest.get("step", 0))
+		if step_index == 1 and quest_id in ["first_signal", "fractured_realities"] and not bool(GameState.world_flags.get("dimensional_enemy_defeated", false)):
+			GameState.add_log("Devi prima vincere un combattimento contro un nemico dimensionale.")
+			show_quests()
+			return
+		if step_index == 1 and quest_id == "last_singularity" and not bool(GameState.world_flags.get("arconte_defeated", false)):
+			GameState.add_log("L'Arconte del Vuoto deve essere sconfitto prima della scelta finale.")
+			show_quests()
+			return
 		if step_index < steps.size() - 1:
 			quest["step"] = step_index + 1
 			GameState.add_log("Obiettivo aggiornato: " + str(steps[step_index + 1]))
@@ -501,6 +509,7 @@ func _choose_nucleus(owner: String) -> void:
 	if GameState.world_flags.has("nucleus_owner"):
 		return
 	GameState.world_flags["nucleus_owner"] = owner
+	GameState.world_flags["dimensional_enemy_defeated"] = false
 	if owner == "S.H.I.E.L.D.":
 		GameState.factions["S.H.I.E.L.D."] += 10
 		GameState.world_flags["story_path"] = "alliance"
@@ -536,6 +545,8 @@ func _choose_fracture(choice: String) -> void:
 	if GameState.world_flags.has("fracture_choice"):
 		return
 	GameState.world_flags["fracture_choice"] = choice
+	GameState.world_flags["dimensional_enemy_defeated"] = false
+	GameState.world_flags["arconte_defeated"] = false
 	if choice == "refuge":
 		GameState.factions["Guardians"] += 10
 		GameState.add_item("refuge_core","Nucleo del rifugio","Epico","artifact",1,0,0,8)
