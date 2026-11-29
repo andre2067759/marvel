@@ -1,0 +1,340 @@
+extends Control
+
+const CombatEngineScript = preload("res://scripts/combat_engine.gd")
+var combat
+var page := "menu"
+var content: VBoxContainer
+var title_label: Label
+var status_label: Label
+var name_input: LineEdit
+var selected_origin := "Esperimento"
+var selected_power := "Energia cosmica"
+var selected_difficulty := "Normale"
+var current_quest := 0
+
+const BG := Color("#090e1c")
+const PANEL := Color("#141e35")
+const ACCENT := Color("#8b5cf6")
+const CYAN := Color("#38bdf8")
+const TEXT := Color("#e8edff")
+
+func _ready() -> void:
+	_build_shell()
+	show_menu()
+
+func _build_shell() -> void:
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 14)
+	add_child(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	var brand := Label.new()
+	brand.text = "✦  MULTIVERSE  /  INFINITE LEGACY"
+	brand.add_theme_font_size_override("font_size", 25)
+	brand.add_theme_color_override("font_color", CYAN)
+	header.add_child(brand)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	status_label = Label.new()
+	status_label.add_theme_color_override("font_color", TEXT)
+	header.add_child(status_label)
+	var rule := HSeparator.new()
+	root.add_child(rule)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	var nav := VBoxContainer.new()
+	nav.custom_minimum_size.x = 205
+	body.add_child(nav)
+	for pair in [["CENTRALE","menu"],["PERSONAGGIO","character"],["COMBATTIMENTO","combat"],["DIMENSIONI","world"],["SQUADRA","team"],["INVENTARIO","inventory"],["POTERI","powers"],["MISSIONI","quests"],["DIARIO","journal"],["SALVATAGGI","saves"]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size.y = 42
+		b.pressed.connect(func(): _navigate(pair[1]))
+		nav.add_child(b)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	content = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 12)
+	scroll.add_child(content)
+	root.add_theme_constant_override("margin_left", 24)
+	root.add_theme_constant_override("margin_right", 24)
+
+func _clear(title: String) -> void:
+	for child in content.get_children(): child.queue_free()
+	title_label = Label.new()
+	title_label.text = title
+	title_label.add_theme_font_size_override("font_size", 30)
+	title_label.add_theme_color_override("font_color", TEXT)
+	content.add_child(title_label)
+	_refresh_status()
+
+func _refresh_status() -> void:
+	if GameState.player.is_empty():
+		status_label.text = "Nessun eroe attivo"
+	else:
+		status_label.text = "%s  •  Lv.%d  •  ◈ %d" % [GameState.player.name, GameState.player.level, GameState.credits]
+
+func _label(text: String, size: int = 16) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(l)
+	return l
+
+func _button(text: String, callback: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 42
+	b.pressed.connect(callback)
+	content.add_child(b)
+	return b
+
+func _section(text: String) -> void:
+	var l := _label(text, 20)
+	l.add_theme_color_override("font_color", CYAN)
+
+func _navigate(target: String) -> void:
+	if target != "menu" and GameState.player.is_empty():
+		show_menu()
+		return
+	match target:
+		"menu": show_menu()
+		"character": show_character()
+		"combat": start_combat(false)
+		"world": show_world()
+		"team": show_team()
+		"inventory": show_inventory()
+		"powers": show_powers()
+		"quests": show_quests()
+		"journal": show_journal()
+		"saves": show_saves()
+
+func show_menu() -> void:
+	page = "menu"
+	_clear("IL MULTIVERSO È IN PERICOLO")
+	_label("Una frattura impossibile attraversa le realtà. Crea il tuo eroe, scegli il tuo destino e decidi quali universi sopravvivranno.", 19)
+	_section("NUOVA PARTITA")
+	name_input = LineEdit.new()
+	name_input.placeholder_text = "Nome del protagonista"
+	name_input.text = "Nova"
+	content.add_child(name_input)
+	_add_picker("Origine", ["Esperimento","Erede mistico","Tecnologia aliena","Mutazione","Variante temporale"], "selected_origin")
+	_add_picker("Potere", ["Energia cosmica","Telecinesi","Magia runica","Manipolazione temporale","Nanotecnologia","Forza primordiale"], "selected_power")
+	_add_picker("Difficoltà", ["Storia","Normale","Eroica","Leggendaria"], "selected_difficulty")
+	_button("INIZIA L'AVVENTURA", func():
+		GameState.start_new_game(name_input.text, selected_origin, selected_power, selected_difficulty)
+		show_hub())
+	if not GameState.player.is_empty():
+		_section("CONTINUA")
+		_label("Eroe: %s — Livello %d" % [GameState.player.name, GameState.player.level])
+		_button("TORNA ALLA CAMPAGNA", show_hub)
+
+func _add_picker(caption: String, values: Array, variable: String) -> void:
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	var label := Label.new()
+	label.text = caption
+	label.custom_minimum_size.x = 130
+	row.add_child(label)
+	var option := OptionButton.new()
+	for value in values: option.add_item(value)
+	row.add_child(option)
+	option.item_selected.connect(func(index):
+		match variable:
+			"selected_origin": selected_origin = values[index]
+			"selected_power": selected_power = values[index]
+			"selected_difficulty": selected_difficulty = values[index])
+
+func show_hub() -> void:
+	page = "hub"
+	_clear("CENTRALE OPERATIVA")
+	_label("Benvenuto, %s. La realtà è instabile: ogni decisione lascia una traccia." % GameState.player.name, 19)
+	_section("STATO DELL'EROE")
+	_label("Lv.%d  •  Salute %d/%d  •  Energia %d/%d  •  XP %d/%d" % [GameState.player.level,GameState.player.hp,GameState.player.max_hp,GameState.player.energy,GameState.player.max_energy,GameState.player.xp,GameState.player.xp_next])
+	_label("Dimensione: %s  •  Reputazione: %d  •  Crediti: %d" % [GameState.current_dimension,GameState.reputation,GameState.credits])
+	_section("OPERAZIONI DISPONIBILI")
+	_button("Continua missione principale", func(): start_combat(false))
+	_button("Esplora il multiverso", show_world)
+	_button("Affronta l'Arconte — Boss", func(): start_combat(true))
+	_button("Gestisci squadra e alleati", show_team)
+	_button("Salva la partita", func(): GameState.save_slot(1); _label("Partita salvata nello slot 1."))
+
+func show_character() -> void:
+	_clear("SCHEDA EROE")
+	var p = GameState.player
+	_label("%s — %s" % [p.name,p.origin], 22)
+	_label("Potere: %s  •  Forma: %s  •  Fazione: %s" % [p.power,p.form,p.faction])
+	_label("Livello %d | HP %d/%d | Energia %d/%d | ATK %d | DEF %d" % [p.level,p.hp,p.max_hp,p.energy,p.max_energy,p.attack,p.defense])
+	_label("Punti talento: %d | Reputazione: %d" % [p.talent_points,GameState.reputation])
+	_section("EQUIPAGGIAMENTO")
+	for slot in ["Arma","Armatura","Artefatto"]:
+		_label("%s: %s" % [slot,p.get("equip_"+slot,"Vuoto")])
+	_button("Sblocca talento (+2 ATK)", func():
+		if int(GameState.player.talent_points)>0:
+			GameState.player.talent_points -= 1
+			GameState.player.attack += 2
+			show_character())
+
+func start_combat(boss: bool) -> void:
+	if GameState.player.is_empty(): show_menu(); return
+	page = "combat"
+	combat = CombatEngineScript.new()
+	combat.combat_updated.connect(_render_combat)
+	combat.combat_finished.connect(func(victory): _refresh_status())
+	combat.begin(GameState.player, boss)
+	_render_combat(combat.snapshot())
+
+func _render_combat(state: Dictionary) -> void:
+	_clear("ARENA TATTICA — ROUND %d" % state.round)
+	var e = state.enemy
+	var p = state.hero
+	_label("%s  •  Fase %d  •  HP %d/%d" % [e.name,state.phase,e.hp,e.max_hp],22)
+	_label("EROE: %s  HP %d/%d  |  EN %d/%d  |  COMBO x%d" % [p.name,p.hp,p.max_hp,p.energy,p.max_energy,state.combo])
+	_section("SCEGLI LA TUA MOSSA")
+	if not state.finished:
+		_button("Attacco base", func(): combat.use_action("basic"))
+		_button("Abilità speciale (18 energia)", func(): combat.use_action("power"))
+		_button("Difesa / Recupera energia", func(): combat.use_action("defend"))
+		_button("Usa kit medico", func(): combat.use_action("item"))
+	else:
+		_button("Torna alla centrale", show_hub)
+	_section("CRONACA")
+	for line in state.log: _label("› "+line,15)
+
+func show_world() -> void:
+	_clear("ATLANTE DELLE DIMENSIONI")
+	_label("I portali collegano realtà differenti. Le destinazioni si sbloccano con le missioni e le scelte.",17)
+	for place in ["New York — Terra-616","Asgard — I Nove Regni","Knowhere — Orlo Cosmico","K'un-Lun — Dimensione Mistica","La Zona Negativa","Il Nexus del Vuoto"]:
+		var destination := place
+		_button("Portale: "+place, func():
+			GameState.current_dimension = destination
+			GameState.add_log("Attraversato il portale verso "+destination+".")
+			GameState.reputation += 1
+			_clear("ESPLORAZIONE")
+			_label("Sei arrivato in "+destination+". Un segnale anomalo pulsa nelle vicinanze.")
+			_button("Indaga sull'anomalia", func(): GameState.gain_xp(20); GameState.add_item("data_fragment","Frammento dati","Non comune","material"); show_world()))
+	_button("Torna alla centrale",show_hub)
+
+func show_team() -> void:
+	_clear("SQUADRA E RELAZIONI")
+	for ally in GameState.roster:
+		_label("%s — %s | Lv.%d | Lealtà %d | Legame %d" % [ally.name,ally.role,ally.level,ally.loyalty,ally.bond],18)
+		var who = ally
+		_button("Parla con "+ally.name, func():
+			who.bond += 5
+			who.loyalty = mini(100,who.loyalty+3)
+			GameState.add_log("Hai rafforzato il legame con "+who.name+".")
+			show_team())
+	_button("Recluta sentinella redenta (100 crediti)", func():
+		if GameState.credits >= 100 and GameState.roster.size() < 5:
+			GameState.credits -= 100
+			GameState.roster.append({"id":"sentinel_ally","name":"Sentinella redenta","role":"Difensore","level":1,"loyalty":40,"bond":0,"hp":120})
+			show_team())
+
+func show_inventory() -> void:
+	_clear("INVENTARIO / MERCATO")
+	_label("Crediti disponibili: %d" % GameState.credits)
+	for item in GameState.inventory:
+		_label("%s [%s] ×%d — %s" % [item.name,item.rarity,item.count,item.type])
+	_section("NEGOZIO")
+	_button("Acquista kit medico — 60 crediti", func():
+		if GameState.credits >= 60:
+			GameState.credits -= 60
+			GameState.add_item("medkit","Kit medico","Comune","consumable",1,45)
+			show_inventory())
+	_button("Acquista artefatto: Nucleo quantico — 180 crediti", func():
+		if GameState.credits >= 180:
+			GameState.credits -= 180
+			GameState.add_item("quantum_core","Nucleo quantico","Epico","artifact",1,15)
+			show_inventory())
+	_section("CRAFTING")
+	_button("Crea catalizzatore quantico (2 schegge + 40 crediti)", func():
+		if GameState.credits >= 40 and GameState.remove_item("quantum_shard",2):
+			GameState.credits -= 40
+			GameState.add_item("catalyst","Catalizzatore quantico","Raro","material")
+			show_inventory())
+
+func show_powers() -> void:
+	_clear("ALBERO EVOLUTIVO DEI POTERI")
+	_label("Potere attivo: %s | Evoluzione %d" % [GameState.player.power,GameState.player.evolution],18)
+	for skill in ["Impulso primordiale","Lancia astrale","Campo gravitazionale","Risonanza dimensionale","Forma trascendente"]:
+		_button("Sblocca: "+skill+" (1 punto talento)", func():
+			if int(GameState.player.talent_points)>0 and not GameState.player.skills.has(skill):
+				GameState.player.talent_points -= 1
+				GameState.player.skills.append(skill)
+				GameState.player.evolution += 1
+				GameState.add_log("Nuova abilità appresa: "+skill)
+				show_powers())
+	_section("TRASFORMAZIONE")
+	_button("Attiva Forma trascendente (+8 ATK, costa 20 energia)", func():
+		if int(GameState.player.energy)>=20:
+			GameState.player.energy -= 20
+			GameState.player.form = "Trascendente"
+			GameState.player.attack += 8
+			show_powers())
+
+func show_quests() -> void:
+	_clear("MISSIONI E SCELTE")
+	for quest in GameState.quests:
+		_label("%s — %s" % [quest.name,quest.status],20)
+		_label(quest.description)
+		var q = quest
+		if q.status == "active":
+			_label("Obiettivo: "+str(q.steps[q.step]))
+			_button("Completa obiettivo / scegli", func():
+				q.step += 1
+				if q.step >= q.steps.size():
+					q.status = "completata"
+					GameState.gain_xp(80)
+					GameState.reputation += 10
+					GameState.achievements.append("Prima frattura")
+					GameState.add_log("Missione completata: "+q.name)
+				else:
+					GameState.add_log("Obiettivo aggiornato: "+str(q.steps[q.step]))
+				show_quests())
+	_button("Scelta narrativa: consegna il nucleo a S.H.I.E.L.D.", func():
+		GameState.factions["S.H.I.E.L.D."] += 10
+		GameState.world_flags["nucleus_owner"] = "S.H.I.E.L.D."
+		GameState.add_log("Hai affidato il nucleo a S.H.I.E.L.D. Le conseguenze arriveranno.")
+		show_quests())
+	_button("Scelta narrativa: tieni il nucleo", func():
+		GameState.factions["Avengers"] += 5
+		GameState.world_flags["nucleus_owner"] = "hero"
+		GameState.add_log("Hai trattenuto il nucleo. Il potere ora è nelle tue mani.")
+		show_quests())
+
+func show_journal() -> void:
+	_clear("DIARIO / ACHIEVEMENT / FAZIONI")
+	_section("CRONOLOGIA")
+	for entry in GameState.story_log: _label("• "+entry,15)
+	_section("FAZIONI")
+	for faction in GameState.factions: _label("%s: %d" % [faction,GameState.factions[faction]])
+	_section("ACHIEVEMENT")
+	for achievement in GameState.achievements: _label("✦ "+achievement)
+
+func show_saves() -> void:
+	_clear("GESTIONE SALVATAGGI")
+	for slot in range(1,4):
+		var n := slot
+		var exists := GameState.slot_exists(n)
+		_button("Slot %d — %s | SALVA" % [n,"presente" if exists else "vuoto"], func():
+			GameState.save_slot(n)
+			show_saves())
+		_button("Carica slot %d" % n, func():
+			if GameState.load_slot(n): show_hub()
+			else: _label("Slot vuoto o non valido."))
+	_button("Esporta backup JSON nello spazio utente", func():
+		var ok := GameState.save_slot(9)
+		_label("Backup locale creato." if ok else "Errore durante il backup."))
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and page != "menu":
+		show_hub()
