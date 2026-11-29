@@ -25,21 +25,17 @@ func begin(player_data: Dictionary, boss: bool = false) -> void:
 			difficulty_multiplier = 1.25
 		"Leggendaria":
 			difficulty_multiplier = 1.6
-	var base_hp: int = 180 if not boss else 520
-	var base_attack: int = 13 if not boss else 22
-	var enemy_hp: int = maxi(1, roundi(float(base_hp) * difficulty_multiplier))
-	var enemy_attack: int = maxi(1, roundi(float(base_attack) * difficulty_multiplier))
-	enemy = {
-		"name": "Sentinella dimensionale" if not boss else "ARCONTE DEL VUOTO",
-		"hp": enemy_hp,
-		"max_hp": enemy_hp,
-		"attack": enemy_attack,
-		"defense": 5 if not boss else 10,
-		"boss": boss,
-		"phase": 1,
-		"intent": "Attacco rapido",
-		"turns_alive": 0
-	}
+	var profile: Dictionary = _load_enemy_profile(boss)
+	var enemy_hp: int = maxi(1, roundi(float(profile.get("hp", 180)) * difficulty_multiplier))
+	var enemy_attack: int = maxi(1, roundi(float(profile.get("attack", 13)) * difficulty_multiplier))
+	enemy = profile.duplicate(true)
+	enemy["hp"] = enemy_hp
+	enemy["max_hp"] = enemy_hp
+	enemy["attack"] = enemy_attack
+	enemy["boss"] = boss
+	enemy["phase"] = 1
+	enemy["turns_alive"] = 0
+	enemy["intent"] = str(profile.get("intent", "Attacco rapido"))
 	round_number = 1
 	combo = 0
 	boss_phase = 1
@@ -48,8 +44,28 @@ func begin(player_data: Dictionary, boss: bool = false) -> void:
 	hero_effects.clear()
 	enemy_effects.clear()
 	log.clear()
-	log.append("Il combattimento ha inizio. Studia l'intenzione del nemico.")
+	log.append("Il combattimento ha inizio contro %s. Studia l'intenzione del nemico." % enemy.get("name", "Nemico"))
 	combat_updated.emit(snapshot())
+
+func _load_enemy_profile(boss: bool) -> Dictionary:
+	var fallback: Dictionary = {"id":"earth_sentinel","name":"Sentinella dimensionale","hp":180,"attack":13,"defense":5,"intent":"Attacco rapido","special":"standard"}
+	var file := FileAccess.open("res://data/enemies.json", FileAccess.READ)
+	if file == null:
+		return fallback
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return fallback
+	if boss:
+		var boss_profile: Variant = parsed.get("boss", {})
+		return boss_profile.duplicate(true) if typeof(boss_profile) == TYPE_DICTIONARY and not boss_profile.is_empty() else fallback
+	var enemies: Variant = parsed.get("enemies", [])
+	if typeof(enemies) != TYPE_ARRAY:
+		return fallback
+	for candidate in enemies:
+		if typeof(candidate) == TYPE_DICTIONARY and str(candidate.get("dimension", "")) == GameState.current_dimension:
+			return candidate.duplicate(true)
+	return fallback
 
 func use_action(action: String) -> void:
 	if finished:
@@ -257,9 +273,13 @@ func _enemy_turn() -> void:
 	hero["hp"] = maxi(0, int(hero.get("hp", 0)) - damage)
 	defending = false
 	log.push_front("%s usa %s: %d danni." % [enemy.get("name", "Nemico"), intent, damage])
-	if bool(enemy.get("boss", false)) and randf() < 0.18:
-		_apply_effect(hero_effects, "burn", "Bruciatura", 2, 5)
-		log.push_front("L'energia del Vuoto ti brucia: 5 danni per 2 turni.")
+	var enemy_special: String = str(enemy.get("special", "standard"))
+	if enemy_special == "drain" and randf() < 0.45:
+		hero["energy"] = maxi(0, int(hero.get("energy", 0)) - 6)
+		log.push_front("Il nemico prosciuga 6 punti energia.")
+	elif enemy_special in ["burn", "void"] and randf() < (0.18 if bool(enemy.get("boss", false)) else 0.25):
+		_apply_effect(hero_effects, "burn", "Bruciatura dimensionale", 2, 5)
+		log.push_front("L'energia ostile ti brucia: 5 danni per 2 turni.")
 	_set_next_intent()
 
 func _set_next_intent() -> void:
