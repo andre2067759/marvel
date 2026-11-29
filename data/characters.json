@@ -1,10 +1,13 @@
 {
-  "universe": "Marvel-inspired multiverse",
-  "note": "Original companion archetypes for the playable prototype; licensed character likenesses and artwork are not included.",
+  "universe": "Original heroes across a Marvel-inspired multiverse",
+  "note": "Original companion characters for the prototype; no official character likenesses or artwork are included.",
   "characters": [
-    {"id":"crimson_web","name":"Ragno Cremisi","role":"Assaltatore","rarity":"Raro","recruitable":true},
-    {"id":"redeemed_sentinel","name":"Sentinella redenta","role":"Difensore","rarity":"Non comune","recruitable":true},
-    {"id":"star_oracle","name":"Oracolo stellare","role":"Supporto","rarity":"Epico","recruitable":true},
-    {"id":"void_archon","name":"Arconte del Vuoto","role":"Boss","rarity":"Leggendario","recruitable":false}
+    {"id":"spider_ally","name":"Ragno Cremisi","role":"Assaltatore","rarity":"Raro","recruitable":false,"cost":0,"level":1,"loyalty":50,"hp":90,"description":"Un combattente agile che aumenta la pressione offensiva."},
+    {"id":"sentinel_ally","name":"Sentinella redenta","role":"Difensore","rarity":"Non comune","recruitable":true,"cost":100,"level":1,"loyalty":40,"hp":120,"description":"Assorbe parte dei colpi diretti all'eroe."},
+    {"id":"star_oracle","name":"Oracolo stellare","role":"Supporto","rarity":"Epico","recruitable":true,"cost":160,"level":2,"loyalty":65,"hp":95,"description":"Rigenera salute e mantiene stabile l'energia."},
+    {"id":"rune_wanderer","name":"Errante delle Rune","role":"Arcanista","rarity":"Epico","recruitable":true,"cost":180,"level":2,"loyalty":55,"hp":100,"description":"Converte la sintonia arcana in energia per l'eroe."},
+    {"id":"rift_hunter","name":"Cacciatore di Fratture","role":"Controllore","rarity":"Raro","recruitable":true,"cost":140,"level":2,"loyalty":50,"hp":105,"description":"Disturba i nemici e può interromperne il turno."},
+    {"id":"nova_vanguard","name":"Avanguardia Nova","role":"Assaltatore","rarity":"Leggendario","recruitable":true,"cost":240,"level":3,"loyalty":70,"hp":130,"description":"Un assaltatore d'élite specializzato in danni elevati."},
+    {"id":"void_archon","name":"Arconte del Vuoto","role":"Boss","rarity":"Leggendario","recruitable":false,"cost":0,"level":10,"loyalty":0,"hp":520,"description":"La minaccia che incombe sul Nexus."}
   ]
 }
