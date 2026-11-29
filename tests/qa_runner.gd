@@ -123,12 +123,12 @@ func _ready() -> void:
 		_fail("La difficoltà Leggendaria non aumenta la salute nemica.")
 		return
 	var dimension_enemies := [
-		["New York — Terra-616", "Sentinella dimensionale"],
-		["Asgard — I Nove Regni", "Predone del Bifrost"],
-		["Knowhere — Orlo Cosmico", "Mercenario Kree"],
-		["K'un-Lun — Dimensione Mistica", "Custode dell'Eco"],
-		["La Zona Negativa", "Predatore di Antimateria"],
-		["Il Nexus del Vuoto", "Araldo del Vuoto"]
+		["New York — Terra-616", "Sentinella dimensionale", "quantum_shard"],
+		["Asgard — I Nove Regni", "Predone del Bifrost", "bifrost_fragment"],
+		["Knowhere — Orlo Cosmico", "Mercenario Kree", "kree_alloy"],
+		["K'un-Lun — Dimensione Mistica", "Custode dell'Eco", "chi_essence"],
+		["La Zona Negativa", "Predatore di Antimateria", "antimatter_core"],
+		["Il Nexus del Vuoto", "Araldo del Vuoto", "void_residue"]
 	]
 	for dimension_enemy in dimension_enemies:
 		GameState.current_dimension = str(dimension_enemy[0])
@@ -136,10 +136,20 @@ func _ready() -> void:
 		if str(engine.enemy.get("name", "")) != str(dimension_enemy[1]):
 			_fail("Il nemico specifico della dimensione non viene caricato: " + str(dimension_enemy[0]))
 			return
+		var drop_id: String = str(dimension_enemy[2])
+		var drop_count_before: int = _count_item(drop_id)
+		engine._finish(true)
+		if _count_item(drop_id) != drop_count_before + 1:
+			_fail("Il nemico dimensionale non assegna il materiale previsto: " + drop_id)
+			return
 	engine.begin(GameState.player, true)
 	if str(engine.enemy.get("name", "")) != "ARCONTE DEL VUOTO":
 		_fail("Il profilo del boss finale non viene caricato.")
 		return
+	var boss_drop_before: int = _count_item("void_residue")
+	engine._finish(true)
+	if _count_item("void_residue") != boss_drop_before + 2:
+		_fail("Il boss finale non assegna il bottino leggendario.")
 	GameState.start_new_game("Defeat QA", "Esperimento", "Energia cosmica", "Normale")
 	engine.begin(GameState.player, false)
 	engine.enemy["attack"] = 1000
@@ -189,8 +199,14 @@ func _ready() -> void:
 	if engine.enemy_effects.is_empty():
 		_fail("Il ruolo Controllore non applica lo stordimento.")
 		return
-	print("QA PASS: progressione, sei dimensioni, cinque ruoli alleati, cure, boss e backup.")
+	print("QA PASS: progressione, sei dimensioni, loot dedicato, crafting, cinque ruoli alleati, cure, boss e backup.")
 	get_tree().quit(0)
+
+func _count_item(item_id: String) -> int:
+	for item in GameState.inventory:
+		if str(item.get("id", "")) == item_id:
+			return int(item.get("count", 1))
+	return 0
 
 func _fail(message: String) -> void:
 	push_error("QA FAIL: " + message)
