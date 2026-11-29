@@ -383,24 +383,54 @@ func _equip_inventory_item(item_id: String) -> void:
 
 func show_powers() -> void:
 	_clear("ALBERO EVOLUTIVO DEI POTERI")
-	_label("Potere attivo: %s | Evoluzione %d" % [GameState.player.power,GameState.player.evolution],18)
-	for skill in ["Impulso primordiale","Lancia astrale","Campo gravitazionale","Risonanza dimensionale","Forma trascendente"]:
-		_button("Sblocca: "+skill+" (1 punto talento)", func():
-			if int(GameState.player.talent_points)>0 and not GameState.player.skills.has(skill):
-				GameState.player.talent_points -= 1
-				GameState.player.skills.append(skill)
-				GameState.player.evolution += 1
-				GameState.add_log("Nuova abilità appresa: "+skill)
-				show_powers())
+	_label("Potere attivo: %s | Evoluzione %d | Punti talento: %d" % [GameState.player.power,GameState.player.evolution,GameState.player.talent_points],18)
+	var skills := [
+		{"name":"Impulso primordiale","level":1,"attack":0,"defense":0,"energy":0},
+		{"name":"Lancia astrale","level":2,"attack":3,"defense":0,"energy":0},
+		{"name":"Campo gravitazionale","level":3,"attack":0,"defense":2,"energy":0},
+		{"name":"Risonanza dimensionale","level":5,"attack":0,"defense":0,"energy":10},
+		{"name":"Forma trascendente","level":7,"attack":5,"defense":1,"energy":0}
+	]
+	for skill_data in skills:
+		var skill_name: String = str(skill_data["name"])
+		var required_level: int = int(skill_data["level"])
+		var already_unlocked: bool = GameState.player.skills.has(skill_name)
+		var description: String = "Lv.%d richiesto" % required_level
+		if already_unlocked:
+			description = "APPRESA"
+		else:
+			description += " • +%d ATK • +%d DEF • +%d EN max" % [skill_data["attack"],skill_data["defense"],skill_data["energy"]]
+		var skill_button := _button(skill_name + " — " + description, _unlock_skill.bind(skill_data))
+		skill_button.disabled = already_unlocked or int(GameState.player.level) < required_level or int(GameState.player.talent_points) <= 0
 	_section("TRASFORMAZIONE")
-	_button("Attiva Forma trascendente (+8 ATK, costa 20 energia)", func():
-		if int(GameState.player.energy) >= 20 and str(GameState.player.form) != "Trascendente":
-			GameState.player.energy -= 20
-			GameState.player.form = "Trascendente"
-			GameState.player.form_bonus_attack = int(GameState.player.get("form_bonus_attack", 0)) + 8
-			GameState.player.attack += 8
-			GameState.add_log("Hai raggiunto la Forma trascendente.")
-			show_powers())
+	var transform_button := _button("Attiva Forma trascendente (+8 ATK, costa 20 energia)", _activate_transformation)
+	transform_button.disabled = str(GameState.player.form) == "Trascendente" or int(GameState.player.energy) < 20
+
+func _unlock_skill(skill_data: Dictionary) -> void:
+	var skill_name: String = str(skill_data["name"])
+	if GameState.player.skills.has(skill_name) or int(GameState.player.talent_points) <= 0 or int(GameState.player.level) < int(skill_data["level"]):
+		return
+	GameState.player.talent_points -= 1
+	GameState.player.skills.append(skill_name)
+	GameState.player.evolution = int(GameState.player.get("evolution", 0)) + 1
+	GameState.player.base_attack = int(GameState.player.get("base_attack", GameState.player.attack)) + int(skill_data["attack"])
+	GameState.player.base_defense = int(GameState.player.get("base_defense", GameState.player.defense)) + int(skill_data["defense"])
+	GameState.player.attack += int(skill_data["attack"])
+	GameState.player.defense += int(skill_data["defense"])
+	GameState.player.max_energy += int(skill_data["energy"])
+	GameState.player.energy += int(skill_data["energy"])
+	GameState.add_log("Nuova abilità appresa: " + skill_name + ".")
+	show_powers()
+
+func _activate_transformation() -> void:
+	if int(GameState.player.energy) < 20 or str(GameState.player.form) == "Trascendente":
+		return
+	GameState.player.energy -= 20
+	GameState.player.form = "Trascendente"
+	GameState.player.form_bonus_attack = int(GameState.player.get("form_bonus_attack", 0)) + 8
+	GameState.player.attack += 8
+	GameState.add_log("Hai raggiunto la Forma trascendente.")
+	show_powers()
 
 func show_quests() -> void:
 	_clear("MISSIONI E SCELTE")
