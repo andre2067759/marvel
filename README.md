@@ -38,8 +38,8 @@ Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il 
 - `scripts/`: logica del gioco e combattimento.
 - `scenes/`: scene Godot.
 - `scripts/nexus_backdrop.gd`: sfondo procedurale animato con anelli dimensionali, linee energetiche e stelle dinamiche.
-- `assets/`: illustrazioni vettoriali originali per protagonista, boss, alleati e sei dimensioni; vengono mostrate nella centrale, nella scheda eroe, nell'atlante, nella squadra e nei combattimenti.
-- Le transizioni tra schermate hanno dissolvenze e il prologo include una sequenza cinematografica animata direttamente in Godot, senza dipendenze da video esterni.
+- `assets/`: illustrazioni vettoriali originali per protagonista, nemici, boss, alleati e sei dimensioni; vengono mostrate nella centrale, nella scheda eroe, nell'atlante, nella squadra e nei combattimenti.
+- Le transizioni tra schermate hanno dissolvenze; prologo, arrivo nei portali e rivelazione del boss usano sequenze cinematografiche animate direttamente in Godot, senza dipendenze da video esterni.
 - `data/`: cataloghi JSON estendibili.
 - `.github/workflows/`: build automatica.
 
