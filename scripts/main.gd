@@ -450,27 +450,56 @@ func _activate_transformation() -> void:
 func show_quests() -> void:
 	_clear("MISSIONI E SCELTE")
 	for quest in GameState.quests:
-		_label("%s — %s" % [quest.name,quest.status],20)
-		_label(quest.description)
-		var q = quest
-		if q.status == "active":
-			_label("Obiettivo: "+str(q.steps[q.step]))
-			_button("Completa obiettivo", func():
-				if int(q.step) < q.steps.size() - 1:
-					q.step += 1
-					GameState.add_log("Obiettivo aggiornato: " + str(q.steps[q.step]))
-				else:
-					GameState.add_log("Obiettivo raggiunto: scegli il destino del nucleo.")
-				show_quests())
+		_label("%s — %s" % [quest.get("name", "Missione"), quest.get("status", "attiva")],20)
+		_label(str(quest.get("description", "")))
+		if str(quest.get("status", "")) == "active":
+			var steps: Array = quest.get("steps", [])
+			var step_index: int = int(quest.get("step", 0))
+			if step_index < steps.size():
+				_label("Obiettivo: " + str(steps[step_index]))
+				var quest_id: String = str(quest.get("id", ""))
+				_button("Aggiorna obiettivo", _advance_quest.bind(quest_id))
+	if not GameState.world_flags.has("nucleus_owner") and not GameState.quests.is_empty() and int(GameState.quests[0].get("step", 0)) >= 2:
+		_section("SCELTA IRREVERSIBILE — IL NUCLEO")
+		_button("Affidalo a S.H.I.E.L.D.", _choose_nucleus.bind("S.H.I.E.L.D."))
+		_button("Consegnalo agli Avengers", _choose_nucleus.bind("Avengers"))
+		_button("Tienilo per te", _choose_nucleus.bind("hero"))
 	if GameState.world_flags.has("nucleus_owner"):
 		_label("Destino del nucleo: " + str(GameState.world_flags["nucleus_owner"]),18)
-	elif not GameState.quests.is_empty() and int(GameState.quests[0].get("step", 0)) >= 2:
-		_section("SCELTA IRREVERSIBILE — IL NUCLEO")
-		_button("Affidalo a S.H.I.E.L.D.", func(): _choose_nucleus("S.H.I.E.L.D."))
-		_button("Consegnalo agli Avengers", func(): _choose_nucleus("Avengers"))
-		_button("Tienilo per te", func(): _choose_nucleus("hero"))
+	if not GameState.world_flags.has("fracture_choice"):
+		for quest in GameState.quests:
+			if str(quest.get("id", "")) == "fractured_realities" and str(quest.get("status", "")) == "active" and int(quest.get("step", 0)) >= 2:
+				_section("SCELTA — IL DESTINO DEL RIFUGIO")
+				_button("Salva il rifugio dimensionale", _choose_fracture.bind("refuge"))
+				_button("Insegui il traditore", _choose_fracture.bind("pursuit"))
+	if not GameState.world_flags.has("final_ending"):
+		for quest in GameState.quests:
+			if str(quest.get("id", "")) == "last_singularity" and str(quest.get("status", "")) == "active" and int(quest.get("step", 0)) >= 2:
+				_section("SCELTA FINALE — IL MULTIVERSO")
+				_button("Sigilla il Nexus", _choose_ending.bind("seal"))
+				_button("Assorbi il potere", _choose_ending.bind("ascend"))
+				_button("Sacrificati per il multiverso", _choose_ending.bind("sacrifice"))
+	if GameState.world_flags.has("final_ending"):
+		_section("EPILOGO")
+		_label("Finale raggiunto: " + str(GameState.world_flags["final_ending"]),20)
+
+func _advance_quest(quest_id: String) -> void:
+	for quest in GameState.quests:
+		if str(quest.get("id", "")) != quest_id or str(quest.get("status", "")) != "active":
+			continue
+		var steps: Array = quest.get("steps", [])
+		var step_index: int = int(quest.get("step", 0))
+		if step_index < steps.size() - 1:
+			quest["step"] = step_index + 1
+			GameState.add_log("Obiettivo aggiornato: " + str(steps[step_index + 1]))
+		else:
+			GameState.add_log("Obiettivi completati: è il momento di prendere una decisione.")
+		break
+	show_quests()
 
 func _choose_nucleus(owner: String) -> void:
+	if GameState.world_flags.has("nucleus_owner"):
+		return
 	GameState.world_flags["nucleus_owner"] = owner
 	if owner == "S.H.I.E.L.D.":
 		GameState.factions["S.H.I.E.L.D."] += 10
@@ -492,13 +521,59 @@ func _choose_nucleus(owner: String) -> void:
 		GameState.world_flags["story_path"] = "sovereign"
 		GameState.add_item("quantum_core","Nucleo quantico","Epico","artifact",1,15,5,0)
 		GameState.add_log("Hai trattenuto il nucleo: ottieni un artefatto, ma la fiducia vacilla.")
-	if not GameState.quests.is_empty():
-		GameState.quests[0]["status"] = "completata"
+	for quest in GameState.quests:
+		if str(quest.get("id", "")) == "first_signal":
+			quest["status"] = "completata"
 	GameState.gain_xp(80)
 	GameState.reputation += 10
 	if not GameState.achievements.has("Prima frattura"):
 		GameState.achievements.append("Prima frattura")
+	GameState.quests.append({"id":"fractured_realities","name":"Realtà spezzate","description":"Le fratture si propagano tra Asgard e Knowhere. Una scelta determinerà chi potrai salvare.","status":"active","step":0,"steps":["Raggiungi Asgard e stabilizza il portale","Affronta il predone dimensionale","Decidi il destino del rifugio"]})
 	GameState.add_log("Missione completata: Un segnale dall'impossibile.")
+	show_quests()
+
+func _choose_fracture(choice: String) -> void:
+	if GameState.world_flags.has("fracture_choice"):
+		return
+	GameState.world_flags["fracture_choice"] = choice
+	if choice == "refuge":
+		GameState.factions["Guardians"] += 10
+		GameState.add_item("refuge_core","Nucleo del rifugio","Epico","artifact",1,0,0,8)
+		GameState.add_log("Hai salvato il rifugio: i Guardiani ti devono un favore.")
+	else:
+		GameState.reputation += 15
+		GameState.credits += 120
+		GameState.add_log("Hai inseguito il traditore e recuperato risorse preziose.")
+	for quest in GameState.quests:
+		if str(quest.get("id", "")) == "fractured_realities":
+			quest["status"] = "completata"
+	GameState.gain_xp(140)
+	GameState.quests.append({"id":"last_singularity","name":"L'ultima singolarità","description":"Il Nexus del Vuoto minaccia ogni realtà. La tua ultima decisione determinerà il destino del multiverso.","status":"active","step":0,"steps":["Raggiungi il Nexus del Vuoto","Sconfiggi l'Arconte del Vuoto","Scegli il destino del multiverso"]})
+	show_quests()
+
+func _choose_ending(ending: String) -> void:
+	if GameState.world_flags.has("final_ending"):
+		return
+	var ending_names := {"seal":"Custode del Multiverso","ascend":"Sovrano della Frattura","sacrifice":"Sacrificio Infinito"}
+	GameState.world_flags["final_ending"] = str(ending_names.get(ending, "Equilibrio Impossibile"))
+	if ending == "seal":
+		GameState.reputation += 30
+		GameState.add_item("nexus_seal","Sigillo del Nexus","Mitico","artifact",1,0,0,12)
+	elif ending == "ascend":
+		GameState.player["base_attack"] = int(GameState.player.get("base_attack", 16)) + 20
+		GameState.player["attack"] = int(GameState.player.get("attack", 16)) + 20
+		GameState.credits += 300
+	else:
+		GameState.player["max_hp"] = int(GameState.player.get("max_hp", 120)) + 40
+		GameState.player["hp"] = int(GameState.player.get("hp", 120)) + 40
+		GameState.reputation += 50
+	for quest in GameState.quests:
+		if str(quest.get("id", "")) == "last_singularity":
+			quest["status"] = "completata"
+	GameState.gain_xp(300)
+	if not GameState.achievements.has(str(GameState.world_flags["final_ending"])):
+		GameState.achievements.append(str(GameState.world_flags["final_ending"]))
+	GameState.add_log("Il multiverso ricorderà la tua scelta: " + str(GameState.world_flags["final_ending"]) + ".")
 	show_quests()
 
 func show_journal() -> void:
