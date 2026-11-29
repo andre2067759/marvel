@@ -514,9 +514,53 @@ func _talk_to_companion(companion_id: String) -> void:
 	for ally in GameState.roster:
 		if str(ally.get("id", "")) != companion_id:
 			continue
-		ally["bond"] = mini(100, int(ally.get("bond", 0)) + 5)
-		ally["loyalty"] = mini(100, int(ally.get("loyalty", 0)) + 3)
-		GameState.add_log("Hai rafforzato il legame con " + str(ally.get("name", "il compagno")) + ".")
+		var dialogue: Dictionary = _load_companion_dialogue(str(ally.get("role", "")))
+		var loyalty: int = int(ally.get("loyalty", 0))
+		var tier: String = "high" if loyalty >= 80 else ("mid" if loyalty >= 50 else "low")
+		_clear("DIALOGO — " + str(ally.get("name", "ALLEATO")))
+		_label(str(dialogue.get(tier, "Il compagno ti osserva in silenzio.")),19)
+		_label("Lealtà %d / 100  •  Legame %d / 100" % [loyalty, int(ally.get("bond", 0))],15)
+		_section("COME RISPONDI?")
+		var promise_flag: String = "dialogue_%s_promise" % companion_id
+		var past_flag: String = "dialogue_%s_past" % companion_id
+		var promise_button := _button(str(dialogue.get("promise", "Stringi un patto.")), _resolve_companion_dialogue.bind(companion_id, "promise"))
+		promise_button.disabled = bool(GameState.world_flags.get(promise_flag, false))
+		var past_button := _button(str(dialogue.get("past", "Chiedi del passato.")), _resolve_companion_dialogue.bind(companion_id, "past"))
+		past_button.disabled = bool(GameState.world_flags.get(past_flag, false))
+		_button("Torna alla squadra", show_team)
+		return
+
+func _load_companion_dialogue(role: String) -> Dictionary:
+	var file := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	for entry in parsed.get("roles", []):
+		if typeof(entry) == TYPE_DICTIONARY and str(entry.get("id", "")) == role:
+			return entry
+	return {}
+
+func _resolve_companion_dialogue(companion_id: String, topic: String) -> void:
+	var flag: String = "dialogue_%s_%s" % [companion_id, topic]
+	if bool(GameState.world_flags.get(flag, false)):
+		return
+	for ally in GameState.roster:
+		if str(ally.get("id", "")) != companion_id:
+			continue
+		if topic == "promise":
+			ally["bond"] = mini(100, int(ally.get("bond", 0)) + 10)
+			ally["loyalty"] = mini(100, int(ally.get("loyalty", 0)) + 4)
+			GameState.add_log("Hai stretto un patto con " + str(ally.get("name", "il compagno")) + ".")
+		elif topic == "past":
+			ally["bond"] = mini(100, int(ally.get("bond", 0)) + 7)
+			ally["loyalty"] = mini(100, int(ally.get("loyalty", 0)) + 2)
+			GameState.add_log(str(ally.get("name", "Il compagno")) + " ti ha confidato una parte del proprio passato.")
+		else:
+			return
+		GameState.world_flags[flag] = true
 		break
 	show_team()
 
