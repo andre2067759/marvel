@@ -91,6 +91,49 @@ func use_action(action: String) -> void:
 			var heal_amount: int = 0
 			var energy_refund: int = 0
 			match power_name:
+				"Energia cosmica":
+					multiplier = 2.0
+					bonus_damage = 12
+				"Super velocità":
+					multiplier = 1.9
+					bonus_damage = 12
+					stun_chance = 0.50
+				"Magnetismo":
+					multiplier = 1.8
+					bonus_damage = 12
+					stun_chance = 0.30
+				"Elettrocinesi":
+					multiplier = 1.7
+					bonus_damage = 12
+					energy_refund = 6
+					burn_damage = 4
+				"Criocinesi":
+					multiplier = 1.6
+					bonus_damage = 10
+					stun_chance = 0.45
+				"Invisibilità":
+					multiplier = 1.4
+					bonus_damage = 8
+					stun_chance = 0.45
+				"Intangibilità":
+					multiplier = 1.3
+					bonus_damage = 7
+					heal_amount = 10
+				"Teletrasporto":
+					multiplier = 1.7
+					bonus_damage = 10
+					stun_chance = 0.35
+				"Controllo delle ombre":
+					multiplier = 1.9
+					bonus_damage = 12
+					burn_damage = 8
+				"Assorbimento energetico":
+					multiplier = 1.6
+					bonus_damage = 10
+					energy_refund = 12
+				"Clonazione":
+					multiplier = 1.8
+					bonus_damage = 10
 				"Telecinesi":
 					multiplier = 1.7
 					bonus_damage = 10
@@ -157,6 +200,20 @@ func use_action(action: String) -> void:
 			var finisher_multiplier: float = 1.65
 			var finisher_bonus: int = combo * 4
 			match str(hero.get("power", "")):
+				"Super velocità", "Teletrasporto":
+					finisher_multiplier = 1.9
+				"Magnetismo", "Elettrocinesi":
+					finisher_multiplier = 1.8
+				"Controllo delle ombre":
+					finisher_multiplier = 2.0
+				"Clonazione":
+					finisher_multiplier = 1.85
+				"Invisibilità", "Intangibilità":
+					finisher_multiplier = 1.5
+				"Criocinesi":
+					finisher_multiplier = 1.6
+				"Assorbimento energetico":
+					finisher_multiplier = 1.7
 				"Forza primordiale":
 					finisher_multiplier = 1.9
 				"Manipolazione della realtà":
@@ -168,14 +225,16 @@ func use_action(action: String) -> void:
 			var finisher_damage: int = maxi(1, roundi(float(hero.get("attack", 10)) * finisher_multiplier) + finisher_bonus - int(enemy.get("defense", 0)))
 			_damage_enemy(finisher_damage)
 			var finisher_power: String = str(hero.get("power", ""))
-			if finisher_power in ["Telecinesi", "Manipolazione temporale", "Telepatia"]:
+			if finisher_power in ["Telecinesi", "Manipolazione temporale", "Telepatia", "Super velocità", "Criocinesi", "Teletrasporto"]:
 				_apply_effect(enemy_effects, "stun", "Blocco da combo", 1, 0)
-			elif finisher_power == "Controllo elementale":
+			elif finisher_power in ["Controllo elementale", "Controllo delle ombre", "Elettrocinesi"]:
 				_apply_effect(enemy_effects, "burn", "Combustione da combo", 2, 9)
-			elif finisher_power in ["Guarigione", "Magia runica"]:
+			elif finisher_power in ["Guarigione", "Magia runica", "Intangibilità"]:
 				hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + 20)
-			elif finisher_power == "Nanotecnologia":
+			elif finisher_power in ["Nanotecnologia", "Assorbimento energetico"]:
 				hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + 8)
+			elif finisher_power == "Invisibilità":
+				defending = true
 			log.push_front("FINISHER %s: %d danni. La combo si azzera." % [finisher_power, finisher_damage])
 			combo = 0
 		"defend":
