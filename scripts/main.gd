@@ -599,7 +599,7 @@ func _battle_actor_card(actor_name: String, subtitle: String, art_path: String, 
 	portrait.custom_minimum_size = Vector2(240, 150)
 	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CONTAINED
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.name = "BattleEnemyPortrait" if is_enemy else "BattleHeroPortrait"
 	column.add_child(portrait)
 	if is_enemy:
