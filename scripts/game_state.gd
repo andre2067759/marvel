@@ -41,7 +41,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 			player["attack"] += 1
 			player["base_defense"] += 2
 			player["defense"] += 2
-			credits += 50
+			player["starting_credits_bonus"] = 50
 		"Mutazione":
 			player["max_hp"] += 30
 			player["hp"] += 30
@@ -59,7 +59,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 	achievements.clear()
 	story_log.clear()
 	world_flags.clear()
-	credits = 250
+	credits = 250 + int(player.get("starting_credits_bonus", 0))
 	reputation = 0
 	current_dimension = "New York — Terra-616"
 	add_log("La frattura si apre sopra Manhattan. Il multiverso ti ha scelto.")
