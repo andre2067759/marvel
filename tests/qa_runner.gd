@@ -33,10 +33,10 @@ func _ready() -> void:
 	if int(engine.enemy.get("hp", 0)) != enemy_hp_before_item or engine.round_number != 1:
 		_fail("Un oggetto non disponibile non deve consumare il turno.")
 		return
-	GameState.add_item("qa_medkit", "Kit medico", "Comune", "consumable", 1, 45)
+	GameState.add_item("medkit", "Kit medico", "Comune", "consumable", 1, 45)
 	GameState.player["hp"] = int(GameState.player["max_hp"])
 	engine.use_action("item")
-	if not GameState.inventory.any(func(item): return str(item.get("id", "")) == "qa_medkit"):
+	if not GameState.inventory.any(func(item): return str(item.get("id", "")) == "medkit"):
 		_fail("Il kit medico è stato consumato con la salute già al massimo.")
 		return
 	GameState.player["hp"] = int(GameState.player["max_hp"]) - 50
