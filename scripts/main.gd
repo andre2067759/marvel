@@ -654,9 +654,56 @@ func _execute_combat_action(action: String) -> void:
 	if is_instance_valid(combat):
 		combat.use_action(action)
 
+func _power_fx_profile(power_name: String) -> Array:
+	match power_name:
+		"Energia cosmica": return ["✦", Color("#fde68a")]
+		"Telecinesi": return ["◈", Color("#c4b5fd")]
+		"Magia runica": return ["ᚱ", Color("#a78bfa")]
+		"Manipolazione temporale": return ["◷", Color("#67e8f9")]
+		"Nanotecnologia": return ["⌘", Color("#86efac")]
+		"Forza primordiale": return ["✹", Color("#fb923c")]
+		"Controllo elementale": return ["❖", Color("#f97316")]
+		"Telepatia": return ["◎", Color("#f0abfc")]
+		"Guarigione": return ["✚", Color("#4ade80")]
+		"Manipolazione della realtà": return ["✧", Color("#f0abfc")]
+		"Super velocità": return ["➤", Color("#fef08a")]
+		"Magnetismo": return ["⟲", Color("#f87171")]
+		"Elettrocinesi": return ["ϟ", Color("#fde047")]
+		"Criocinesi": return ["❄", Color("#7dd3fc")]
+		"Invisibilità": return ["◌", Color("#cbd5e1")]
+		"Intangibilità": return ["◇", Color("#a5f3fc")]
+		"Teletrasporto": return ["✣", Color("#818cf8")]
+		"Controllo delle ombre": return ["☾", Color("#a78bfa")]
+		"Assorbimento energetico": return ["⦿", Color("#34d399")]
+		"Clonazione": return ["⧉", Color("#f9a8d4")]
+	return ["✦", CYAN]
+
+func _spawn_power_fx(action: String) -> void:
+	if action not in ["power", "combo"] or not is_instance_valid(battle_enemy_art):
+		return
+	var profile: Array = _power_fx_profile(str(GameState.player.get("power", "Energia cosmica")))
+	var burst := Label.new()
+	burst.text = str(profile[0]) if action == "power" else str(profile[0]) + "  " + str(profile[0]) + "  " + str(profile[0])
+	burst.add_theme_font_size_override("font_size", 42 if action == "power" else 30)
+	burst.add_theme_color_override("font_color", profile[1])
+	burst.add_theme_color_override("font_shadow_color", profile[1])
+	burst.add_theme_constant_override("shadow_offset_x", 0)
+	burst.add_theme_constant_override("shadow_offset_y", 0)
+	burst.position = battle_enemy_art.global_position + battle_enemy_art.size * 0.5 - Vector2(22, 18)
+	burst.z_index = 30
+	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(burst)
+	var fx_tween := create_tween()
+	fx_tween.set_parallel(true)
+	fx_tween.tween_property(burst, "position:y", burst.position.y - 78, 0.52).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	fx_tween.tween_property(burst, "scale", Vector2(1.65, 1.65), 0.52).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	fx_tween.tween_property(burst, "modulate:a", 0.0, 0.52).set_delay(0.12)
+	fx_tween.chain().tween_callback(burst.queue_free)
+
 func _animate_battle_action(action: String) -> void:
 	if not is_instance_valid(battle_hero_art) or not is_instance_valid(battle_enemy_art):
 		return
+	_spawn_power_fx(action)
 	var hero_origin: Vector2 = battle_hero_art.position
 	var enemy_origin: Vector2 = battle_enemy_art.position
 	var hero_tween := create_tween()
