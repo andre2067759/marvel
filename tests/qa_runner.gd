@@ -36,6 +36,15 @@ func _ready() -> void:
 	if str(GameState.player.get("name", "")) != "QA Hero":
 		_fail("Il caricamento non ripristina i dati del personaggio.")
 		return
+	GameState.start_new_game("Combat QA", "Esperimento", "Energia cosmica", "Normale")
+	engine.begin(GameState.player, false)
+	var combat_turns: int = 0
+	while not engine.finished and combat_turns < 20:
+		engine.use_action("basic")
+		combat_turns += 1
+	if not engine.finished or not bool(GameState.world_flags.get("dimensional_enemy_defeated", false)):
+		_fail("La vittoria in combattimento non aggiorna la progressione.")
+		return
 	GameState.start_new_game("Hard QA", "Esperimento", "Forza primordiale", "Leggendaria")
 	engine.begin(GameState.player, false)
 	if int(engine.enemy.get("max_hp", 0)) <= 180:
