@@ -30,7 +30,9 @@ jobs:
               print(f"OK: {path}")
           PY
       - name: Validate GDScript
-        run: godot --headless --path . --check-only --script res://scripts/game_state.gd
+        run: |
+          godot --headless --path . --check-only --script res://scripts/game_state.gd
+          godot --headless --path . --check-only --script res://scripts/main.gd
       - name: Automated gameplay QA
         run: godot --headless --path . res://tests/qa_runner.tscn
       - name: Headless startup smoke test
