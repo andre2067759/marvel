@@ -24,6 +24,7 @@ func _ready() -> void:
 
 func _build_shell() -> void:
 	var background := ColorRect.new()
+	background.set_script(preload("res://scripts/nexus_backdrop.gd"))
 	background.color = BG
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
