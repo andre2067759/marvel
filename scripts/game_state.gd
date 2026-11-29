@@ -10,7 +10,7 @@ var quests: Array = []
 var achievements: Array = []
 var factions: Dictionary = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
 var world_flags: Dictionary = {}
-var story_log: Array[String] = []
+var story_log: Array = []
 var credits: int = 250
 var current_dimension: String = "New York — Terra-616"
 var reputation: int = 0
@@ -144,8 +144,18 @@ func load_slot(slot: int) -> bool:
 	if file == null: return false
 	var parsed = JSON.parse_string(file.get_as_text())
 	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != SAVE_VERSION: return false
+	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != SAVE_VERSION:
+		return false
+	if typeof(parsed.get("player", {})) != TYPE_DICTIONARY:
+		return false
+	for array_key in ["inventory", "roster", "quests", "achievements", "story_log"]:
+		if typeof(parsed.get(array_key, [])) != TYPE_ARRAY:
+			return false
+	if typeof(parsed.get("factions", {})) != TYPE_DICTIONARY or typeof(parsed.get("world_flags", {})) != TYPE_DICTIONARY:
+		return false
 	player = parsed.get("player", {})
+	if player.is_empty():
+		return false
 	inventory = parsed.get("inventory", [])
 	roster = parsed.get("roster", [])
 	quests = parsed.get("quests", [])
