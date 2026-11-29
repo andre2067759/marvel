@@ -15,7 +15,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Sei archetipi nemici distinti legati alle dimensioni, con statistiche, attacchi e tratti speciali differenti.
 - Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
 - Difficoltà che modifica salute e danni dei nemici.
-- Progressione XP/livelli, punti talento e dieci alberi abilità distinti, con tecniche iniziali specifiche, requisiti di livello e bonus permanenti.
+- Progressione XP/livelli, punti talento e venti archetipi di potere e venti alberi abilità distinti, con tecniche iniziali specifiche, requisiti di livello e bonus permanenti.
 - Trasformazione con costo in energia e bonus non ripetibile.
 - Inventario, consumabili, rarità, negozio e crafting: ogni dimensione fornisce materiali unici per forgiare armi, armature e artefatti.
 - Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
