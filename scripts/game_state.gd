@@ -19,12 +19,27 @@ var reputation: int = 0
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
 
+func _starting_skill_for_power(power_name: String) -> String:
+	var file := FileAccess.open("res://data/powers.json", FileAccess.READ)
+	if file == null:
+		return "Impulso primordiale"
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return "Impulso primordiale"
+	for tree in parsed.get("trees", []):
+		if typeof(tree) == TYPE_DICTIONARY and str(tree.get("name", "")) == power_name:
+			var branches: Variant = tree.get("branches", [])
+			if typeof(branches) == TYPE_ARRAY and not branches.is_empty():
+				return str(branches[0])
+	return "Impulso primordiale"
+
 func start_new_game(hero_name: String, origin: String, power: String, difficulty: String) -> void:
 	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
 		"origin": origin, "power": power, "difficulty": difficulty, "level": 1,
 		"xp": 0, "xp_next": 100, "hp": 120, "max_hp": 120, "energy": 60,
 		"max_energy": 60, "attack": 16, "defense": 8, "base_attack": 16, "base_defense": 8, "form_bonus_attack": 0, "equipment": {"weapon": {}, "armor": {}, "artifact": {}}, "talent_points": 0,
-		"skills": ["Impulso primordiale"], "evolution": 0, "form": "Normale",
+		"skills": [_starting_skill_for_power(power)], "evolution": 0, "form": "Normale",
 		"relationship": {}, "rival": "", "faction": "Indipendente"}
 	match origin:
 		"Esperimento":
