@@ -172,6 +172,13 @@ func recalculate_equipment_stats() -> void:
 	player["attack"] = attack_value
 	player["defense"] = defense_value
 
+func unlock_achievement(title: String) -> void:
+	var clean_title: String = title.strip_edges()
+	if clean_title.is_empty() or achievements.has(clean_title):
+		return
+	achievements.append(clean_title)
+	add_log("Achievement sbloccato: " + clean_title + ".")
+
 func gain_xp(amount: int) -> void:
 	if player.is_empty(): return
 	player["xp"] = int(player.get("xp", 0)) + amount
@@ -187,6 +194,10 @@ func gain_xp(amount: int) -> void:
 		player["attack"] = int(player["attack"]) + 3
 		player["talent_points"] = int(player["talent_points"]) + 1
 		add_log("LIVELLO %d raggiunto: +12 salute, +5 energia, +3 attacco, +1 talento." % player["level"])
+		if int(player["level"]) >= 5:
+			unlock_achievement("Ascensione")
+		if int(player["level"]) >= 10:
+			unlock_achievement("Forza leggendaria")
 
 func save_slot(slot: int) -> bool:
 	if slot < 1 or slot > 9 or player.is_empty():
