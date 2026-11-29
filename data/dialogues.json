@@ -1,0 +1,44 @@
+{
+  "roles": [
+    {
+      "id":"Assaltatore",
+      "low":"Non fidarti troppo della mia velocità. Ho imparato a correre perché restare fermo significava perdere qualcuno.",
+      "mid":"Quando combattiamo insieme, non devo più guardarmi le spalle da solo.",
+      "high":"Ti affiderei la mia ultima possibilità. Non sprecarla.",
+      "promise":"Prometto che il prossimo colpo lo daremo insieme.",
+      "past":"Raccontami chi eri prima delle fratture."
+    },
+    {
+      "id":"Difensore",
+      "low":"La mia armatura è forte. Non sono sicuro di esserlo altrettanto.",
+      "mid":"Per una volta non devo proteggere tutti da solo.",
+      "high":"Se il multiverso crolla, resterò davanti a te. Questa è la mia scelta.",
+      "promise":"Nessuno resterà indietro finché saremo una squadra.",
+      "past":"Quale promessa non sei riuscito a mantenere?"
+    },
+    {
+      "id":"Supporto",
+      "low":"Posso curare le ferite, ma non sempre so cosa dire a chi le porta.",
+      "mid":"La tua fiducia rende il mio potere meno pesante.",
+      "high":"Non sei soltanto un alleato. Sei una delle ragioni per cui continuo.",
+      "promise":"Condivideremo il peso, non soltanto la vittoria.",
+      "past":"Chi hai cercato di salvare per primo?"
+    },
+    {
+      "id":"Arcanista",
+      "low":"Le rune cambiano quando mento a me stesso. È un pessimo modo per mantenere un segreto.",
+      "mid":"Sto iniziando a leggere il Nexus senza temere ogni risposta.",
+      "high":"La magia mi ha insegnato che i legami sono l'unica cosa che il Vuoto non sa imitare.",
+      "promise":"La mia conoscenza sarà al servizio della squadra.",
+      "past":"Quale segreto ti ha affidato la magia?"
+    },
+    {
+      "id":"Controllore",
+      "low":"Posso sentire il rumore dei pensieri. Il silenzio è diventato un lusso.",
+      "mid":"Con te posso abbassare le difese, almeno per qualche minuto.",
+      "high":"Conosco la tua paura e non la userò mai contro di te.",
+      "promise":"Non entrerò mai nella tua mente senza permesso.",
+      "past":"Qual è il pensiero che cerchi di non ascoltare?"
+    }
+  ]
+}
