@@ -274,19 +274,23 @@ func show_world() -> void:
 		var destination: String = str(destination_data["name"])
 		var required_level: int = int(destination_data["level"])
 		var unlocked: bool = int(GameState.player.get("level", 1)) >= required_level
-		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (Lv. " + str(required_level) + ")", func():
-			GameState.current_dimension = destination
-			GameState.add_log("Attraversato il portale verso " + destination + ".")
-			GameState.reputation += 1
-			_clear("ESPLORAZIONE")
-			_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
-			_button("Indaga sull'anomalia", func():
-				GameState.gain_xp(20)
-				GameState.add_item("data_fragment","Frammento dati","Non comune","material")
-				GameState.add_log("Hai recuperato un frammento di dati dimensionali.")
-				show_world()))
+		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (Lv. " + str(required_level) + ")", _travel_to_dimension.bind(destination))
 		portal_button.disabled = not unlocked
 	_button("Torna alla centrale",show_hub)
+
+func _travel_to_dimension(destination: String) -> void:
+	GameState.current_dimension = destination
+	GameState.add_log("Attraversato il portale verso " + destination + ".")
+	GameState.reputation += 1
+	_clear("ESPLORAZIONE")
+	_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
+	_button("Indaga sull'anomalia", _investigate_dimension.bind(destination))
+
+func _investigate_dimension(destination: String) -> void:
+	GameState.gain_xp(20)
+	GameState.add_item("data_fragment","Frammento dati","Non comune","material")
+	GameState.add_log("Hai recuperato un frammento di dati dimensionali in " + destination + ".")
+	show_world()
 
 func show_team() -> void:
 	_clear("SQUADRA E RELAZIONI")
@@ -311,9 +315,7 @@ func show_inventory() -> void:
 		_label("%s [%s] ×%d — %s" % [item.name,item.rarity,item.count,item.type])
 		if str(item.get("type", "")) in ["weapon", "armor", "artifact"]:
 			var item_id: String = str(item.get("id", ""))
-			_button("Equipaggia " + str(item.get("name", item_id)), func():
-				if GameState.equip_item(item_id):
-					show_inventory())
+			_button("Equipaggia " + str(item.get("name", item_id)), _equip_inventory_item.bind(item_id))
 	_section("NEGOZIO")
 	_button("Acquista kit medico — 60 crediti", func():
 		if GameState.credits >= 60:
@@ -341,6 +343,10 @@ func show_inventory() -> void:
 			GameState.credits -= 40
 			GameState.add_item("catalyst","Catalizzatore quantico","Raro","material")
 			show_inventory())
+
+func _equip_inventory_item(item_id: String) -> void:
+	if GameState.equip_item(item_id):
+		show_inventory()
 
 func show_powers() -> void:
 	_clear("ALBERO EVOLUTIVO DEI POTERI")
