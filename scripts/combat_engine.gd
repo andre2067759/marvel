@@ -134,11 +134,17 @@ func use_action(action: String) -> void:
 			_apply_effect(hero_effects, "guard", "Guardia", 1, 0)
 			log.push_front("Guardia attiva: il prossimo colpo sarà fortemente ridotto. +10 energia.")
 		"item":
-			if GameState.remove_item("medkit"):
-				hero["hp"] = mini(int(hero.get("max_hp", 100)), int(hero.get("hp", 0)) + 45)
-				log.push_front("Kit medico utilizzato: +45 salute.")
-			else:
-				log.push_front("Nessun kit medico disponibile.")
+			if int(hero.get("hp", 0)) >= int(hero.get("max_hp", 100)):
+				log.push_front("Salute già al massimo: conserva il kit medico.")
+				combat_updated.emit(snapshot())
+				return
+			if not GameState.remove_item("medkit"):
+				log.push_front("Nessun kit medico disponibile: il turno non viene consumato.")
+				combat_updated.emit(snapshot())
+				return
+			var previous_hp: int = int(hero.get("hp", 0))
+			hero["hp"] = mini(int(hero.get("max_hp", 100)), previous_hp + 45)
+			log.push_front("Kit medico utilizzato: +%d salute." % (int(hero["hp"]) - previous_hp))
 		_:
 			log.push_front("Azione non riconosciuta.")
 			combat_updated.emit(snapshot())
