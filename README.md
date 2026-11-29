@@ -16,6 +16,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Boss con tre fasi, attacchi progressivamente più pericolosi e attacchi speciali.
 - Difficoltà che modifica salute e danni dei nemici.
 - Progressione XP/livelli, punti talento e venti archetipi di potere e venti alberi abilità distinti, con tecniche iniziali specifiche, requisiti di livello e bonus permanenti.
+- Rifugio operativo con riposo a pagamento per recuperare salute ed energia tra gli scontri.
 - Trasformazione con costo in energia e bonus non ripetibile.
 - Inventario, consumabili, rarità, negozio e crafting: ogni dimensione fornisce materiali unici per forgiare armi, armature e artefatti.
 - Equipaggiamento per arma, armatura e artefatto con ricalcolo dei parametri.
