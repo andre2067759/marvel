@@ -222,15 +222,30 @@ func _render_combat(state: Dictionary) -> void:
 func show_world() -> void:
 	_clear("ATLANTE DELLE DIMENSIONI")
 	_label("I portali collegano realtà differenti. Le destinazioni si sbloccano con le missioni e le scelte.",17)
-	for place in ["New York — Terra-616","Asgard — I Nove Regni","Knowhere — Orlo Cosmico","K'un-Lun — Dimensione Mistica","La Zona Negativa","Il Nexus del Vuoto"]:
-		var destination: String = str(place)
-		_button("Portale: "+place, func():
+	var destinations := [
+		{"name":"New York — Terra-616","level":1},
+		{"name":"Asgard — I Nove Regni","level":3},
+		{"name":"Knowhere — Orlo Cosmico","level":5},
+		{"name":"K'un-Lun — Dimensione Mistica","level":7},
+		{"name":"La Zona Negativa","level":10},
+		{"name":"Il Nexus del Vuoto","level":15}
+	]
+	for destination_data in destinations:
+		var destination: String = str(destination_data["name"])
+		var required_level: int = int(destination_data["level"])
+		var unlocked: bool = int(GameState.player.get("level", 1)) >= required_level
+		var portal_button := _button("Portale: " + destination if unlocked else "BLOCCATO — " + destination + " (Lv. " + str(required_level) + ")", func():
 			GameState.current_dimension = destination
-			GameState.add_log("Attraversato il portale verso "+destination+".")
+			GameState.add_log("Attraversato il portale verso " + destination + ".")
 			GameState.reputation += 1
 			_clear("ESPLORAZIONE")
-			_label("Sei arrivato in "+destination+". Un segnale anomalo pulsa nelle vicinanze.")
-			_button("Indaga sull'anomalia", func(): GameState.gain_xp(20); GameState.add_item("data_fragment","Frammento dati","Non comune","material"); show_world()))
+			_label("Sei arrivato in " + destination + ". Un segnale anomalo pulsa nelle vicinanze.")
+			_button("Indaga sull'anomalia", func():
+				GameState.gain_xp(20)
+				GameState.add_item("data_fragment","Frammento dati","Non comune","material")
+				GameState.add_log("Hai recuperato un frammento di dati dimensionali.")
+				show_world()))
+		portal_button.disabled = not unlocked
 	_button("Torna alla centrale",show_hub)
 
 func show_team() -> void:
