@@ -217,7 +217,28 @@ func _ready() -> void:
 	if engine.enemy_effects.is_empty():
 		_fail("Il ruolo Controllore non applica lo stordimento.")
 		return
-	print("QA PASS: progressione, sei dimensioni, loot dedicato, crafting, cinque ruoli alleati, cure, boss e backup.")
+	GameState.start_new_game("Craft QA", "Tecnologia aliena", "Nanotecnologia", "Normale")
+	GameState.credits = 500
+	GameState.add_item("kree_alloy", "Lega Kree", "Raro", "material", 2)
+	GameState.add_item("bifrost_fragment", "Frammento del Bifrost", "Raro", "material", 1)
+	GameState.add_item("chi_essence", "Essenza del Chi", "Epico", "material", 2)
+	GameState.add_item("antimatter_core", "Nucleo di antimateria", "Epico", "material", 1)
+	GameState.add_item("void_residue", "Residuo del Vuoto", "Leggendario", "material", 2)
+	GameState.add_item("quantum_shard", "Scheggia quantica", "Non comune", "material", 2)
+	ui._build_shell()
+	ui._craft_recipe("riftsteel")
+	if not GameState.has_item("riftsteel") or GameState.has_item("kree_alloy"):
+		_fail("La forgiatura della Lama Riftsteel non consuma correttamente i materiali.")
+		return
+	ui._craft_recipe("aegis")
+	if not GameState.has_item("aegis") or GameState.has_item("chi_essence"):
+		_fail("La forgiatura della Corazza Aegis non funziona.")
+		return
+	ui._craft_recipe("void_seal")
+	if not GameState.has_item("void_seal") or GameState.has_item("void_residue"):
+		_fail("La creazione del Sigillo del Vuoto non funziona.")
+		return
+	print("QA PASS: poteri, campagna, sei dimensioni, loot, crafting, compagni, cure, boss e salvataggi.")
 	get_tree().quit(0)
 
 func _count_item(item_id: String) -> int:
