@@ -8,6 +8,7 @@ var inventory: Array = []
 var roster: Array = []
 var active_companion_id: String = ""
 var quests: Array = []
+var side_quests: Array = []
 var achievements: Array = []
 var factions: Dictionary = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
 var world_flags: Dictionary = {}
@@ -73,6 +74,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 	roster = [{"id":"spider_ally","name":"Ragno Cremisi","role":"Assaltatore","level":1,"loyalty":50,"bond":0,"hp":90}]
 	active_companion_id = "spider_ally"
 	quests = [{"id":"first_signal","name":"Un segnale dall'impossibile","description":"Indaga sull'anomalia energetica a Manhattan.","status":"active","step":0,"steps":["Raggiungi il punto d'impatto","Sconfiggi i droni dimensionali","Decidi a chi affidare il nucleo"]}]
+	side_quests = []
 	achievements.clear()
 	story_log.clear()
 	world_flags.clear()
@@ -207,7 +209,7 @@ func save_slot(slot: int) -> bool:
 	var temp_path: String = path + ".tmp"
 	var backup_path: String = path + ".bak"
 	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
-		"quests":quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,"active_companion_id":active_companion_id,
+		"quests":quests,"side_quests":side_quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,"active_companion_id":active_companion_id,
 		"story_log":story_log,"credits":credits,"dimension":current_dimension,"reputation":reputation}
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
@@ -265,10 +267,10 @@ func _read_save_payload(path: String) -> Dictionary:
 		return {}
 	if int(saved_player["max_energy"]) < 0 or int(saved_player["energy"]) < 0 or int(saved_player["energy"]) > int(saved_player["max_energy"]):
 		return {}
-	for array_key in ["inventory", "roster", "quests", "achievements", "story_log"]:
+	for array_key in ["inventory", "roster", "quests", "side_quests", "achievements", "story_log"]:
 		if typeof(parsed.get(array_key, [])) != TYPE_ARRAY:
 			return {}
-	for dictionary_array_key in ["inventory", "roster", "quests"]:
+	for dictionary_array_key in ["inventory", "roster", "quests", "side_quests"]:
 		for entry in parsed.get(dictionary_array_key, []):
 			if typeof(entry) != TYPE_DICTIONARY:
 				return {}
@@ -304,6 +306,7 @@ func load_slot(slot: int) -> bool:
 	inventory = parsed.get("inventory", [])
 	roster = parsed.get("roster", [])
 	quests = parsed.get("quests", [])
+	side_quests = parsed.get("side_quests", [])
 	achievements = parsed.get("achievements", [])
 	factions = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
 	for faction_name in parsed.get("factions", {}):
