@@ -178,6 +178,9 @@ func use_action(action: String) -> void:
 				hero["energy"] = mini(int(hero.get("max_energy", 60)), int(hero.get("energy", 0)) + energy_refund)
 			if burn_damage > 0:
 				_apply_effect(enemy_effects, "burn", "Bruciatura elementale", 2, burn_damage)
+			if power_name in ["Invisibilità", "Intangibilità"]:
+				defending = true
+				log.push_front("La tua forma sfuggente riduce l'impatto del prossimo attacco.")
 			combo = mini(combo + 2, 8)
 			log.push_front("%s: %d danni." % [power_name, damage])
 			if heal_amount > 0:
