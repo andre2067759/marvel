@@ -26,7 +26,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Le vittorie nei combattimenti aggiornano i flag narrativi e sbloccano la progressione delle missioni.
 - Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
 - I compagni possono intervenire durante i combattimenti e le loro abilità dipendono dalla lealtà.
-- Reputazione, fazioni, diario e achievement.
+- Reputazione, fazioni, diario e achievement sbloccati da progressione, boss, esplorazione, crafting e scelte narrative.
 - Otto slot manuali più uno slot di checkpoint automatico dopo combattimenti, esplorazione, progressi missione, cambi squadra e scelte principali, scrittura sicura, validazione dei dati e recupero dalla copia precedente se un file è corrotto.
 
 ## Build Windows
