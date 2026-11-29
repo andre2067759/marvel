@@ -164,7 +164,7 @@ func show_menu() -> void:
 	name_input.text = "Nova"
 	content.add_child(name_input)
 	_add_picker("Origine", ["Esperimento","Erede mistico","Tecnologia aliena","Mutazione","Variante temporale"], "selected_origin")
-	_add_picker("Potere", ["Energia cosmica","Telecinesi","Magia runica","Manipolazione temporale","Nanotecnologia","Forza primordiale"], "selected_power")
+	_add_picker("Potere", ["Energia cosmica","Telecinesi","Magia runica","Manipolazione temporale","Nanotecnologia","Forza primordiale","Controllo elementale","Telepatia","Guarigione","Manipolazione della realtà"], "selected_power")
 	_add_picker("Difficoltà", ["Storia","Normale","Eroica","Leggendaria"], "selected_difficulty")
 	_button("INIZIA L'AVVENTURA", func():
 		GameState.start_new_game(name_input.text, selected_origin, selected_power, selected_difficulty)
