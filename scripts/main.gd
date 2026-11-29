@@ -204,7 +204,10 @@ func show_hub() -> void:
 	_section("OPERAZIONI DISPONIBILI")
 	_button("Continua missione principale", func(): start_combat(false))
 	_button("Esplora il multiverso", show_world)
-	_button("Affronta l'Arconte — Boss", func(): start_combat(true))
+	var boss_button := _button("Affronta l'Arconte — Boss", func(): start_combat(true))
+	if bool(GameState.world_flags.get("arconte_defeated", false)):
+		boss_button.text = "ARCONTE DEL VUOTO — SCONFITTO"
+		boss_button.disabled = true
 	_button("Gestisci squadra e alleati", show_team)
 	_button("Salva la partita", func(): GameState.save_slot(1); _label("Partita salvata nello slot 1."))
 
