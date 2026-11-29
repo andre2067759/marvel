@@ -270,6 +270,18 @@ func _ready() -> void:
 	GameState.player["hp"] = 25
 	GameState.player["energy"] = 5
 	ui._build_shell()
+	GameState.side_quests = []
+	ui._accept_side_quest("lost_signal")
+	if GameState.side_quests.size() != 1 or str(GameState.side_quests[0].get("status", "")) != "active":
+		_fail("Accettazione dei contratti secondari non funzionante.")
+		return
+	GameState.world_flags["investigated_Asgard — I Nove Regni"] = true
+	GameState.add_item("data_fragment", "Frammento dati", "Non comune", "material", 1)
+	var credits_before_contract: int = GameState.credits
+	ui._claim_side_quest("lost_signal")
+	if str(GameState.side_quests[0].get("status", "")) != "completed" or GameState.credits <= credits_before_contract or not GameState.achievements.has("Agente del multiverso"):
+		_fail("Completamento o ricompense dei contratti secondari non funzionanti.")
+		return
 	ui._rest_at_refuge()
 	if int(GameState.player["hp"]) != int(GameState.player["max_hp"]) or int(GameState.player["energy"]) != int(GameState.player["max_energy"]) or GameState.credits != 70:
 		_fail("Il riposo al rifugio non ripristina le risorse o non addebita il costo.")
