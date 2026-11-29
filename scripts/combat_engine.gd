@@ -17,11 +17,23 @@ var log: Array[String] = []
 
 func begin(player_data: Dictionary, boss: bool = false) -> void:
 	hero = player_data
+	var difficulty_multiplier: float = 1.0
+	match str(player_data.get("difficulty", "Normale")):
+		"Storia":
+			difficulty_multiplier = 0.75
+		"Eroica":
+			difficulty_multiplier = 1.25
+		"Leggendaria":
+			difficulty_multiplier = 1.6
+	var base_hp: int = 180 if not boss else 520
+	var base_attack: int = 13 if not boss else 22
+	var enemy_hp: int = maxi(1, roundi(float(base_hp) * difficulty_multiplier))
+	var enemy_attack: int = maxi(1, roundi(float(base_attack) * difficulty_multiplier))
 	enemy = {
 		"name": "Sentinella dimensionale" if not boss else "ARCONTE DEL VUOTO",
-		"hp": 180 if not boss else 520,
-		"max_hp": 180 if not boss else 520,
-		"attack": 13 if not boss else 22,
+		"hp": enemy_hp,
+		"max_hp": enemy_hp,
+		"attack": enemy_attack,
 		"defense": 5 if not boss else 10,
 		"boss": boss,
 		"phase": 1,
