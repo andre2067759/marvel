@@ -22,7 +22,7 @@ func start_new_game(hero_name: String, origin: String, power: String, difficulty
 	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
 		"origin": origin, "power": power, "difficulty": difficulty, "level": 1,
 		"xp": 0, "xp_next": 100, "hp": 120, "max_hp": 120, "energy": 60,
-		"max_energy": 60, "attack": 16, "defense": 8, "talent_points": 0,
+		"max_energy": 60, "attack": 16, "defense": 8, "base_attack": 16, "base_defense": 8, "equipment": {"weapon": {}, "armor": {}, "artifact": {}}, "talent_points": 0,
 		"skills": ["Impulso primordiale"], "evolution": 0, "form": "Normale",
 		"relationship": {}, "rival": "", "faction": "Indipendente"}
 	inventory = [{"id":"medkit","name":"Kit medico","rarity":"Comune","type":"consumable","count":3,"power":45},
@@ -43,12 +43,12 @@ func add_log(message: String) -> void:
 	if story_log.size() > 80:
 		story_log.resize(80)
 
-func add_item(item_id: String, item_name: String, rarity: String, kind: String, amount: int = 1, power: int = 0) -> void:
+func add_item(item_id: String, item_name: String, rarity: String, kind: String, amount: int = 1, power: int = 0, attack_bonus: int = 0, defense_bonus: int = 0) -> void:
 	for item in inventory:
 		if item.get("id") == item_id:
 			item["count"] = int(item.get("count", 1)) + amount
 			return
-	inventory.append({"id":item_id,"name":item_name,"rarity":rarity,"type":kind,"count":amount,"power":power})
+	inventory.append({"id":item_id,"name":item_name,"rarity":rarity,"type":kind,"count":amount,"power":power,"attack_bonus":attack_bonus,"defense_bonus":defense_bonus})
 
 func remove_item(item_id: String, amount: int = 1) -> bool:
 	for i in range(inventory.size()):
@@ -58,6 +58,52 @@ func remove_item(item_id: String, amount: int = 1) -> bool:
 				inventory.remove_at(i)
 			return true
 	return false
+
+func equip_item(item_id: String) -> bool:
+	if player.is_empty():
+		return false
+	for i in range(inventory.size()):
+		var item: Dictionary = inventory[i]
+		if str(item.get("id", "")) != item_id:
+			continue
+		var item_type: String = str(item.get("type", ""))
+		var slot: String = ""
+		if item_type == "weapon":
+			slot = "weapon"
+		elif item_type == "armor":
+			slot = "armor"
+		elif item_type == "artifact":
+			slot = "artifact"
+		if slot.is_empty():
+			return false
+		var equipment: Dictionary = player.get("equipment", {"weapon": {}, "armor": {}, "artifact": {}})
+		var previous: Dictionary = equipment.get(slot, {})
+		if not previous.is_empty():
+			add_item(str(previous.get("id", "")), str(previous.get("name", "Equipaggiamento")), str(previous.get("rarity", "Comune")), str(previous.get("type", item_type)), 1, int(previous.get("power", 0)), int(previous.get("attack_bonus", 0)), int(previous.get("defense_bonus", 0)))
+		equipment[slot] = item.duplicate(true)
+		equipment[slot]["count"] = 1
+		player["equipment"] = equipment
+		if int(item.get("count", 1)) > 1:
+			inventory[i]["count"] = int(inventory[i]["count"]) - 1
+		else:
+			inventory.remove_at(i)
+		recalculate_equipment_stats()
+		add_log("Equipaggiato: " + str(item.get("name", item_id)) + ".")
+		return true
+	return false
+
+func recalculate_equipment_stats() -> void:
+	if player.is_empty():
+		return
+	var attack_value: int = int(player.get("base_attack", 16))
+	var defense_value: int = int(player.get("base_defense", 8))
+	var equipment: Dictionary = player.get("equipment", {})
+	for slot in equipment.values():
+		if slot is Dictionary:
+			attack_value += int(slot.get("attack_bonus", 0))
+			defense_value += int(slot.get("defense_bonus", 0))
+	player["attack"] = attack_value
+	player["defense"] = defense_value
 
 func gain_xp(amount: int) -> void:
 	if player.is_empty(): return
