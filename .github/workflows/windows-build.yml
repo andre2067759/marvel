@@ -19,6 +19,11 @@ jobs:
           include-templates: true
       - name: Import project
         run: godot --headless --editor --path . --quit
+      - name: Validate GDScript
+        run: |
+          godot --headless --path . --check-only --script res://scripts/game_state.gd
+          godot --headless --path . --check-only --script res://scripts/combat_engine.gd
+          godot --headless --path . --check-only --script res://scripts/main.gd
       - name: Export Windows executable
         run: |
           mkdir -p build
