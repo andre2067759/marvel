@@ -25,7 +25,7 @@ GDR a turni 2D realizzato con **Godot 4.3**. Il repository contiene il progetto 
 - Missione introduttiva con scelta persistente tra S.H.I.E.L.D., Avengers e percorso indipendente; le scelte assegnano ricompense diverse.
 - I compagni possono intervenire durante i combattimenti e le loro abilità dipendono dalla lealtà.
 - Reputazione, fazioni, diario e achievement.
-- Tre slot di salvataggio, backup manuale e controllo della struttura dei dati caricati.
+- Otto slot manuali più uno slot dedicato al backup, scrittura atomica, validazione dei dati e recupero automatico dalla copia precedente se il file principale è corrotto.
 
 ## Build Windows
 Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il progetto, valida i cataloghi JSON, controlla gli script, esegue test automatici di gameplay e salvataggio, avvia il gioco in modalità headless, esporta l'eseguibile Windows e pubblica l'artifact nella pagina Actions.
@@ -37,7 +37,7 @@ Ogni push su `main` avvia il workflow **Windows Build**. La pipeline importa il 
 - `.github/workflows/`: build automatica.
 
 ## Stato del progetto
-Il progetto è in sviluppo attivo: le funzioni elencate sono sistemi iniziali giocabili, non una dichiarazione di completamento al 100%. Restano da sviluppare e testare contenuti narrativi estesi, personaggi, missioni ramificate, bilanciamento, grafica e animazioni, oltre a test di gioco approfonditi.
+Il progetto è in sviluppo attivo: le funzioni elencate sono sistemi iniziali giocabili, non una dichiarazione di completamento al 100%. La pipeline include test automatici per origini, equipaggiamento, poteri, progressione, cure, fasi boss, salvataggi e recupero backup. Restano da sviluppare e testare contenuti narrativi estesi, personaggi, missioni ramificate, bilanciamento, grafica e animazioni, oltre a test di gioco approfonditi.
 
 ## Nota sul contenuto
 Il prototipo usa personaggi e archetipi originali e non include illustrazioni ufficiali Marvel, loghi o asset protetti. È possibile estendere il database con contenuti per cui si possiedono i diritti.
