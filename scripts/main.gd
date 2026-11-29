@@ -217,7 +217,7 @@ func show_world() -> void:
 	_clear("ATLANTE DELLE DIMENSIONI")
 	_label("I portali collegano realtà differenti. Le destinazioni si sbloccano con le missioni e le scelte.",17)
 	for place in ["New York — Terra-616","Asgard — I Nove Regni","Knowhere — Orlo Cosmico","K'un-Lun — Dimensione Mistica","La Zona Negativa","Il Nexus del Vuoto"]:
-		var destination := place
+		var destination: String = str(place)
 		_button("Portale: "+place, func():
 			GameState.current_dimension = destination
 			GameState.add_log("Attraversato il portale verso "+destination+".")
