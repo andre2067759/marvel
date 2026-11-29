@@ -765,6 +765,78 @@ func _activate_transformation() -> void:
 	GameState.add_log("Hai raggiunto la Forma trascendente.")
 	show_powers()
 
+
+func _load_side_quest_catalog() -> Array:
+	var file := FileAccess.open("res://data/side_quests.json", FileAccess.READ)
+	if file == null:
+		return []
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("quests", [])) != TYPE_ARRAY:
+		return []
+	return parsed.get("quests", [])
+
+func _side_quest_status(quest_id: String) -> String:
+	for quest in GameState.side_quests:
+		if str(quest.get("id", "")) == quest_id:
+			return str(quest.get("status", "active"))
+	return "available"
+
+func _side_quest_requirement_met(quest_id: String) -> bool:
+	match quest_id:
+		"lost_signal":
+			return bool(GameState.world_flags.get("investigated_Asgard — I Nove Regni", false)) and GameState.has_item("data_fragment", 1)
+		"rift_survey":
+			return bool(GameState.world_flags.get("investigated_Knowhere — Orlo Cosmico", false)) and GameState.has_item("kree_alloy", 1)
+		"echoes_of_chi":
+			if not bool(GameState.world_flags.get("investigated_K'un-Lun — Dimensione Mistica", false)):
+				return false
+			for ally in GameState.roster:
+				if int(ally.get("bond", 0)) >= 10:
+					return true
+			return false
+		"antimatter_protocol":
+			return GameState.has_item("antimatter_core", 1)
+		"last_watch":
+			return bool(GameState.world_flags.get("arconte_defeated", false))
+	return false
+
+func _accept_side_quest(quest_id: String) -> void:
+	if _side_quest_status(quest_id) != "available":
+		return
+	for definition in _load_side_quest_catalog():
+		if str(definition.get("id", "")) == quest_id:
+			GameState.side_quests.append({"id":quest_id,"status":"active","accepted_at":GameState.current_dimension})
+			GameState.add_log("Contratto accettato: " + str(definition.get("title", quest_id)) + ".")
+			_autosave_progress()
+			show_quests()
+			return
+
+func _claim_side_quest(quest_id: String) -> void:
+	if _side_quest_status(quest_id) != "active" or not _side_quest_requirement_met(quest_id):
+		return
+	for definition in _load_side_quest_catalog():
+		if str(definition.get("id", "")) != quest_id:
+			continue
+		for quest in GameState.side_quests:
+			if str(quest.get("id", "")) == quest_id:
+				quest["status"] = "completed"
+				break
+		var rewards: Dictionary = definition.get("rewards", {})
+		var credit_reward: int = int(rewards.get("credits", 0))
+		var xp_reward: int = int(rewards.get("xp", 0))
+		GameState.credits += credit_reward
+		GameState.gain_xp(xp_reward)
+		var item_reward: Dictionary = rewards.get("item", {})
+		if not item_reward.is_empty():
+			GameState.add_item(str(item_reward.get("id", "")), str(item_reward.get("name", "Ricompensa")), str(item_reward.get("rarity", "Comune")), str(item_reward.get("type", "material")), int(item_reward.get("amount", 1)))
+		GameState.reputation += int(rewards.get("reputation", 0))
+		GameState.unlock_achievement("Agente del multiverso")
+		GameState.add_log("Contratto completato: %s. Ricompense: %d crediti, %d XP." % [definition.get("title", quest_id), credit_reward, xp_reward])
+		_autosave_progress()
+		show_quests()
+		return
+
 func show_quests() -> void:
 	_clear("MISSIONI E SCELTE")
 	for quest in GameState.quests:
@@ -800,6 +872,22 @@ func show_quests() -> void:
 	if GameState.world_flags.has("final_ending"):
 		_section("EPILOGO")
 		_label("Finale raggiunto: " + str(GameState.world_flags["final_ending"]),20)
+	_section("CONTRATTI SECONDARI")
+	_label("Operazioni facoltative: esplora le dimensioni, recupera risorse e rafforza i legami.",14)
+	for definition in _load_side_quest_catalog():
+		var side_id: String = str(definition.get("id", ""))
+		var side_status: String = _side_quest_status(side_id)
+		_section(str(definition.get("title", "Contratto")) + " — " + side_status.to_upper())
+		_label(str(definition.get("description", "")),14)
+		if side_status == "available":
+			_button("Accetta contratto", _accept_side_quest.bind(side_id))
+		elif side_status == "active":
+			var ready_to_claim: bool = _side_quest_requirement_met(side_id)
+			_label("Obiettivo: " + str(definition.get("objective", "Completa l'operazione")) + (" — COMPLETATO" if ready_to_claim else " — IN CORSO"),14)
+			var claim_button := _button("Riscatta ricompensa", _claim_side_quest.bind(side_id))
+			claim_button.disabled = not ready_to_claim
+		else:
+			_label("Ricompensa già riscattata.",14)
 
 func _advance_quest(quest_id: String) -> void:
 	for quest in GameState.quests:
