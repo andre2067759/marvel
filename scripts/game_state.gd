@@ -1,0 +1,109 @@
+extends Node
+
+const SAVE_DIR := "user://saves"
+const SAVE_VERSION := 1
+
+var player: Dictionary = {}
+var inventory: Array[Dictionary] = []
+var roster: Array[Dictionary] = []
+var quests: Array[Dictionary] = []
+var achievements: Array[String] = []
+var factions: Dictionary = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
+var world_flags: Dictionary = {}
+var story_log: Array[String] = []
+var credits: int = 250
+var current_dimension: String = "New York — Terra-616"
+var reputation: int = 0
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+
+func start_new_game(hero_name: String, origin: String, power: String, difficulty: String) -> void:
+	player = {"name": hero_name.strip_edges() if not hero_name.strip_edges().is_empty() else "Nova",
+		"origin": origin, "power": power, "difficulty": difficulty, "level": 1,
+		"xp": 0, "xp_next": 100, "hp": 120, "max_hp": 120, "energy": 60,
+		"max_energy": 60, "attack": 16, "defense": 8, "talent_points": 0,
+		"skills": ["Impulso primordiale"], "evolution": 0, "form": "Normale",
+		"relationship": {}, "rival": "", "faction": "Indipendente"}
+	inventory = [{"id":"medkit","name":"Kit medico","rarity":"Comune","type":"consumable","count":3,"power":45},
+		{"id":"quantum_shard","name":"Scheggia quantica","rarity":"Raro","type":"material","count":2}]
+	roster = [{"id":"spider_ally","name":"Ragno Cremisi","role":"Assaltatore","level":1,"loyalty":50,"bond":0,"hp":90}]
+	quests = [{"id":"first_signal","name":"Un segnale dall'impossibile","description":"Indaga sull'anomalia energetica a Manhattan.","status":"active","step":0,"steps":["Raggiungi il punto d'impatto","Sconfiggi i droni dimensionali","Decidi a chi affidare il nucleo"]}]
+	achievements.clear()
+	story_log.clear()
+	world_flags.clear()
+	credits = 250
+	reputation = 0
+	current_dimension = "New York — Terra-616"
+	add_log("La frattura si apre sopra Manhattan. Il multiverso ti ha scelto.")
+	add_log("Origine: %s. Potere: %s. Difficoltà: %s." % [origin, power, difficulty])
+
+func add_log(message: String) -> void:
+	story_log.push_front(message)
+	if story_log.size() > 80:
+		story_log.resize(80)
+
+func add_item(item_id: String, item_name: String, rarity: String, kind: String, amount: int = 1, power: int = 0) -> void:
+	for item in inventory:
+		if item.get("id") == item_id:
+			item["count"] = int(item.get("count", 1)) + amount
+			return
+	inventory.append({"id":item_id,"name":item_name,"rarity":rarity,"type":kind,"count":amount,"power":power})
+
+func remove_item(item_id: String, amount: int = 1) -> bool:
+	for i in range(inventory.size()):
+		if inventory[i].get("id") == item_id and int(inventory[i].get("count", 1)) >= amount:
+			inventory[i]["count"] -= amount
+			if inventory[i]["count"] <= 0:
+				inventory.remove_at(i)
+			return true
+	return false
+
+func gain_xp(amount: int) -> void:
+	if player.is_empty(): return
+	player["xp"] = int(player.get("xp", 0)) + amount
+	while int(player["xp"]) >= int(player["xp_next"]):
+		player["xp"] = int(player["xp"]) - int(player["xp_next"])
+		player["level"] = int(player["level"]) + 1
+		player["xp_next"] = int(player["xp_next"]) + 60
+		player["max_hp"] = int(player["max_hp"]) + 12
+		player["hp"] = int(player["max_hp"])
+		player["max_energy"] = int(player["max_energy"]) + 5
+		player["energy"] = int(player["max_energy"])
+		player["attack"] = int(player["attack"]) + 3
+		player["talent_points"] = int(player["talent_points"]) + 1
+		add_log("LIVELLO %d raggiunto: +12 salute, +5 energia, +3 attacco, +1 talento." % player["level"])
+
+func save_slot(slot: int) -> bool:
+	var file := FileAccess.open("%s/slot_%d.json" % [SAVE_DIR, slot], FileAccess.WRITE)
+	if file == null: return false
+	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
+		"quests":quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,
+		"story_log":story_log,"credits":credits,"dimension":current_dimension,"reputation":reputation}
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	return true
+
+func load_slot(slot: int) -> bool:
+	var path := "%s/slot_%d.json" % [SAVE_DIR, slot]
+	if not FileAccess.file_exists(path): return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null: return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != SAVE_VERSION: return false
+	player = parsed.get("player", {})
+	inventory = parsed.get("inventory", [])
+	roster = parsed.get("roster", [])
+	quests = parsed.get("quests", [])
+	achievements = parsed.get("achievements", [])
+	factions = parsed.get("factions", {})
+	world_flags = parsed.get("world_flags", {})
+	story_log = parsed.get("story_log", [])
+	credits = int(parsed.get("credits", 0))
+	current_dimension = str(parsed.get("dimension", "Terra-616"))
+	reputation = int(parsed.get("reputation", 0))
+	return true
+
+func slot_exists(slot: int) -> bool:
+	return FileAccess.file_exists("%s/slot_%d.json" % [SAVE_DIR, slot])
