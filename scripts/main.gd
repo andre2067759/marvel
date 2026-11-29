@@ -540,11 +540,15 @@ func _advance_quest(quest_id: String) -> void:
 			GameState.add_log("Raggiungi prima Asgard attraverso l'atlante dimensionale.")
 			show_quests()
 			return
+		if quest_id == "fractured_realities" and step_index == 1 and GameState.current_dimension != "Knowhere — Orlo Cosmico":
+			GameState.add_log("Raggiungi Knowhere e recupera le coordinate dimensionali.")
+			show_quests()
+			return
 		if quest_id == "last_singularity" and step_index == 0 and GameState.current_dimension != "Il Nexus del Vuoto":
 			GameState.add_log("Devi attraversare il portale del Nexus del Vuoto prima di procedere.")
 			show_quests()
 			return
-		if step_index == 1 and quest_id in ["first_signal", "fractured_realities"] and not bool(GameState.world_flags.get("dimensional_enemy_defeated", false)):
+		if (quest_id == "first_signal" and step_index == 1 or quest_id == "fractured_realities" and step_index == 2) and not bool(GameState.world_flags.get("dimensional_enemy_defeated", false)):
 			GameState.add_log("Devi prima vincere un combattimento contro un nemico dimensionale.")
 			show_quests()
 			return
@@ -592,7 +596,7 @@ func _choose_nucleus(owner: String) -> void:
 	GameState.reputation += 10
 	if not GameState.achievements.has("Prima frattura"):
 		GameState.achievements.append("Prima frattura")
-	GameState.quests.append({"id":"fractured_realities","name":"Realtà spezzate","description":"Le fratture si propagano tra Asgard e Knowhere. Una scelta determinerà chi potrai salvare.","status":"active","step":0,"steps":["Raggiungi Asgard e stabilizza il portale","Affronta il predone dimensionale","Decidi il destino del rifugio"]})
+	GameState.quests.append({"id":"fractured_realities","name":"Realtà spezzate","description":"Le fratture si propagano tra Asgard e Knowhere. Una scelta determinerà chi potrai salvare.","status":"active","step":0,"steps":["Raggiungi Asgard e stabilizza il portale","Esplora Knowhere e recupera le coordinate","Affronta il predone dimensionale","Decidi il destino del rifugio"]})
 	GameState.add_log("Missione completata: Un segnale dall'impossibile.")
 	show_quests()
 
