@@ -282,6 +282,9 @@ func _ready() -> void:
 	if str(GameState.side_quests[0].get("status", "")) != "completed" or GameState.credits <= credits_before_contract or not GameState.achievements.has("Agente del multiverso"):
 		_fail("Completamento o ricompense dei contratti secondari non funzionanti.")
 		return
+	GameState.credits = 100
+	GameState.player["hp"] = 25
+	GameState.player["energy"] = 5
 	ui._rest_at_refuge()
 	if int(GameState.player["hp"]) != int(GameState.player["max_hp"]) or int(GameState.player["energy"]) != int(GameState.player["max_energy"]) or GameState.credits != 70:
 		_fail("Il riposo al rifugio non ripristina le risorse o non addebita il costo.")
