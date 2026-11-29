@@ -1,7 +1,7 @@
 extends Node
 
 const SAVE_DIR := "user://saves"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var player: Dictionary = {}
 var inventory: Array = []
@@ -156,32 +156,83 @@ func save_slot(slot: int) -> bool:
 	if slot < 1 or slot > 9 or player.is_empty():
 		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
-	var file := FileAccess.open("%s/slot_%d.json" % [SAVE_DIR, slot], FileAccess.WRITE)
-	if file == null: return false
+	var path: String = "%s/slot_%d.json" % [SAVE_DIR, slot]
+	var temp_path: String = path + ".tmp"
+	var backup_path: String = path + ".bak"
 	var payload := {"version":SAVE_VERSION,"player":player,"inventory":inventory,"roster":roster,
 		"quests":quests,"achievements":achievements,"factions":factions,"world_flags":world_flags,
 		"story_log":story_log,"credits":credits,"dimension":current_dimension,"reputation":reputation}
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		return false
 	file.store_string(JSON.stringify(payload, "\t"))
+	file.flush()
 	file.close()
+	var absolute_path: String = ProjectSettings.globalize_path(path)
+	var absolute_temp: String = ProjectSettings.globalize_path(temp_path)
+	var absolute_backup: String = ProjectSettings.globalize_path(backup_path)
+	if FileAccess.file_exists(path) and not _read_save_payload(path).is_empty():
+		if DirAccess.copy_absolute(absolute_path, absolute_backup) != OK:
+			DirAccess.remove_absolute(absolute_temp)
+			return false
+	var rename_error: int = DirAccess.rename_absolute(absolute_temp, absolute_path)
+	if rename_error != OK:
+		DirAccess.remove_absolute(absolute_temp)
+		return false
 	return true
+
+func _read_save_payload(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var version: int = int(parsed.get("version", 0))
+	if version < 1 or version > SAVE_VERSION:
+		return {}
+	var saved_player: Variant = parsed.get("player", {})
+	if typeof(saved_player) != TYPE_DICTIONARY or saved_player.is_empty():
+		return {}
+	for required_key in ["name", "level", "hp", "max_hp", "energy", "max_energy", "attack", "defense"]:
+		if not saved_player.has(required_key):
+			return {}
+	for numeric_key in ["level", "hp", "max_hp", "energy", "max_energy", "attack", "defense"]:
+		var numeric_value: Variant = saved_player[numeric_key]
+		if typeof(numeric_value) != TYPE_INT and typeof(numeric_value) != TYPE_FLOAT:
+			return {}
+	if str(saved_player.get("name", "")).strip_edges().is_empty():
+		return {}
+	if int(saved_player["level"]) < 1 or int(saved_player["max_hp"]) < 1 or int(saved_player["hp"]) < 0 or int(saved_player["hp"]) > int(saved_player["max_hp"]):
+		return {}
+	if int(saved_player["max_energy"]) < 0 or int(saved_player["energy"]) < 0 or int(saved_player["energy"]) > int(saved_player["max_energy"]):
+		return {}
+	for array_key in ["inventory", "roster", "quests", "achievements", "story_log"]:
+		if typeof(parsed.get(array_key, [])) != TYPE_ARRAY:
+			return {}
+	for dictionary_array_key in ["inventory", "roster", "quests"]:
+		for entry in parsed.get(dictionary_array_key, []):
+			if typeof(entry) != TYPE_DICTIONARY:
+				return {}
+	for string_array_key in ["achievements", "story_log"]:
+		for entry in parsed.get(string_array_key, []):
+			if typeof(entry) != TYPE_STRING:
+				return {}
+	if typeof(parsed.get("factions", {})) != TYPE_DICTIONARY or typeof(parsed.get("world_flags", {})) != TYPE_DICTIONARY:
+		return {}
+	return parsed
 
 func load_slot(slot: int) -> bool:
 	if slot < 1 or slot > 9:
 		return false
-	var path := "%s/slot_%d.json" % [SAVE_DIR, slot]
-	if not FileAccess.file_exists(path): return false
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null: return false
-	var parsed = JSON.parse_string(file.get_as_text())
-	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != SAVE_VERSION:
-		return false
-	if typeof(parsed.get("player", {})) != TYPE_DICTIONARY:
-		return false
-	for array_key in ["inventory", "roster", "quests", "achievements", "story_log"]:
-		if typeof(parsed.get(array_key, [])) != TYPE_ARRAY:
-			return false
-	if typeof(parsed.get("factions", {})) != TYPE_DICTIONARY or typeof(parsed.get("world_flags", {})) != TYPE_DICTIONARY:
+	var path: String = "%s/slot_%d.json" % [SAVE_DIR, slot]
+	var parsed: Dictionary = _read_save_payload(path)
+	if parsed.is_empty():
+		parsed = _read_save_payload(path + ".bak")
+	if parsed.is_empty():
 		return false
 	player = parsed.get("player", {})
 	if player.is_empty():
@@ -190,12 +241,15 @@ func load_slot(slot: int) -> bool:
 	roster = parsed.get("roster", [])
 	quests = parsed.get("quests", [])
 	achievements = parsed.get("achievements", [])
-	factions = parsed.get("factions", {})
+	factions = {"Avengers": 0, "S.H.I.E.L.D.": 0, "Guardians": 0, "Hydra": 0}
+	for faction_name in parsed.get("factions", {}):
+		factions[faction_name] = int(parsed["factions"][faction_name])
 	world_flags = parsed.get("world_flags", {})
 	story_log = parsed.get("story_log", [])
-	credits = int(parsed.get("credits", 0))
-	current_dimension = str(parsed.get("dimension", "Terra-616"))
+	credits = maxi(0, int(parsed.get("credits", 0)))
+	current_dimension = str(parsed.get("dimension", "New York — Terra-616"))
 	reputation = int(parsed.get("reputation", 0))
+	recalculate_equipment_stats()
 	return true
 
 func slot_exists(slot: int) -> bool:
