@@ -136,7 +136,7 @@ func _build_shell() -> void:
 	side_column.add_child(club_info)
 	side_column.add_child(_spacer(12))
 	side_column.add_child(_label("GESTIONE",10,MUTED,true))
-	for item in ["Home","Rosa","Tattiche","Mercato","Competizioni","Allenamento","Finanze","Posta"]:
+	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Allenamento","Finanze","Posta"]:
 		side_column.add_child(_nav_button(item))
 	side_column.add_child(_spacer(1))
 	side_column.add_child(_label("MATCHDAY",10,MUTED,true))
@@ -188,6 +188,7 @@ func _show_tab(tab: String) -> void:
 		"Rosa": _show_squad()
 		"Tattiche": _show_tactics()
 		"Mercato": _show_market()
+		"Giovanili": _show_youth_academy()
 		"Competizioni": _show_competitions()
 		"Allenamento": _show_training()
 		"Finanze": _show_finances()
@@ -351,6 +352,40 @@ func _show_market() -> void:
 		body.add_child(controls)
 		target_grid.add_child(card)
 	content_box.add_child(target_grid)
+
+func _show_youth_academy() -> void:
+	content_box.add_child(_section_title("SETTORE GIOVANILE","Scopri talenti, sviluppali e portali in prima squadra"))
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("PROSPETTI",str(game.academy_candidates.size()),"Giovani osservati",ACCENT))
+	summary.add_child(_stat_card("POSTI ROSA",str(maxi(0,30-game.squad.size())),"Disponibili in prima squadra",TEXT))
+	summary.add_child(_stat_card("BUDGET INGAGGI",_money(maxi(0,game.wage_budget-game.wage_bill)),"Margine settimanale",GOLD))
+	content_box.add_child(summary)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",12)
+	for player in game.academy_candidates:
+		var card := _panel(str(player.name),Vector2(280,190))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var body: VBoxContainer = card.get_child(0)
+		var portrait := PlayerPortrait.new()
+		portrait.setup(player,game.club,Vector2(72,100))
+		var row := HBoxContainer.new()
+		row.add_child(portrait)
+		var stats := VBoxContainer.new()
+		stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats.add_child(_label(str(player.position)+"  ·  "+str(player.age)+" ANNI",10,MUTED,true))
+		stats.add_child(_label("GEN "+str(player.overall),18,TEXT,true))
+		stats.add_child(_label("POT "+str(player.potential),18,ACCENT,true))
+		stats.add_child(_label("VAL "+_money(int(player.value)),10,GOLD))
+		stats.add_child(_label("Contratto: da definire",9,MUTED))
+		row.add_child(stats)
+		body.add_child(row)
+		body.add_child(_button("PROMUOVI IN PRIMA SQUADRA",func(): _sign_youth(str(player.id)),true))
+		grid.add_child(card)
+	content_box.add_child(grid)
+	if game.academy_candidates.is_empty():
+		content_box.add_child(_label("Non ci sono prospetti disponibili. Il vivaio verrà aggiornato alla prossima stagione.",12,MUTED))
 
 func _show_competitions() -> void:
 	content_box.add_child(_section_title("COMPETIZIONI","Campionato nazionale e percorso stagionale"))
@@ -524,6 +559,12 @@ func _show_match() -> void:
 	if bool(match_data.finished):
 		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
 	content_box.add_child(_match_action_box)
+
+func _sign_youth(player_id: String) -> void:
+	var result: Dictionary = game.sign_youth(player_id)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status",""))))
+	_show_tab("Giovanili")
 
 func _renew_player(player_id: String,new_wage: int,years: int) -> void:
 	var result: Dictionary = game.renew_contract(player_id,new_wage,years)
