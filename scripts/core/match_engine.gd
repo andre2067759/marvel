@@ -17,7 +17,7 @@ static func team_strength(squad: Array) -> float:
 static func start_match(home_club: Dictionary, away_club: Dictionary, home_squad: Array, away_squad: Array, home_tactics: Dictionary, away_tactics: Dictionary, seed_value: int = 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value if seed_value != 0 else int(Time.get_unix_time_from_system())
-	return {"home":home_club.duplicate(true),"away":away_club.duplicate(true),"home_squad":home_squad,"away_squad":away_squad,"home_tactics":home_tactics.duplicate(true),"away_tactics":away_tactics.duplicate(true),"minute":0,"home_goals":0,"away_goals":0,"home_shots":0,"away_shots":0,"home_possession":50,"events":[],"finished":false,"rng_seed":rng.seed,"rng_state":rng.state}
+	return {"home":home_club.duplicate(true),"away":away_club.duplicate(true),"home_squad":home_squad,"away_squad":away_squad,"home_tactics":home_tactics.duplicate(true),"away_tactics":away_tactics.duplicate(true),"minute":0,"home_goals":0,"away_goals":0,"home_shots":0,"away_shots":0,"home_shots_on_target":0,"away_shots_on_target":0,"home_saves":0,"away_saves":0,"home_corners":0,"away_corners":0,"home_fouls":0,"away_fouls":0,"home_yellows":0,"away_yellows":0,"home_reds":0,"away_reds":0,"home_possession":50,"events":[],"finished":false,"rng_seed":rng.seed,"rng_state":rng.state}
 
 static func advance_minute(match_state: Dictionary) -> Dictionary:
 	if bool(match_state.get("finished",false)):
@@ -34,46 +34,15 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 	var away_probability: float = clampf(0.085+(away_strength-home_strength)*0.003,0.03,0.17)
 	var event: Dictionary = {}
 	if chance < home_probability:
-		match_state.home_shots = int(match_state.home_shots)+1
-		if rng.randf() < 0.19+maxf(0.0,home_strength-75.0)*0.003:
-			match_state.home_goals = int(match_state.home_goals)+1
-			var scorer: Dictionary = _select_scorer(match_state.home_squad,rng)
-			if not scorer.is_empty():
-				scorer["goals"] = int(scorer.get("goals",0))+1
-			event = {"minute":minute,"type":"goal","team":"home","scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",match_state.home.name)),"text":"GOOOL! "+str(scorer.get("name",match_state.home.name))+" porta in vantaggio "+str(match_state.home.name)+"!"}
-		else:
-			event = {"minute":minute,"type":"shot","text":str(match_state.home.name)+" conclude: il portiere respinge!"}
+		event = _resolve_shot(match_state,true,rng,home_strength,away_strength)
 	elif chance > 1.0-away_probability:
-		match_state.away_shots = int(match_state.away_shots)+1
-		if rng.randf() < 0.18+maxf(0.0,away_strength-75.0)*0.003:
-			match_state.away_goals = int(match_state.away_goals)+1
-			var scorer: Dictionary = _select_scorer(match_state.away_squad,rng)
-			if not scorer.is_empty():
-				scorer["goals"] = int(scorer.get("goals",0))+1
-			event = {"minute":minute,"type":"goal","team":"away","scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",match_state.away.name)),"text":"RETE OSPITE! "+str(scorer.get("name",match_state.away.name))+" colpisce in contropiede!"}
-		else:
-			event = {"minute":minute,"type":"shot","text":str(match_state.away.name)+" va al tiro, conclusione fuori!"}
+		event = _resolve_shot(match_state,false,rng,away_strength,home_strength)
+	elif chance > 0.96:
+		event = _resolve_foul(match_state,rng)
+	elif chance > 0.93:
+		event = _resolve_card(match_state,rng)
 	elif chance > 0.78:
 		event = {"minute":minute,"type":"moment","text":_neutral_comment(rng)}
-	elif chance > 0.76:
-		var is_home_card: bool = rng.randf() >= 0.5
-		var card_squad: Array = match_state.home_squad if is_home_card else match_state.away_squad
-		var card_team: Dictionary = match_state.home if is_home_card else match_state.away
-		var booked: Dictionary = _select_carded_player(card_squad,rng)
-		if not booked.is_empty():
-			if rng.randf() < 0.06:
-				booked["red_cards"] = int(booked.get("red_cards",0))+1
-				booked["suspension_weeks"] = int(booked.get("suspension_weeks",0))+2
-				event = {"minute":minute,"type":"red_card","team":"home" if is_home_card else "away","player":str(booked.get("name","")),"text":"CARTELLINO ROSSO! "+str(booked.get("name",""))+" lascia il campo per "+str(card_team.get("name",""))+"."}
-			else:
-				booked["yellow_cards"] = int(booked.get("yellow_cards",0))+1
-				var suspended: bool = int(booked.get("yellow_cards",0)) >= 5
-				if suspended:
-					booked["suspension_weeks"] = maxi(2,int(booked.get("suspension_weeks",0)))
-					booked["yellow_cards"] = 0
-				event = {"minute":minute,"type":"yellow_card","team":"home" if is_home_card else "away","player":str(booked.get("name","")),"text":"AMMONIZIONE: "+str(booked.get("name",""))+" ("+str(card_team.get("name",""))+")."}
-				if suspended:
-					event["text"] += " Scatterà una giornata di squalifica."
 	if minute == 45:
 		event = {"minute":minute,"type":"break","text":"INTERVALLO. Le squadre rientrano negli spogliatoi."}
 	if minute == 90:
@@ -86,16 +55,105 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 		match_state.finished = true
 	return event
 
+static func _resolve_shot(match_state: Dictionary,home_attacking: bool,rng: RandomNumberGenerator,attacking_strength: float,defending_strength: float) -> Dictionary:
+	var attack_key: String = "home" if home_attacking else "away"
+	var defend_key: String = "away" if home_attacking else "home"
+	var attacking_squad: Array = match_state.home_squad if home_attacking else match_state.away_squad
+	var defending_squad: Array = match_state.away_squad if home_attacking else match_state.home_squad
+	var attacking_club: Dictionary = match_state.home if home_attacking else match_state.away
+	var defending_club: Dictionary = match_state.away if home_attacking else match_state.home
+	match_state[attack_key+"_shots"] = int(match_state.get(attack_key+"_shots",0))+1
+	var attack_quality: float = _attacking_quality(attacking_squad)
+	var keeper_quality: float = _keeper_quality(defending_squad)
+	var accuracy: float = clampf(0.56+(attack_quality-70.0)*0.004-(keeper_quality-70.0)*0.002+(attacking_strength-defending_strength)*0.001,0.36,0.78)
+	if rng.randf() < accuracy:
+		match_state[attack_key+"_shots_on_target"] = int(match_state.get(attack_key+"_shots_on_target",0))+1
+		var goal_probability: float = clampf(0.19+(attack_quality-70.0)*0.003+(attacking_strength-defending_strength)*0.001,0.10,0.34)
+		if rng.randf() < goal_probability:
+			match_state[attack_key+"_goals"] = int(match_state.get(attack_key+"_goals",0))+1
+			var scorer: Dictionary = _select_scorer(attacking_squad,rng)
+			if not scorer.is_empty():
+				scorer["goals"] = int(scorer.get("goals",0))+1
+			return {"minute":int(match_state.minute),"type":"goal","team":attack_key,"scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",attacking_club.get("name",""))),"text":"GOOOL! "+str(scorer.get("name",attacking_club.get("name","")))+" segna per "+str(attacking_club.get("name",""))+"!"}
+		match_state[defend_key+"_saves"] = int(match_state.get(defend_key+"_saves",0))+1
+		if rng.randf() < 0.27:
+			match_state[attack_key+"_corners"] = int(match_state.get(attack_key+"_corners",0))+1
+			return {"minute":int(match_state.minute),"type":"corner","team":attack_key,"text":"Grande parata di "+str(defending_club.get("name",""))+"! Sarà calcio d'angolo per "+str(attacking_club.get("name",""))+"."}
+		return {"minute":int(match_state.minute),"type":"save","team":defend_key,"text":"Conclusione nello specchio: il portiere di "+str(defending_club.get("name",""))+" respinge."}
+	if rng.randf() < 0.12:
+		match_state[attack_key+"_corners"] = int(match_state.get(attack_key+"_corners",0))+1
+		return {"minute":int(match_state.minute),"type":"corner","team":attack_key,"text":"Deviazione della difesa: calcio d'angolo per "+str(attacking_club.get("name",""))+"."}
+	return {"minute":int(match_state.minute),"type":"shot","team":attack_key,"text":str(attacking_club.get("name",""))+" conclude, ma il pallone termina fuori."}
+
+static func _attacking_quality(squad: Array) -> float:
+	var values: Array[int] = []
+	for player in squad:
+		var position: String = str(player.get("position",""))
+		if position in ["ATT","AD","AS","CC"]:
+			var attributes: Dictionary = player.get("attributes",{})
+			values.append(int(attributes.get("shooting",player.get("overall",60))))
+	if values.is_empty():
+		for player in squad:
+			values.append(int(player.get("overall",60)))
+	values.sort()
+	var count: int = mini(4,values.size())
+	var total: float = 0.0
+	for i in range(values.size()-count,values.size()):
+		total += float(values[i])
+	return total/float(maxi(1,count))
+
+static func _keeper_quality(squad: Array) -> float:
+	for player in squad:
+		if str(player.get("position","")) == "POR":
+			return float(player.get("overall",65))
+	return 65.0
+
+static func _resolve_foul(match_state: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
+	var home_fouls: bool = rng.randf() < 0.5
+	var team_key: String = "home" if home_fouls else "away"
+	var club: Dictionary = match_state.home if home_fouls else match_state.away
+	var squad: Array = match_state.home_squad if home_fouls else match_state.away_squad
+	match_state[team_key+"_fouls"] = int(match_state.get(team_key+"_fouls",0))+1
+	var player_name: String = str(club.get("name","La squadra"))
+	if not squad.is_empty():
+		var player: Dictionary = squad[rng.randi_range(0,squad.size()-1)]
+		player_name = str(player.get("name",player_name))
+	return {"minute":int(match_state.minute),"type":"foul","team":team_key,"text":"Fallo di "+player_name+" ("+str(club.get("name",""))+"). L'arbitro interrompe il gioco."}
+
+static func _resolve_card(match_state: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
+	var is_home: bool = rng.randf() < 0.5
+	var team_key: String = "home" if is_home else "away"
+	var card_squad: Array = match_state.home_squad if is_home else match_state.away_squad
+	var card_team: Dictionary = match_state.home if is_home else match_state.away
+	var booked: Dictionary = _select_carded_player(card_squad,rng)
+	if booked.is_empty():
+		return {}
+	if rng.randf() < 0.045:
+		booked["red_cards"] = int(booked.get("red_cards",0))+1
+		booked["suspension_weeks"] = maxi(2,int(booked.get("suspension_weeks",0))+2)
+		match_state[team_key+"_reds"] = int(match_state.get(team_key+"_reds",0))+1
+		return {"minute":int(match_state.minute),"type":"red_card","team":team_key,"player":str(booked.get("name","")),"text":"CARTELLINO ROSSO! "+str(booked.get("name",""))+" lascia il campo: "+str(card_team.get("name",""))+" resta in dieci."}
+	booked["yellow_cards"] = int(booked.get("yellow_cards",0))+1
+	match_state[team_key+"_yellows"] = int(match_state.get(team_key+"_yellows",0))+1
+	var suspended: bool = int(booked.get("yellow_cards",0)) >= 5
+	if suspended:
+		booked["suspension_weeks"] = maxi(2,int(booked.get("suspension_weeks",0)))
+		booked["yellow_cards"] = 0
+	var text: String = "AMMONIZIONE: "+str(booked.get("name",""))+" ("+str(card_team.get("name",""))+")."
+	if suspended:
+		text += " Scatterà una giornata di squalifica."
+	return {"minute":int(match_state.minute),"type":"yellow_card","team":team_key,"player":str(booked.get("name","")),"text":text}
+
 static func _select_carded_player(squad: Array,rng: RandomNumberGenerator) -> Dictionary:
 	var candidates: Array = []
 	for player in squad:
-		if int(player.get("suspension_weeks",0)) > 0:
+		if int(player.get("suspension_weeks",0)) > 0 or int(player.get("red_cards",0)) > 0:
 			continue
 		if str(player.get("position","")) in ["DC","TD","TS","CDC"]:
 			candidates.append(player)
 	if candidates.is_empty():
 		for player in squad:
-			if int(player.get("suspension_weeks",0)) <= 0:
+			if int(player.get("suspension_weeks",0)) <= 0 and int(player.get("red_cards",0)) <= 0:
 				candidates.append(player)
 	if candidates.is_empty():
 		return {}
