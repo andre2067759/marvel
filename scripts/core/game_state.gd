@@ -179,6 +179,8 @@ func _pick_initial_lineup_ids(players: Array) -> Array:
 			for player in players:
 				if selected.has(str(player.id)) or FootballDatabase.position_group(str(player.position)) != target_group:
 					continue
+				if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
+					continue
 				if best.is_empty() or int(player.overall) > int(best.overall):
 					best = player
 		if not best.is_empty():
@@ -197,11 +199,24 @@ func _best_eleven(players: Array) -> Array:
 
 func _starting_players() -> Array:
 	var result: Array = []
+	var selected: Array = []
 	for player_id in starting_xi_ids:
 		for player in squad:
 			if str(player.id) == str(player_id):
-				result.append(player)
+				if int(player.get("injury_weeks",0)) <= 0 and int(player.get("suspension_weeks",0)) <= 0:
+					result.append(player)
+					selected.append(str(player.id))
 				break
+	if result.size() < 11:
+		var reserves: Array = squad.duplicate()
+		reserves.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("overall",60))>int(b.get("overall",60)))
+		for player in reserves:
+			if result.size() >= 11:
+				break
+			if selected.has(str(player.id)) or int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
+				continue
+			result.append(player)
+			selected.append(str(player.id))
 	return result
 
 func is_starter(player_id: String) -> bool:
@@ -215,6 +230,10 @@ func set_starting_xi(player_id: String) -> String:
 			break
 	if candidate.is_empty():
 		return "Calciatore non trovato"
+	if int(candidate.get("injury_weeks",0)) > 0:
+		return "Il calciatore è infortunato e non è disponibile."
+	if int(candidate.get("suspension_weeks",0)) > 0:
+		return "Il calciatore è squalificato e non è disponibile."
 	if starting_xi_ids.has(player_id):
 		return "Il calciatore è già titolare. Promuovi un altro giocatore per cambiare l'undici."
 	var candidate_group: String = FootballDatabase.position_group(str(candidate.position))
@@ -380,6 +399,9 @@ func _finish_user_match() -> void:
 		player.fitness = maxi(45,int(player.fitness)-fatigue)
 		if played:
 			player.appearances = int(player.appearances)+1
+			if int(player.get("injury_weeks",0)) <= 0 and rng.randf() < 0.025:
+				player.injury_weeks = rng.randi_range(1,4)
+				_add_message("Infortunio",str(player.name)+" ha riportato un infortunio. Rientro previsto tra "+str(player.injury_weeks)+" settimane.")
 		player.morale = clampi(int(player.morale)+(3 if played and int(player.overall)>80 else 1),35,99)
 
 func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
@@ -445,6 +467,13 @@ func change_training_focus(focus: String) -> void:
 func train_week() -> void:
 	change_training_focus(training_focus)
 	for player in squad:
+		if int(player.get("injury_weeks",0)) > 0:
+			player.injury_weeks = maxi(0,int(player.injury_weeks)-1)
+			if training_focus == "Recupero":
+				player.injury_weeks = maxi(0,int(player.injury_weeks)-1)
+			continue
+		if int(player.get("suspension_weeks",0)) > 0:
+			player.suspension_weeks = maxi(0,int(player.suspension_weeks)-1)
 		if int(player.age) < 24 and int(player.overall) < int(player.potential) and training_focus != "Recupero":
 			if rng.randf() < 0.12:
 				player.overall = mini(int(player.potential),int(player.overall)+1)
