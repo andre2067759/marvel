@@ -447,11 +447,22 @@ func _show_match() -> void:
 	clubs_row.add_child(score_box)
 	clubs_row.add_child(_crest(match_data.away,74))
 	content_box.add_child(clubs_row)
-	_match_pitch = FootballPitch.new()
-	_match_pitch.custom_minimum_size = Vector2(900,430)
-	_match_pitch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_match_pitch.set_match_data(match_data)
-	content_box.add_child(_match_pitch)
+	var viewport_holder := SubViewportContainer.new()
+	viewport_holder.custom_minimum_size = Vector2(960,540)
+	viewport_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	viewport_holder.stretch = true
+	var match_viewport := SubViewport.new()
+	match_viewport.size = Vector2i(1280,720)
+	match_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	match_viewport.handle_input_locally = true
+	viewport_holder.add_child(match_viewport)
+	var match_world := Node3D.new()
+	match_world.set_script(load("res://scripts/match/match_world_3d.gd"))
+	match_world.set("match_data",match_data)
+	match_viewport.add_child(match_world)
+	content_box.add_child(viewport_holder)
+	content_box.add_child(_label("CONTROLLO 3D  ·  WASD/FRECCE MUOVI  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RIPOSIZIONA PALLONE",10,ACCENT,true))
+	content_box.add_child(_label("La simulazione manageriale e il prototipo 3D sono due modalità distinte in questa prima build.",10,MUTED))
 	_match_log = RichTextLabel.new()
 	_match_log.custom_minimum_size.y = 150
 	_match_log.bbcode_enabled = true
