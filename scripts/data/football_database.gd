@@ -6,11 +6,16 @@ static var _external_database_cache: Dictionary = {}
 static var _external_database_loaded: bool = false
 
 const LEAGUES := {
-	"ITA": {"name":"Serie A","country":"Italia","teams":20},
-	"ENG": {"name":"Premier League","country":"Inghilterra","teams":20},
-	"ESP": {"name":"LaLiga","country":"Spagna","teams":20},
-	"GER": {"name":"Bundesliga","country":"Germania","teams":18},
-	"FRA": {"name":"Ligue 1","country":"Francia","teams":18}
+	"ITA": {"name":"Serie A","country":"Italia","teams":20,"tier":1},
+	"ITA2": {"name":"Serie B","country":"Italia","teams":20,"tier":2,"parent":"ITA"},
+	"ENG": {"name":"Premier League","country":"Inghilterra","teams":20,"tier":1},
+	"ENG2": {"name":"Championship","country":"Inghilterra","teams":24,"tier":2,"parent":"ENG"},
+	"ESP": {"name":"LaLiga","country":"Spagna","teams":20,"tier":1},
+	"ESP2": {"name":"LaLiga 2","country":"Spagna","teams":22,"tier":2,"parent":"ESP"},
+	"GER": {"name":"Bundesliga","country":"Germania","teams":18,"tier":1},
+	"GER2": {"name":"2. Bundesliga","country":"Germania","teams":18,"tier":2,"parent":"GER"},
+	"FRA": {"name":"Ligue 1","country":"Francia","teams":18,"tier":1},
+	"FRA2": {"name":"Ligue 2","country":"Francia","teams":18,"tier":2,"parent":"FRA"}
 }
 
 # Real club names, cities and brand colours. Crests are drawn in-game unless users install their own assets.
