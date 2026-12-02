@@ -236,6 +236,17 @@ func begin_match() -> bool:
 	current_match["user_is_home"] = home_id == str(club.id)
 	return true
 
+func finish_direct_match(home_goals: int,away_goals: int) -> bool:
+	if current_match.is_empty() or bool(current_match.get("finished",false)):
+		return false
+	current_match["home_goals"] = maxi(0,home_goals)
+	current_match["away_goals"] = maxi(0,away_goals)
+	current_match["minute"] = 90
+	current_match["finished"] = true
+	current_match["direct_control"] = true
+	_finish_user_match()
+	return true
+
 func advance_match_minute() -> Dictionary:
 	if current_match.is_empty():
 		return {}
