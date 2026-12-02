@@ -27,10 +27,15 @@ DATA_LICENSE = "CC BY-SA 4.0"
 UPSTREAM = "https://github.com/florentfougeres/OpenFootballBase-Data"
 LEAGUES = {
     "ENG-PL": "ENG",
+    "ENG-CH": "ENG2",
     "ITA-SA": "ITA",
+    "ITA-SB": "ITA2",
     "ESP-LL": "ESP",
+    "ESP-SD": "ESP2",
     "DEU-BL": "GER",
+    "DEU-B2": "GER2",
     "FRA-L1": "FRA",
+    "FRA-L2": "FRA2",
 }
 
 # The aliases preserve the IDs used by the game for its well-known clubs.
