@@ -320,41 +320,72 @@ func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,posi
 	boot_material.albedo_color = Color("#111820")
 	var sock_material := StandardMaterial3D.new()
 	sock_material.albedo_color = trim_material.albedo_color
+	var eye_material := StandardMaterial3D.new()
+	eye_material.albedo_color = Color("#171B22")
+	var mouth_material := StandardMaterial3D.new()
+	mouth_material.albedo_color = selected_skin.darkened(0.48)
+	var number_material := StandardMaterial3D.new()
+	number_material.albedo_color = Color("#FFFFFF")
+	number_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	# Upper body and kit details.
+	# Upper body, tailored kit and a consistent 3D face.
 	_add_capsule(root,Vector3(0,1.08,0),0.29,1.02,body_material)
 	_add_capsule(root,Vector3(0,0.48,0),0.235,0.36,shorts_material)
 	_add_capsule(root,Vector3(0,1.61,0),0.075,0.22,skin_material)
 	_add_sphere(root,Vector3(0,1.81,0),0.185,skin_material)
+	_add_sphere(root,Vector3(-0.177,1.81,-0.015),0.052,skin_material)
+	_add_sphere(root,Vector3(0.177,1.81,-0.015),0.052,skin_material)
+	_add_sphere(root,Vector3(-0.063,1.835,-0.164),0.018,eye_material)
+	_add_sphere(root,Vector3(0.063,1.835,-0.164),0.018,eye_material)
+	_add_sphere(root,Vector3(0,1.785,-0.185),0.023,skin_material)
+	_add_box(root,Vector3(0,1.728,-0.173),Vector3(0.052,0.012,0.012),mouth_material)
 	_add_box(root,Vector3(0,1.12,-0.282),Vector3(0.095,0.55,0.018),trim_material)
+	_add_box(root,Vector3(-0.14,1.12,-0.278),Vector3(0.018,0.36,0.02),dark_material)
+	_add_box(root,Vector3(0.14,1.12,-0.278),Vector3(0.018,0.36,0.02),dark_material)
 	_add_box(root,Vector3(0,0.78,-0.235),Vector3(0.34,0.055,0.018),trim_material)
+	_add_box(root,Vector3(-0.14,0.47,-0.236),Vector3(0.022,0.25,0.018),trim_material)
+	_add_box(root,Vector3(0.14,0.47,-0.236),Vector3(0.022,0.25,0.018),trim_material)
+	# Collar shape and a small chest badge.
+	_add_box(root,Vector3(0,1.54,-0.22),Vector3(0.19,0.055,0.025),trim_material)
+	_add_sphere(root,Vector3(-0.20,1.34,-0.205),0.052,trim_material)
+	_add_sphere(root,Vector3(-0.20,1.34,-0.245),0.036,body_material)
 
 	# Individual arm and leg pivots allow a visible running cycle.
 	var left_arm := Node3D.new()
 	left_arm.position = Vector3(-0.31,1.43,0)
 	root.add_child(left_arm)
 	_add_capsule(left_arm,Vector3(0,-0.25,0),0.105,0.72,body_material,Vector3(0,0,0.16))
+	_add_box(left_arm,Vector3(0,-0.49,-0.015),Vector3(0.17,0.035,0.21),trim_material)
 	_add_capsule(left_arm,Vector3(0,-0.56,-0.005),0.078,0.38,skin_material,Vector3(0,0,0.10))
+	if identity_seed % 5 == 0:
+		_add_box(left_arm,Vector3(0,-0.31,-0.03),Vector3(0.19,0.055,0.22),Color("#D94D59"))
 	var right_arm := Node3D.new()
 	right_arm.position = Vector3(0.31,1.43,0)
 	root.add_child(right_arm)
 	_add_capsule(right_arm,Vector3(0,-0.25,0),0.105,0.72,body_material,Vector3(0,0,-0.16))
+	_add_box(right_arm,Vector3(0,-0.49,-0.015),Vector3(0.17,0.035,0.21),trim_material)
 	_add_capsule(right_arm,Vector3(0,-0.56,-0.005),0.078,0.38,skin_material,Vector3(0,0,-0.10))
 
 	var left_leg := Node3D.new()
-	left_leg.position = Vector3(-0.13,0.43,0)
+	left_leg.position = Vector3(-0.13,0.62,0)
 	root.add_child(left_leg)
 	_add_capsule(left_leg,Vector3(0,-0.17,0),0.108,0.61,shorts_material)
 	_add_capsule(left_leg,Vector3(0,-0.41,0),0.092,0.31,sock_material)
+	_add_box(left_leg,Vector3(0,-0.36,-0.086),Vector3(0.16,0.025,0.022),trim_material)
 	_add_box(left_leg,Vector3(0,-0.57,-0.09),Vector3(0.19,0.105,0.34),boot_material)
 	_add_box(left_leg,Vector3(0,-0.505,-0.15),Vector3(0.11,0.012,0.07),trim_material)
+	for stud in range(3):
+		_add_sphere(left_leg,Vector3(-0.055+float(stud)*0.055,-0.624,-0.18),0.012,boot_material)
 	var right_leg := Node3D.new()
-	right_leg.position = Vector3(0.13,0.43,0)
+	right_leg.position = Vector3(0.13,0.62,0)
 	root.add_child(right_leg)
 	_add_capsule(right_leg,Vector3(0,-0.17,0),0.108,0.61,shorts_material)
 	_add_capsule(right_leg,Vector3(0,-0.41,0),0.092,0.31,sock_material)
+	_add_box(right_leg,Vector3(0,-0.36,-0.086),Vector3(0.16,0.025,0.022),trim_material)
 	_add_box(right_leg,Vector3(0,-0.57,-0.09),Vector3(0.19,0.105,0.34),boot_material)
 	_add_box(right_leg,Vector3(0,-0.505,-0.15),Vector3(0.11,0.012,0.07),trim_material)
+	for stud in range(3):
+		_add_sphere(right_leg,Vector3(-0.055+float(stud)*0.055,-0.624,-0.18),0.012,boot_material)
 
 	# Small visual variation keeps generated teammates from looking like clones.
 	var hair_style: int = identity_seed % 3
@@ -433,7 +464,13 @@ func _spawn_ball() -> void:
 	ball_mesh.material_override = material
 	ball_node.add_child(ball_mesh)
 	ball_node.position = Vector3(0,0.25,0)
-	_add_sphere(ball_node,Vector3(0.0,0.0,0.205),0.055,StandardMaterial3D.new())
+	var panel_material := StandardMaterial3D.new()
+	panel_material.albedo_color = Color("#17202B")
+	panel_material.roughness = 0.8
+	for panel_index in range(6):
+		var angle: float = TAU*float(panel_index)/6.0
+		_add_sphere(ball_node,Vector3(cos(angle)*0.145,sin(angle)*0.12,0.135),0.055,panel_material)
+	_add_sphere(ball_node,Vector3(0.0,0.12,-0.14),0.048,panel_material)
 
 func _build_camera() -> void:
 	camera_node = Camera3D.new()
