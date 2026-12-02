@@ -145,6 +145,14 @@ func _run() -> void:
 		return
 	if not _check(not state.last_result.is_empty(),"Full-time result was not recorded"):
 		return
+	var live_match: Dictionary = state.current_match
+	for key in ["home_shots","away_shots","home_shots_on_target","away_shots_on_target","home_saves","away_saves","home_corners","away_corners","home_fouls","away_fouls","home_yellows","away_yellows","home_reds","away_reds"]:
+		if not _check(live_match.has(key) and int(live_match.get(key,0)) >= 0,"Live match statistics field is missing or negative: "+key):
+			return
+	if not _check(int(live_match.home_shots_on_target) <= int(live_match.home_shots) and int(live_match.away_shots_on_target) <= int(live_match.away_shots),"Shots on target cannot exceed total shots"):
+		return
+	if not _check(int(live_match.home_saves) == int(live_match.away_shots_on_target)-int(live_match.away_goals) and int(live_match.away_saves) == int(live_match.home_shots_on_target)-int(live_match.home_goals),"Goalkeeper saves do not reconcile with shots on target and goals"):
+		return
 	var goals: int = 0
 	for player in state.squad:
 		goals += int(player.get("goals",0))
