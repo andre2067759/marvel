@@ -285,6 +285,7 @@ func sign_youth(player_id: String) -> Dictionary:
 			squad.append(promoted)
 			squads_by_club[str(club.id)] = squad
 			wage_bill += int(promoted.wage)
+			_refresh_financial_projection()
 			academy_candidates.remove_at(i)
 			_add_message("Promozione dal vivaio",str(promoted.name)+" entra in prima squadra.")
 			return {"status":"Giovane promosso","message":str(promoted.name)+" è stato promosso in prima squadra."}
@@ -554,8 +555,54 @@ func simulate_entire_week() -> void:
 	if week > _season_round_limit():
 		_start_new_season()
 
+func _evaluate_season_objective() -> void:
+	var sorted_table: Array = _sorted_table_rows(standings)
+	if sorted_table.is_empty():
+		return
+	var user_position: int = -1
+	var games_played: int = 0
+	for i in range(sorted_table.size()):
+		var row: Dictionary = sorted_table[i]
+		if str(row.get("club_id","")) == str(club.get("id","")):
+			user_position = i+1
+			games_played = int(row.get("played",0))
+			break
+	if user_position < 1 or games_played == 0:
+		return
+	var team_count: int = sorted_table.size()
+	var objective_met: bool = false
+	match season_objective:
+		"Lottare per il titolo":
+			objective_met = user_position <= 2
+		"Qualificazione Champions":
+			objective_met = user_position <= 4
+		"Qualificazione europea":
+			objective_met = user_position <= 6
+		"Prima metà classifica":
+			objective_met = user_position <= int(ceil(float(team_count)*0.5))
+		"Metà classifica":
+			objective_met = user_position <= int(ceil(float(team_count)*0.7)
+		"Salvezza":
+			objective_met = user_position <= maxi(1,team_count-3)
+	var confidence_change: int = 10 if objective_met else -12
+	if user_position == 1:
+		confidence_change += 5
+	board_confidence = clampi(board_confidence+confidence_change,0,100)
+	var financial_reward: int = 1250000 if objective_met else 0
+	if user_position == 1:
+		financial_reward += 1750000
+	club_balance += financial_reward
+	var result_text: String = "OBIETTIVO RAGGIUNTO" if objective_met else "OBIETTIVO NON RAGGIUNTO"
+	var message: String = "Hai chiuso al "+str(user_position)+"° posto su "+str(team_count)+". "+result_text+". Fiducia dirigenza: "+str(board_confidence)+"%."
+	if financial_reward > 0:
+		message += " Premio societario: "+_currency(financial_reward)+"."
+	_add_message("Valutazione di fine stagione",message)
+	if board_confidence <= 20:
+		_add_message("Ultimatum della dirigenza","La fiducia è scesa sotto il 20%. La prossima stagione sarà decisiva per il tuo futuro.")
+
 func _start_new_season() -> void:
 	var previous: String = season
+	_evaluate_season_objective()
 	if week > _season_round_limit():
 		_apply_promotions_relegations()
 	var year_parts: PackedStringArray = season.split("/")
@@ -693,6 +740,7 @@ func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictio
 			player.contract_years = clampi(years,1,5)
 			player.morale = mini(100,int(player.morale)+8)
 			wage_bill += new_weekly_wage-current_wage
+			_refresh_financial_projection()
 			_add_message("Rinnovo firmato",str(player.name)+" ha rinnovato per "+str(player.contract_years)+" stagioni.")
 			return {"status":"Rinnovo accettato","message":str(player.name)+" ha firmato il nuovo contratto."}
 	return {"status":"Calciatore non trovato","message":"Il calciatore non è più nella rosa."}
