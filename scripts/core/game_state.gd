@@ -205,7 +205,9 @@ func _refresh_financial_projection() -> void:
 	var reputation: int = int(club.get("rating",65))
 	var sponsor_revenue: int = 45000+reputation*4200+facility_level*9000
 	var broadcast_revenue: int = 38000+reputation*3600
-	var matchday_average: int = int(float(stadium_capacity)*0.43*float(ticket_price)/2.0)
+	var fair_price: float = 24.0+float(reputation)*0.17
+	var estimated_attendance: float = clampf(0.48-(float(ticket_price)-fair_price)*0.006,0.20,0.64)
+	var matchday_average: int = int(float(stadium_capacity)*estimated_attendance*float(ticket_price)/2.0)
 	weekly_income = sponsor_revenue+broadcast_revenue+matchday_average
 	weekly_expenses = wage_bill+38000+facility_level*12500
 
@@ -222,6 +224,22 @@ func _process_finances() -> void:
 		_add_message("Allarme finanziario","La società è in rosso. Riduci i costi o realizza una cessione per riequilibrare il bilancio.")
 	elif club_balance < 2000000:
 		_add_message("Liquidità sotto controllo","La disponibilità di cassa è bassa: evita investimenti troppo onerosi.")
+
+func set_ticket_price(new_price: int) -> Dictionary:
+	var price: int = clampi(new_price,10,100)
+	var previous_price: int = ticket_price
+	ticket_price = price
+	_refresh_financial_projection()
+	var fair_price: int = int(round(24.0+float(club.get("rating",65))*0.17))
+	if price > fair_price*2:
+		board_confidence = maxi(0,board_confidence-1)
+		_add_message("Prezzi dei biglietti","I tifosi contestano il prezzo elevato dei biglietti.")
+	elif price <= fair_price:
+		board_confidence = mini(100,board_confidence+1)
+	var result_message: String = "Prezzo medio dei biglietti aggiornato a "+_currency(price)+"."
+	if price == previous_price:
+		result_message = "Il prezzo dei biglietti è rimasto invariato."
+	return {"status":"Prezzo aggiornato","message":result_message}
 
 func upgrade_facilities() -> Dictionary:
 	if facility_level >= 5:
