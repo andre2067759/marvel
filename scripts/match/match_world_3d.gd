@@ -292,32 +292,102 @@ func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,posi
 	var root := Node3D.new()
 	root.position = position
 	add_child(root)
+	var identity_seed: int = absi(str(data.get("id","player")).hash())
+	var skin_palette: Array[Color] = [
+		Color("#F2C9A8"),Color("#DCA47F"),Color("#BB805E"),
+		Color("#986044"),Color("#704735"),Color("#E8B993")
+	]
+	var hair_palette: Array[Color] = [
+		Color("#211B1B"),Color("#493126"),Color("#765039"),
+		Color("#B59A70"),Color("#252B38"),Color("#342C27")
+	]
+	var selected_skin: Color = skin_palette[identity_seed % skin_palette.size()]
+	var selected_hair: Color = hair_palette[(identity_seed / 7) % hair_palette.size()]
 	var body_material := StandardMaterial3D.new()
 	body_material.albedo_color = shirt_colour
-	body_material.roughness = 0.75
+	body_material.roughness = 0.78
 	var dark_material := StandardMaterial3D.new()
-	dark_material.albedo_color = shirt_colour.darkened(0.45)
+	dark_material.albedo_color = shirt_colour.darkened(0.48)
+	var trim_material := StandardMaterial3D.new()
+	trim_material.albedo_color = Color.from_string(str(match_data.get(team,{}).get("secondary","#F2F4F7")),Color("#F2F4F7"))
+	var shorts_material := StandardMaterial3D.new()
+	shorts_material.albedo_color = Color("#172333") if identity_seed % 2 == 0 else shirt_colour.darkened(0.32)
 	var skin_material := StandardMaterial3D.new()
-	skin_material.albedo_color = skin_colour
+	skin_material.albedo_color = selected_skin
 	var hair_material := StandardMaterial3D.new()
-	hair_material.albedo_color = Color("#28232A")
-	_add_capsule(root,Vector3(0,1.05,0),0.29,1.0,body_material)
-	_add_capsule(root,Vector3(0,0.42,0),0.24,0.35,dark_material)
-	_add_sphere(root,Vector3(0,1.77,0),0.18,skin_material)
-	_add_capsule(root,Vector3(-0.31,1.0,0),0.10,0.76,body_material,Vector3(0,0,0.28))
-	_add_capsule(root,Vector3(0.31,1.0,0),0.10,0.76,body_material,Vector3(0,0,-0.28))
-	_add_capsule(root,Vector3(-0.13,0.12,0),0.105,0.64,dark_material,Vector3(0,0,0.06))
-	_add_capsule(root,Vector3(0.13,0.12,0),0.105,0.64,dark_material,Vector3(0,0,-0.06))
-	_add_sphere(root,Vector3(0,1.88,-0.03),0.19,hair_material)
-	var label := Label3D.new()
-	label.text = str(data.get("number",index+1))+"  "+str(data.get("name","Player"))
-	label.position = Vector3(0,2.22,0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.font_size = 24
-	label.pixel_size = 0.004
-	label.modulate = Color("#FFFFFF")
-	root.add_child(label)
-	return {"node":root,"base":position,"team":team,"index":index,"data":data}
+	hair_material.albedo_color = selected_hair
+	var boot_material := StandardMaterial3D.new()
+	boot_material.albedo_color = Color("#111820")
+	var sock_material := StandardMaterial3D.new()
+	sock_material.albedo_color = trim_material.albedo_color
+
+	# Upper body and kit details.
+	_add_capsule(root,Vector3(0,1.08,0),0.29,1.02,body_material)
+	_add_capsule(root,Vector3(0,0.48,0),0.235,0.36,shorts_material)
+	_add_capsule(root,Vector3(0,1.61,0),0.075,0.22,skin_material)
+	_add_sphere(root,Vector3(0,1.81,0),0.185,skin_material)
+	_add_box(root,Vector3(0,1.12,-0.282),Vector3(0.095,0.55,0.018),trim_material)
+	_add_box(root,Vector3(0,0.78,-0.235),Vector3(0.34,0.055,0.018),trim_material)
+
+	# Individual arm and leg pivots allow a visible running cycle.
+	var left_arm := Node3D.new()
+	left_arm.position = Vector3(-0.31,1.43,0)
+	root.add_child(left_arm)
+	_add_capsule(left_arm,Vector3(0,-0.25,0),0.105,0.72,body_material,Vector3(0,0,0.16))
+	_add_capsule(left_arm,Vector3(0,-0.56,-0.005),0.078,0.38,skin_material,Vector3(0,0,0.10))
+	var right_arm := Node3D.new()
+	right_arm.position = Vector3(0.31,1.43,0)
+	root.add_child(right_arm)
+	_add_capsule(right_arm,Vector3(0,-0.25,0),0.105,0.72,body_material,Vector3(0,0,-0.16))
+	_add_capsule(right_arm,Vector3(0,-0.56,-0.005),0.078,0.38,skin_material,Vector3(0,0,-0.10))
+
+	var left_leg := Node3D.new()
+	left_leg.position = Vector3(-0.13,0.43,0)
+	root.add_child(left_leg)
+	_add_capsule(left_leg,Vector3(0,-0.17,0),0.108,0.61,shorts_material)
+	_add_capsule(left_leg,Vector3(0,-0.41,0),0.092,0.31,sock_material)
+	_add_box(left_leg,Vector3(0,-0.57,-0.09),Vector3(0.19,0.105,0.34),boot_material)
+	_add_box(left_leg,Vector3(0,-0.505,-0.15),Vector3(0.11,0.012,0.07),trim_material)
+	var right_leg := Node3D.new()
+	right_leg.position = Vector3(0.13,0.43,0)
+	root.add_child(right_leg)
+	_add_capsule(right_leg,Vector3(0,-0.17,0),0.108,0.61,shorts_material)
+	_add_capsule(right_leg,Vector3(0,-0.41,0),0.092,0.31,sock_material)
+	_add_box(right_leg,Vector3(0,-0.57,-0.09),Vector3(0.19,0.105,0.34),boot_material)
+	_add_box(right_leg,Vector3(0,-0.505,-0.15),Vector3(0.11,0.012,0.07),trim_material)
+
+	# Small visual variation keeps generated teammates from looking like clones.
+	var hair_style: int = identity_seed % 3
+	if hair_style == 0:
+		_add_sphere(root,Vector3(0,1.92,-0.015),0.19,hair_material)
+	elif hair_style == 1:
+		_add_sphere(root,Vector3(0,1.91,0.015),0.177,hair_material)
+		_add_box(root,Vector3(0,1.955,-0.095),Vector3(0.27,0.045,0.12),hair_material)
+	else:
+		_add_sphere(root,Vector3(0,1.91,0.0),0.188,hair_material)
+		_add_box(root,Vector3(0,1.83,-0.17),Vector3(0.27,0.12,0.06),hair_material)
+
+	var name_label := Label3D.new()
+	name_label.text = str(data.get("number",index+1))+"  "+str(data.get("name","Player"))
+	name_label.position = Vector3(0,2.25,0)
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.font_size = 22
+	name_label.pixel_size = 0.0038
+	name_label.modulate = Color("#FFFFFF")
+	root.add_child(name_label)
+	var shirt_number := Label3D.new()
+	shirt_number.text = str(data.get("number",index+1))
+	shirt_number.position = Vector3(0,1.08,0.292)
+	shirt_number.rotation_degrees.y = 180.0
+	shirt_number.font_size = 28
+	shirt_number.pixel_size = 0.003
+	shirt_number.modulate = Color("#FFFFFF")
+	root.add_child(shirt_number)
+	return {
+		"node":root,"base":position,"team":team,"index":index,"data":data,
+		"left_leg":left_leg,"right_leg":right_leg,"left_arm":left_arm,"right_arm":right_arm,
+		"last_position":position,"animation_phase":float(identity_seed % 100) * 0.01
+	}
 
 func _add_capsule(parent: Node3D,position: Vector3,radius: float,height: float,material: Material,rotation: Vector3 = Vector3.ZERO) -> void:
 	var part := MeshInstance3D.new()
@@ -335,6 +405,15 @@ func _add_sphere(parent: Node3D,position: Vector3,radius: float,material: Materi
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius*2.0
+	part.mesh = mesh
+	part.position = position
+	part.material_override = material
+	parent.add_child(part)
+
+func _add_box(parent: Node3D,position: Vector3,dimensions: Vector3,material: Material) -> void:
+	var part := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
 	part.mesh = mesh
 	part.position = position
 	part.material_override = material
@@ -476,6 +555,21 @@ func _update_players(delta: float) -> void:
 				actor.position = actor.position.lerp(target,clampf(delta*movement_speed,0.0,1.0))
 		actor.position.x = clampf(actor.position.x,-51.0,51.0)
 		actor.position.z = clampf(actor.position.z,-32.0,32.0)
+		var previous_position: Vector3 = entry.get("last_position",actor.position)
+		var travelled: float = actor.position.distance_to(previous_position)
+		var movement_intensity: float = clampf(travelled / maxf(delta,0.001) / 5.5,0.0,1.0)
+		var phase: float = float(entry.get("animation_phase",0.0)) + delta * lerpf(3.0,13.0,movement_intensity)
+		entry["animation_phase"] = phase
+		entry["last_position"] = actor.position
+		var stride: float = sin(phase) * 0.68 * movement_intensity
+		var left_leg: Node3D = entry.get("left_leg")
+		var right_leg: Node3D = entry.get("right_leg")
+		var left_arm: Node3D = entry.get("left_arm")
+		var right_arm: Node3D = entry.get("right_arm")
+		left_leg.rotation.z = stride
+		right_leg.rotation.z = -stride
+		left_arm.rotation.z = -stride * 0.72
+		right_arm.rotation.z = stride * 0.72
 		var look_target := Vector3(ball_position.x,actor.position.y,ball_position.z)
 		if actor.position.distance_to(look_target) > 0.25:
 			actor.look_at(look_target,Vector3.UP)
