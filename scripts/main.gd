@@ -359,6 +359,38 @@ func _show_competitions() -> void:
 	summary.add_child(_stat_card("GIORNATA",str(game.week),"Calendario andata e ritorno",TEXT))
 	summary.add_child(_stat_card("PARTITE GIOCATE",str(_played_fixtures()),"Nel campionato",GOLD))
 	content_box.add_child(summary)
+	content_box.add_child(_label("COPPE NAZIONALI ED EUROPEE",14,TEXT,true))
+	var cup_grid := GridContainer.new()
+	cup_grid.columns = 2
+	cup_grid.add_theme_constant_override("h_separation",12)
+	cup_grid.add_theme_constant_override("v_separation",12)
+	for cup_id in ["domestic","champions","europa","conference"]:
+		if not game.cups.has(cup_id):
+			continue
+		var cup: Dictionary = game.cups[cup_id]
+		var card := _panel(str(cup.name),Vector2(360,190))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var body: VBoxContainer = card.get_child(0)
+		var status: String = "COMPLETATA" if bool(cup.get("completed",false)) else str(cup.get("teams",[]).size())+" SQUADRE RIMASTE"
+		body.add_child(_label(status,10,GOLD,true))
+		if bool(cup.get("completed",false)):
+			var champion: Dictionary = FootballDatabase.club_by_id(str(cup.get("champion","")))
+			body.add_child(_label("Vincitore: "+str(champion.get("name","—")),14,ACCENT,true))
+		else:
+			body.add_child(_label("Fase: "+str(cup.get("round_name","Turno preliminare")),12,TEXT))
+		var history: Array = cup.get("history",[])
+		if not history.is_empty():
+			var last_round: Dictionary = history.back()
+			body.add_child(_label("Ultimo turno: "+str(last_round.get("round_name","")),10,MUTED))
+			var matches: Array = last_round.get("matches",[])
+			for match in matches.slice(0,3):
+				var home: Dictionary = FootballDatabase.club_by_id(str(match.home))
+				var away: Dictionary = FootballDatabase.club_by_id(str(match.away))
+				body.add_child(_label(str(home.get("short",match.home))+"  "+str(match.home_goals)+" - "+str(match.away_goals)+"  "+str(away.get("short",match.away)),10,MUTED))
+		else:
+			body.add_child(_label("La competizione inizierà durante la stagione.",10,MUTED))
+		cup_grid.add_child(card)
+	content_box.add_child(cup_grid)
 	var table_panel := _panel("CLASSIFICA COMPLETA",Vector2(780,700))
 	var box: VBoxContainer = table_panel.get_child(0)
 	_add_table_header(box,["POS","SQUADRA","PG","V","N","P","GF","GS","DR","PT"])
