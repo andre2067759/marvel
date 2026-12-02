@@ -16,6 +16,7 @@ import re
 import tarfile
 import tempfile
 import urllib.request
+import unicodedata
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -132,7 +133,8 @@ ALIASES = {
 }
 
 def normalize(value: str) -> str:
-    value = value.casefold()
+    value = unicodedata.normalize("NFKD", value.casefold())
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
     value = value.replace("&", " and ")
     value = re.sub(r"[^a-z0-9]+", "", value)
     return value
