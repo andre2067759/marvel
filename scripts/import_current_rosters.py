@@ -193,6 +193,7 @@ def download_image(item: dict, output_dir: Path) -> dict | None:
             return None
         destination.write_bytes(payload)
         return {
+            "key": str(item.get("player_qid") or item.get("name") or url),
             "portrait_path": "res://user_assets/portraits/" + file_name,
             "author": author,
             "license": licence,
@@ -353,8 +354,8 @@ def main() -> None:
                     image_credits.append(result)
 
     portraits_by_key = {}
-    for task, credit in zip(image_tasks, image_credits):
-        portraits_by_key[task["player_qid"] or task["name"]] = credit
+    for credit in image_credits:
+        portraits_by_key[credit["key"]] = credit
     for roster in rosters.values():
         for player in roster:
             key = player["player_qid"] or player["name"]
