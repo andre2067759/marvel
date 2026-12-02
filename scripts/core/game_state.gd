@@ -393,8 +393,12 @@ func _finish_user_match() -> void:
 	last_result = {"home":club_for_id(home_id).name,"away":club_for_id(away_id).name,"home_goals":fixture.home_goals,"away_goals":fixture.away_goals,"week":week}
 	history.append(last_result.duplicate(true))
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
+	var actual_starters: Array = []
+	var user_team_squad: Array = current_match.get("home_squad",[]) if bool(current_match.get("user_is_home",true)) else current_match.get("away_squad",[])
+	for starter in user_team_squad:
+		actual_starters.append(str(starter.get("id","")))
 	for player in squad:
-		var played: bool = starting_xi_ids.has(str(player.id))
+		var played: bool = actual_starters.has(str(player.id))
 		var fatigue: int = rng.randi_range(7,16) if played else rng.randi_range(1,4)
 		player.fitness = maxi(45,int(player.fitness)-fatigue)
 		if played:
