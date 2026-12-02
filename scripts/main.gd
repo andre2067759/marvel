@@ -48,7 +48,7 @@ func _show_setup() -> void:
 	panel.add_child(column)
 	var eyebrow := _label("NUOVA CARRIERA  /  STAGIONE 2026–27",12,ACCENT,true)
 	column.add_child(eyebrow)
-	column.add_child(_label("FOOTBALL DYNASTY",36,TEXT,true))
+	column.add_child(_label("FOOTBALL DYNASTY 27",36,TEXT,true))
 	column.add_child(_label("Costruisci la tua dinastia. Dentro e fuori dal campo.",16,MUTED))
 	column.add_child(HSeparator.new())
 	column.add_child(_label("IL TUO PROFILO",13,GOLD,true))
@@ -69,7 +69,7 @@ func _show_setup() -> void:
 	column.add_child(_field_label("Squadra",_setup_club))
 	_setup_league.item_selected.connect(_refresh_setup_clubs)
 	_refresh_setup_clubs(0)
-	var info := _label("Database iniziale: 5 campionati, 96 club, rose generate con giocatori reali selezionati e prospetti generati.",12,MUTED)
+	var info := _label("10 divisioni europee, circa 198 club e rose 2026/27 importate da fonti verificabili; i posti senza dati attendibili sono completati con giocatori generati.",12,MUTED)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
 	var start := _button("INIZIA LA CARRIERA  →",Callable(self,"_start_career"),true)
@@ -143,7 +143,7 @@ func _build_shell() -> void:
 	side_column.add_child(_nav_button("Partita"))
 	side_column.add_spacer(false)
 	side_column.add_child(_button("SALVA CARRIERA",Callable(self,"_save_career"),false))
-	side_column.add_child(_label("BUILD 0.1  ·  PC",9,MUTED))
+	side_column.add_child(_label("FOOTBALL DYNASTY 27  ·  PC",9,MUTED))
 	var main := VBoxContainer.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation",0)
