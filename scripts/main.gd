@@ -469,6 +469,15 @@ func _show_match() -> void:
 			content_box.add_child(_button("SIMULA IL RESTO DELLA GIORNATA",Callable(self,"_finish_week"),true))
 			return
 	var match_data: Dictionary = game.current_match
+	if bool(match_data.get("finished",false)):
+		var finished_panel := _panel("RISULTATO FINALE",Vector2(600,180))
+		var result: Dictionary = game.last_result
+		var finished_box: VBoxContainer = finished_panel.get_child(0)
+		finished_box.add_child(_label(str(result.get("home",""))+"   "+str(result.get("home_goals",0))+"  -  "+str(result.get("away_goals",0))+"   "+str(result.get("away","")),24,TEXT,true))
+		finished_box.add_child(_label("La partita è stata registrata nella classifica ufficiale.",12,ACCENT))
+		content_box.add_child(finished_panel)
+		content_box.add_child(_button("CONCLUDI LA GIORNATA  →",Callable(self,"_finish_week"),true))
+		return
 	var clubs_row := HBoxContainer.new()
 	clubs_row.add_child(_crest(match_data.home,74))
 	var score_box := VBoxContainer.new()
@@ -493,10 +502,13 @@ func _show_match() -> void:
 	var match_world := Node3D.new()
 	match_world.set_script(load("res://scripts/match/match_world_3d.gd"))
 	match_world.set("match_data",match_data)
+	match_world.set("user_club_id",str(game.club.get("id","")))
+	match_world.connect("goal_scored",Callable(self,"_on_3d_goal"))
+	match_world.connect("match_completed",Callable(self,"_on_3d_match_completed"))
 	match_viewport.add_child(match_world)
 	content_box.add_child(viewport_holder)
-	content_box.add_child(_label("CONTROLLO 3D  ·  WASD/FRECCE MUOVI  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RIPOSIZIONA PALLONE",10,ACCENT,true))
-	content_box.add_child(_label("La simulazione manageriale e il prototipo 3D sono due modalità distinte in questa prima build.",10,MUTED))
+	content_box.add_child(_label("PARTITA GIOCABILE 3D  ·  WASD/FRECCE MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RIPOSIZIONA",10,ACCENT,true))
+	content_box.add_child(_label("La partita 3D dura 90 secondi reali: il risultato viene registrato in campionato al fischio finale.",10,MUTED))
 	_match_log = RichTextLabel.new()
 	_match_log.custom_minimum_size.y = 150
 	_match_log.bbcode_enabled = true
@@ -506,12 +518,25 @@ func _show_match() -> void:
 		_match_log.append_text("[color=#66E3A4]%02d'[/color]  %s\n" % [int(event.minute),str(event.text)])
 	content_box.add_child(_match_log)
 	_match_action_box = HBoxContainer.new()
-	_match_action_box.add_child(_button("AVANZA 1 MINUTO",Callable(self,"_advance_match"),true))
-	_match_action_box.add_child(_button("AVANZA 5 MINUTI",Callable(self,"_advance_five"),false))
+	_match_action_box.add_child(_button("SIMULA 1 MINUTO · MANAGER",Callable(self,"_advance_match"),true))
+	_match_action_box.add_child(_button("SIMULA 5 MINUTI",Callable(self,"_advance_five"),false))
 	_match_action_box.add_child(_button("SIMULA FINO AL 90'",Callable(self,"_simulate_match"),false))
 	if bool(match_data.finished):
 		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
 	content_box.add_child(_match_action_box)
+
+func _on_3d_goal(team_id: String,home_score: int,away_score: int) -> void:
+	if _match_score != null and not game.current_match.is_empty():
+		_match_score.text = str(game.current_match.home.name)+"   "+str(home_score)+" - "+str(away_score)+"   "+str(game.current_match.away.name)
+		if team_id == str(game.club.get("id","")):
+			_show_toast("GOOOL! La tua squadra è andata a segno.")
+		else:
+			_show_toast("Rete avversaria.")
+
+func _on_3d_match_completed(home_score: int,away_score: int) -> void:
+	if game.finish_direct_match(home_score,away_score):
+		_save_career()
+		_show_tab("Partita")
 
 func _advance_match() -> void:
 	var event: Dictionary = game.advance_match_minute()
