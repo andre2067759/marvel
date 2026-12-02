@@ -1,6 +1,6 @@
-# FOOTBALL DYNASTY
+# FOOTBALL DYNASTY 27
 
-Football Dynasty is a Windows PC football career game combining club management with a matchday simulation layer.
+Football Dynasty 27 is a Windows PC football game designed as a hybrid of deep club management and a controllable 3D matchday experience.
 
 ## Project
 
@@ -10,42 +10,46 @@ Football Dynasty is a Windows PC football career game combining club management 
 - Resolution: 1600 x 900
 - Interface language: Italian
 
-## Current playable foundation
+## Playable foundation
 
-- Career setup with five European top-flight leagues and 2026/27 club identities generated from current-season open data when the build-time import succeeds (96 top-flight clubs in the source snapshot)
-- Club colours, budgets, stadium labels and generated original badge placeholders
-- Squad generation with attributes, potential, morale, fitness, sharpness and player values
-- Current-season attested squad names, broad positions, nationalities and shirt numbers from OpenFootballBase-Data when available; missing squads/slots use generated depth players
-- Optional attributed player portraits where the upstream source records a reusable licence and author
-- League calendar, standings, matchweeks and season rollover
-- Live minute-by-minute manager match simulation with goal scorers, events, score and player statistics
-- Controllable 3D match mode with a procedural stadium, 22 low-poly players, ball, goals, pitch, camera, crowd, sprint, pass, shot and player switching
-- 3D match score is registered in the user's league table at full time
-- Domestic knockout cup and three simulated continental knockout competitions
-- Tactical choices (formation, mentality and style)
-- Transfer shortlist with offers, counter-offers, world-wide club pool, budgets and wages
-- Player contract renewal negotiations, wage-budget checks and contract expiry notices
-- Youth academy with six generated prospects, potential ratings and first-team promotions
-- Seasonal ageing, retirement checks, player development and new-generation replacements
-- Training focus, inbox and local career save
-- Automated QA and Windows build through GitHub Actions
+- Career setup across ten European divisions: Serie A, Serie B, Premier League, Championship, LaLiga, LaLiga 2, Bundesliga, 2. Bundesliga, Ligue 1 and Ligue 2.
+- 2026/27 club identities, city, colours, stadium information and budgets imported from OpenFootballBase-Data when the build-time import succeeds.
+- Real player names, positions, nationalities and shirt numbers where the 2026/27 source provides them; generated players fill missing roster slots so every club has a playable squad.
+- Parallel simulation of the paired first and second division, with automatic promotion and relegation at the end of the season.
+- League calendars, live standings, matchweeks, season rollover and cross-division competition tables.
+- Live minute-by-minute manager match simulation with scorers, match events, score and player statistics.
+- Controllable 3D match mode with procedural stadium, crowd, pitch, goals, ball, low-poly footballers, player switching, sprinting, passing and shooting.
+- Procedural running cycles, individual player appearance variation and club-colour kits in the 3D match view.
+- 3D match results are recorded in the career's official league table at full time.
+- Domestic knockout cup and simulated UEFA Champions League, Europa League and Conference League.
+- Tactical choices for formation, mentality and style; the tactical pitch supports drag-and-swap between starting players and saves the revised XI.
+- Transfer market with scouting shortlist, bids, counter-offers, budgets and wages.
+- Contract renewals, wage-budget checks, contract expiry notices and player development.
+- Youth academy with generated prospects, potential ratings and first-team promotions.
+- Seasonal ageing, retirement checks, development and new-generation replacements.
+- Training focus, club finances, facility upgrades, board confidence, objectives, inbox and local career saves.
+- Automated gameplay QA and Windows build through GitHub Actions.
 
 ## Run from the editor
 
 1. Install Godot 4.4.1.
-2. Open the project.godot file.
+2. Open project.godot.
 3. Run the main scene.
+
+The game is designed for keyboard and mouse. In the 3D match, use WASD or arrow keys to move, SHIFT to sprint, SPACE to shoot, E to pass, TAB to switch the controlled player, and R to reset the ball.
 
 ## Build
 
-Push to main or run Actions -> Windows Desktop Build. The workflow imports the project, runs gameplay QA, exports a Windows executable and uploads the FOOTBALL-DYNASTY-Windows artifact.
+Push to main or run Actions -> Windows Desktop Build. The workflow imports the 2026/27 football data, imports the Godot project, runs gameplay QA, exports a Windows executable and uploads the FOOTBALL-DYNASTY-Windows artifact.
 
-## Club crests and portraits
+## Club crests and player portraits
 
-The database uses real club names and brand colours. The default crests are original in-game placeholders. The seed roster includes selected real-player names, while the rest of each 22-player squad is generated. This is not yet a verified complete 2026/27 roster database.
+The database uses real club names and colours. The build downloads badge images and player portraits only when their source records a reusable licence and required attribution. Otherwise, Football Dynasty uses original in-game badge and portrait artwork. Missing player slots are filled with generated players rather than silently presenting an incomplete squad as verified real data.
 
-Optional local crests and portraits can be added under user_assets. Only add image files that you have the right to use and redistribute. Private personal use does not automatically grant rights to publish third-party logos, photographs or game assets in a public repository.
+Optional local crests and portraits can be added under user_assets. Only add images you have the right to use. Personal use does not automatically grant the right to publish third-party logos, photographs or game assets in a public repository.
 
-## Development roadmap
+## Data attribution and limitations
 
-Next stages: richer 3D match presentation, player animation and control, tactical AI, full current squad datasets, player portraits, lower divisions, domestic cups, continental competitions, scouting, contracts, youth academy, sponsors and deeper board objectives.
+The optional 2026/27 import is based on OpenFootballBase-Data release data-1.38.0. Squad coverage varies by club and season; where the source has gaps, the game records the gap and generates fictional depth players. Overall ratings and detailed player attributes are gameplay values, not official EA or Football Manager ratings.
+
+This is an independent fan-made project. It is not affiliated with EA Sports, Sports Interactive, UEFA, FIFA, national leagues or the clubs.
