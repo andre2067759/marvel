@@ -385,6 +385,49 @@ func _show_tactics() -> void:
 	content_box.add_child(_label("TRASCINA I GIOCATORI SUL CAMPO PER SCAMBIARE I RUOLI. La nuova disposizione viene salvata automaticamente.",11,ACCENT,true))
 	content_box.add_child(_label("Le impostazioni tattiche influenzano la probabilità di creare occasioni durante la simulazione.",12,MUTED))
 
+	var bench_panel := _panel("PANCHINA  ·  CAMBIA L'UNDICI",Vector2(700,250))
+	bench_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bench_box: VBoxContainer = bench_panel.get_child(0)
+	bench_box.add_child(_label("Seleziona un calciatore per sostituire il titolare più debole del suo reparto. Gli indisponibili non possono essere schierati.",10,MUTED))
+	var bench_grid := GridContainer.new()
+	bench_grid.columns = 3
+	bench_grid.add_theme_constant_override("h_separation",10)
+	bench_grid.add_theme_constant_override("v_separation",10)
+	var reserve_players: Array = game.squad.duplicate()
+	reserve_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		return int(a.get("overall",0)) > int(b.get("overall",0))
+	)
+	var reserve_count: int = 0
+	for player in reserve_players:
+		if game.is_starter(str(player.get("id",""))):
+			continue
+		if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
+			continue
+		var reserve_card := _panel(str(player.get("name","Calciatore")),Vector2(245,108))
+		reserve_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var reserve_body: VBoxContainer = reserve_card.get_child(0)
+		reserve_body.add_child(_label(str(player.get("position",""))+"  ·  GEN "+str(player.get("overall",0))+"  ·  POT "+str(player.get("potential",0)),10,MUTED))
+		var reserve_id: String = str(player.get("id",""))
+		reserve_body.add_child(_button("INSERISCI NELL'UNDICI",func(): _replace_tactical_starter(reserve_id),true))
+		bench_grid.add_child(reserve_card)
+		reserve_count += 1
+		if reserve_count >= 9:
+			break
+	if reserve_count == 0:
+		bench_box.add_child(_label("Nessuna riserva disponibile.",11,MUTED))
+	else:
+		bench_box.add_child(bench_grid)
+	content_box.add_child(bench_panel)
+
+func _replace_tactical_starter(player_id: String) -> void:
+	var response: String = game.set_starting_xi(player_id)
+	if response.contains("titolare al posto di"):
+		SaveManager.save_game(game.save_dict())
+		_show_toast(response)
+		_show_tab("Tattiche")
+	else:
+		_show_toast(response)
+
 func _show_market() -> void:
 	content_box.add_child(_section_title("CALCIOMERCATO","Scouting, valutazioni e negoziazioni"))
 	var top := HBoxContainer.new()
