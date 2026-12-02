@@ -570,12 +570,12 @@ func _stat_card(caption: String,value: String,detail: String,colour: Color) -> P
 
 func _player_card(player: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(245,150)
+	card.custom_minimum_size = Vector2(260,188)
 	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,10))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
 	var portrait := PlayerPortrait.new()
-	portrait.setup(player,game.club,Vector2(70,112))
+	portrait.setup(player,game.club,Vector2(70,128))
 	row.add_child(portrait)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -588,12 +588,58 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	box.add_child(top)
 	box.add_child(_label(str(player.name),14,TEXT,true))
 	box.add_child(_label(str(player.age)+" anni · POT "+str(player.potential),10,MUTED))
-	box.add_child(HSeparator.new())
+	var attributes: Dictionary = player.get("attributes",{})
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_child(_label("VEL  "+str(attributes.get("pace",0)),10,TEXT))
+	stats.add_child(_label("TIR  "+str(attributes.get("shooting",0)),10,TEXT))
+	stats.add_child(_label("PAS  "+str(attributes.get("passing",0)),10,TEXT))
+	stats.add_child(_label("DRI  "+str(attributes.get("dribbling",0)),10,TEXT))
+	stats.add_child(_label("DIF  "+str(attributes.get("defending",0)),10,TEXT))
+	stats.add_child(_label("FIS  "+str(attributes.get("physical",0)),10,TEXT))
+	box.add_child(stats)
 	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),10,ACCENT))
-	box.add_child(_label("VAL "+_money(int(player.value)),10,GOLD))
+	box.add_child(_button("SCHEDA COMPLETA",func(): _show_player_profile(player),false))
 	row.add_child(box)
 	card.add_child(row)
 	return card
+
+func _show_player_profile(player: Dictionary) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "SCHEDA CALCIATORE"
+	dialog.dialog_text = ""
+	dialog.min_size = Vector2i(500,560)
+	var box := VBoxContainer.new()
+	box.add_child(_label(str(player.name),24,TEXT,true))
+	box.add_child(_label(str(player.position)+"   ·   "+str(player.age)+" ANNI   ·   "+str(player.country),12,MUTED))
+	box.add_child(_label("GEN "+str(player.overall)+"     POT "+str(player.potential)+"     VALORE "+_money(int(player.value)),14,GOLD,true))
+	box.add_child(HSeparator.new())
+	var attributes: Dictionary = player.get("attributes",{})
+	var categories := [
+		["VELOCITÀ","pace"],["TIRO","shooting"],["PASSAGGIO","passing"],
+		["DRIBBLING","dribbling"],["DIFESA","defending"],["FISICO","physical"],["PORTIERE","keeping"]
+	]
+	for category in categories:
+		var line := HBoxContainer.new()
+		line.add_child(_label(str(category[0]),12,TEXT,true))
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(spacer)
+		var bar := ProgressBar.new()
+		bar.min_value = 0
+		bar.max_value = 99
+		bar.value = int(attributes.get(str(category[1]),0))
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(210,14)
+		line.add_child(bar)
+		line.add_child(_label(str(int(bar.value)),12,GOLD,true))
+		box.add_child(line)
+	box.add_child(HSeparator.new())
+	box.add_child(_label("FORMA "+str(player.sharpness)+"%     FITNESS "+str(player.fitness)+"%     MORALE "+str(player.morale),12,ACCENT))
+	box.add_child(_label("INGAGGIO "+_money(int(player.wage))+" / settimana",12,MUTED))
+	dialog.add_child(box)
+	add_child(dialog)
+	dialog.popup_centered()
 
 func _crest(club_data: Dictionary,diameter: int) -> Control:
 	var crest := ClubCrest.new()
