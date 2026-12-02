@@ -1,0 +1,740 @@
+extends Control
+
+const BG := Color("#0A1019")
+const PANEL := Color("#121C29")
+const PANEL_ALT := Color("#182536")
+const ACCENT := Color("#66E3A4")
+const MUTED := Color("#93A4B8")
+const TEXT := Color("#F0F5FA")
+const GOLD := Color("#F0C36A")
+
+var game := GameState.new()
+var current_tab: String = "Home"
+var content_box: VBoxContainer
+var title_label: Label
+var subtitle_label: Label
+var _setup_league: OptionButton
+var _setup_club: OptionButton
+var _setup_manager: LineEdit
+var _match_pitch: FootballPitch
+var _match_log: RichTextLabel
+var _match_score: Label
+var _match_action_box: HBoxContainer
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var saved: Dictionary = SaveManager.load_game()
+	if not saved.is_empty() and game.load_dict(saved):
+		_build_shell()
+		_show_tab("Home")
+	else:
+		_show_setup()
+
+func _show_setup() -> void:
+	_clear_root()
+	var backdrop := ColorRect.new()
+	backdrop.color = BG
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680, 650)
+	panel.add_theme_stylebox_override("panel",_style(PANEL,Color("#26384B"),18,24))
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",16)
+	panel.add_child(column)
+	var eyebrow := _label("NUOVA CARRIERA  /  STAGIONE 2026–27",12,ACCENT,true)
+	column.add_child(eyebrow)
+	column.add_child(_label("FOOTBALL DYNASTY",36,TEXT,true))
+	column.add_child(_label("Costruisci la tua dinastia. Dentro e fuori dal campo.",16,MUTED))
+	column.add_child(HSeparator.new())
+	column.add_child(_label("IL TUO PROFILO",13,GOLD,true))
+	_setup_manager = LineEdit.new()
+	_setup_manager.placeholder_text = "Nome allenatore"
+	_setup_manager.text = "Allenatore"
+	_setup_manager.custom_minimum_size.y = 48
+	column.add_child(_field_label("Nome allenatore",_setup_manager))
+	column.add_child(_label("SCEGLI IL CAMPIONATO",13,GOLD,true))
+	_setup_league = OptionButton.new()
+	_setup_league.custom_minimum_size.y = 48
+	for league in FootballDatabase.leagues():
+		_setup_league.add_item(str(league.name)+"  ·  "+str(league.country))
+		_setup_league.set_item_metadata(_setup_league.item_count-1,str(league.id))
+	column.add_child(_field_label("Campionato",_setup_league))
+	_setup_club = OptionButton.new()
+	_setup_club.custom_minimum_size.y = 48
+	column.add_child(_field_label("Squadra",_setup_club))
+	_setup_league.item_selected.connect(_refresh_setup_clubs)
+	_refresh_setup_clubs(0)
+	var info := _label("Database iniziale: 5 campionati, 96 club, rose generate con giocatori reali selezionati e prospetti generati.",12,MUTED)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(info)
+	var start := _button("INIZIA LA CARRIERA  →",Callable(self,"_start_career"),true)
+	start.custom_minimum_size.y = 54
+	column.add_child(start)
+	var load_button := _button("CARICA SALVATAGGIO",Callable(self,"_load_career"),false)
+	column.add_child(load_button)
+
+func _refresh_setup_clubs(index: int) -> void:
+	if _setup_league == null or _setup_club == null:
+		return
+	_setup_club.clear()
+	var league_id: String = str(_setup_league.get_item_metadata(index))
+	for club in FootballDatabase.clubs_for_league(league_id):
+		_setup_club.add_item(str(club.name)+"  ·  "+str(club.city))
+		_setup_club.set_item_metadata(_setup_club.item_count-1,str(club.id))
+	if _setup_club.item_count > 0:
+		_setup_club.select(0)
+
+func _start_career() -> void:
+	var selected_id: String = str(_setup_club.get_item_metadata(_setup_club.selected))
+	game.start_career(_setup_manager.text,selected_id)
+	_build_shell()
+	_show_tab("Home")
+
+func _load_career() -> void:
+	var data: Dictionary = SaveManager.load_game()
+	if data.is_empty() or not game.load_dict(data):
+		_show_setup()
+		return
+	_build_shell()
+	_show_tab("Home")
+
+func _build_shell() -> void:
+	_clear_root()
+	var bg := ColorRect.new()
+	bg.color = BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var shell := HBoxContainer.new()
+	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shell.add_theme_constant_override("separation",0)
+	add_child(shell)
+	var sidebar := PanelContainer.new()
+	sidebar.custom_minimum_size.x = 244
+	sidebar.add_theme_stylebox_override("panel",_style(Color("#0D1622"),Color("#0D1622"),0,18))
+	shell.add_child(sidebar)
+	var side_column := VBoxContainer.new()
+	side_column.add_theme_constant_override("separation",8)
+	sidebar.add_child(side_column)
+	var brand := VBoxContainer.new()
+	brand.add_theme_constant_override("separation",2)
+	brand.add_child(_label("FD  /  DYNASTY",22,ACCENT,true))
+	brand.add_child(_label("FOOTBALL CAREER SIMULATOR",9,MUTED,true))
+	side_column.add_child(brand)
+	side_column.add_child(_spacer(15))
+	var club_name: String = str(game.club.get("name","Club"))
+	var club_info := HBoxContainer.new()
+	club_info.add_child(_crest(game.club,52))
+	var club_text := VBoxContainer.new()
+	club_text.add_child(_label(club_name,16,TEXT,true))
+	club_text.add_child(_label(str(game.club.get("city",""))+"  ·  "+str(game.league_id),10,MUTED))
+	club_info.add_child(club_text)
+	side_column.add_child(club_info)
+	side_column.add_child(_spacer(12))
+	side_column.add_child(_label("GESTIONE",10,MUTED,true))
+	for item in ["Home","Rosa","Tattiche","Mercato","Competizioni","Allenamento","Finanze","Posta"]:
+		side_column.add_child(_nav_button(item))
+	side_column.add_child(_spacer(1))
+	side_column.add_child(_label("MATCHDAY",10,MUTED,true))
+	side_column.add_child(_nav_button("Partita"))
+	side_column.add_spacer(false)
+	side_column.add_child(_button("SALVA CARRIERA",Callable(self,"_save_career"),false))
+	side_column.add_child(_label("BUILD 0.1  ·  PC",9,MUTED))
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation",0)
+	shell.add_child(main)
+	var topbar := PanelContainer.new()
+	topbar.custom_minimum_size.y = 76
+	topbar.add_theme_stylebox_override("panel",_style(Color("#101A27"),Color("#26384B"),0,16))
+	main.add_child(topbar)
+	var top_row := HBoxContainer.new()
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	topbar.add_child(top_row)
+	var heading := VBoxContainer.new()
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label = _label("HOME",19,TEXT,true)
+	subtitle_label = _label(str(game.season)+"  ·  GIORNATA "+str(game.week),11,MUTED)
+	heading.add_child(title_label)
+	heading.add_child(subtitle_label)
+	top_row.add_child(heading)
+	top_row.add_child(_top_stat("BUDGET",_money(game.budget),ACCENT))
+	top_row.add_child(_top_stat("MONTE INGAGGI",_money(game.wage_bill),GOLD))
+	top_row.add_child(_top_stat("STAGIONE",game.season,TEXT))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_child(scroll)
+	content_box = VBoxContainer.new()
+	content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.add_theme_constant_override("separation",16)
+	scroll.add_child(content_box)
+
+func _show_tab(tab: String) -> void:
+	current_tab = tab
+	if content_box == null:
+		return
+	for child in content_box.get_children():
+		content_box.remove_child(child)
+		child.queue_free()
+	title_label.text = tab.to_upper()
+	subtitle_label.text = str(game.season)+"  ·  GIORNATA "+str(game.week)+"  ·  "+str(game.club.get("name",""))
+	match tab:
+		"Home": _show_home()
+		"Rosa": _show_squad()
+		"Tattiche": _show_tactics()
+		"Mercato": _show_market()
+		"Competizioni": _show_competitions()
+		"Allenamento": _show_training()
+		"Finanze": _show_finances()
+		"Posta": _show_inbox()
+		"Partita": _show_match()
+		_: _show_home()
+
+func _show_home() -> void:
+	var next: Dictionary = game.next_fixture()
+	var opponent: Dictionary = {}
+	var venue: String = "Prossima partita non disponibile"
+	if not next.is_empty():
+		var opponent_id: String = str(next.away) if str(next.home) == str(game.club.id) else str(next.home)
+		opponent = game.club_for_id(opponent_id)
+		venue = "Giornata "+str(game.week)+"  ·  "+("Casa" if str(next.home) == str(game.club.id) else "Trasferta")+" contro "+str(opponent.get("name",""))
+	var hero := PanelContainer.new()
+	hero.add_theme_stylebox_override("panel",_style(Color("#183248"),Color("#2D5068"),16,24))
+	content_box.add_child(hero)
+	var hero_row := HBoxContainer.new()
+	hero.add_child(hero_row)
+	var hero_text := VBoxContainer.new()
+	hero_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_text.add_child(_label("LA TUA PROSSIMA SFIDA",11,ACCENT,true))
+	hero_text.add_child(_label(str(game.club.get("name","Club")),30,TEXT,true))
+	hero_text.add_child(_label(venue,14,Color("#B5C9DA")))
+	hero_text.add_child(_label("Obiettivo: costruire una stagione da ricordare.",12,MUTED))
+	hero_row.add_child(hero_text)
+	if not opponent.is_empty():
+		hero_row.add_child(_crest(opponent,82))
+	hero_row.add_child(_button("PREPARA LA PARTITA  →",Callable(self,"_open_match"),true))
+	content_box.add_child(_section_title("CENTRO CONTROLLO","Panoramica della società"))
+	var stats := GridContainer.new()
+	stats.columns = 4
+	stats.add_child(_stat_card("VALORE ROSA",_money(_squad_value()),"Valore stimato dei giocatori",ACCENT))
+	stats.add_child(_stat_card("CALCIATORI",str(game.squad.size()),"Elementi in prima squadra",TEXT))
+	stats.add_child(_stat_card("MEDIA GENERALE",str(_squad_average()),"Valutazione complessiva",GOLD))
+	stats.add_child(_stat_card("OBIETTIVO",_league_target(),"Aspettative dirigenza",Color("#91B9FF")))
+	content_box.add_child(stats)
+	var two_col := HBoxContainer.new()
+	two_col.add_theme_constant_override("separation",14)
+	var standings_panel := _panel("CLASSIFICA",Vector2(520,360))
+	standings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var standings_box: VBoxContainer = standings_panel.get_child(0)
+	_add_table_header(standings_box,["#","SQUADRA","G","DR","PT"])
+	for i in range(mini(8,game.standings.size())):
+		var row: Dictionary = game.standings[i]
+		var line := HBoxContainer.new()
+		line.add_child(_cell(str(i+1),32))
+		line.add_child(_cell(str(row.club_name),220,true))
+		line.add_child(_cell(str(row.played),36))
+		line.add_child(_cell(_signed(int(row.gd)),48))
+		line.add_child(_cell(str(row.points),42,true,ACCENT))
+		standings_box.add_child(line)
+	two_col.add_child(standings_panel)
+	var news_panel := _panel("ULTIME NOTIZIE",Vector2(390,360))
+	news_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var news_box: VBoxContainer = news_panel.get_child(0)
+	for item in game.inbox.slice(0,4):
+		news_box.add_child(_label(str(item.title),13,TEXT,true))
+		var body := _label(str(item.body),11,MUTED)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		news_box.add_child(body)
+		news_box.add_child(HSeparator.new())
+	two_col.add_child(news_panel)
+	content_box.add_child(two_col)
+	var quick := HBoxContainer.new()
+	quick.add_child(_button("GESTISCI LA ROSA",Callable(self,"_go_squad"),false))
+	quick.add_child(_button("CERCA RINFORZI",Callable(self,"_go_market"),false))
+	quick.add_child(_button("IMPOSTA TATTICHE",Callable(self,"_go_tactics"),false))
+	quick.add_child(_button("ALLENAMENTO",Callable(self,"_go_training"),false))
+	content_box.add_child(quick)
+
+func _show_squad() -> void:
+	content_box.add_child(_section_title("PRIMA SQUADRA","Organico, caratteristiche, forma e potenziale"))
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("GIOCATORI",str(game.squad.size()),"Tesserati",ACCENT))
+	summary.add_child(_stat_card("VALORE TOTALE",_money(_squad_value()),"Valore stimato",GOLD))
+	summary.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill),"Costo settimanale",TEXT))
+	content_box.add_child(summary)
+	var filters := HBoxContainer.new()
+	filters.add_child(_label("ROSA COMPLETA  ·  ORDINATA PER VALUTAZIONE",11,MUTED,true))
+	content_box.add_child(filters)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",12)
+	var sorted: Array = game.squad.duplicate()
+	sorted.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.overall)>int(b.overall))
+	for player in sorted:
+		grid.add_child(_player_card(player))
+	content_box.add_child(grid)
+
+func _show_tactics() -> void:
+	content_box.add_child(_section_title("LAVAGNA TATTICA","Disegna la tua identità di gioco"))
+	var row := HBoxContainer.new()
+	var left := _panel("SISTEMA DI GIOCO",Vector2(330,490))
+	var controls: VBoxContainer = left.get_child(0)
+	var formation := _option(["4-3-3","4-2-3-1","3-5-2","3-4-3","4-4-2","4-1-4-1"],game.formation)
+	controls.add_child(_field_label("Modulo",formation))
+	formation.item_selected.connect(func(i: int): game.formation = formation.get_item_text(i))
+	var mentality := _option(["Difensiva","Equilibrata","Offensiva"],game.mentality)
+	controls.add_child(_field_label("Mentalità",mentality))
+	mentality.item_selected.connect(func(i: int): game.mentality = mentality.get_item_text(i))
+	var style := _option(["Possesso","Pressing alto","Contropiede","Ampiezza","Transizioni rapide"],game.play_style)
+	controls.add_child(_field_label("Stile di gioco",style))
+	style.item_selected.connect(func(i: int): game.play_style = style.get_item_text(i))
+	controls.add_child(_label("INDICAZIONI",11,GOLD,true))
+	for note in ["Linea difensiva: media","Pressing: organizzato","Ampiezza: equilibrata","Costruzione: dal basso"]:
+		controls.add_child(_label("•  "+note,12,MUTED))
+	controls.add_child(_button("SALVA IMPOSTAZIONI",Callable(self,"_save_career"),true))
+	row.add_child(left)
+	var board := _panel("DISPOSIZIONE IN CAMPO",Vector2(700,490))
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pitch := FootballPitch.new()
+	pitch.custom_minimum_size = Vector2(720,440)
+	pitch.home_name = str(game.club.get("short","CLUB"))
+	pitch.away_name = "FORMAZIONE"
+	board.get_child(0).add_child(pitch)
+	row.add_child(board)
+	content_box.add_child(row)
+	content_box.add_child(_label("Le impostazioni tattiche influenzano la probabilità di creare occasioni durante la simulazione.",12,MUTED))
+
+func _show_market() -> void:
+	content_box.add_child(_section_title("CALCIOMERCATO","Scouting, valutazioni e negoziazioni"))
+	var top := HBoxContainer.new()
+	top.add_child(_stat_card("BUDGET TRASFERIMENTI",_money(game.budget),"Disponibilità residua",ACCENT))
+	top.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill),"Costo settimanale",GOLD))
+	content_box.add_child(top)
+	var target_grid := GridContainer.new()
+	target_grid.columns = 2
+	target_grid.add_theme_constant_override("h_separation",12)
+	target_grid.add_theme_constant_override("v_separation",12)
+	var candidates: Array = game.transfer_targets.duplicate()
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.overall)>int(b.overall))
+	for player in candidates:
+		var card := _panel(str(player.name)+"  ·  "+str(player.position),Vector2(420,142))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var body: VBoxContainer = card.get_child(0)
+		var club_data: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
+		body.add_child(_label(str(club_data.get("name","Club"))+"  ·  "+str(player.age)+" anni  ·  POT "+str(player.potential),10,MUTED))
+		body.add_child(_label("GEN "+str(player.overall)+"     VALORE "+_money(int(player.value))+"     RICHIESTA "+_money(int(player.asking_price)),12,TEXT,true))
+		var controls := HBoxContainer.new()
+		var offer := SpinBox.new()
+		offer.min_value = 0
+		offer.max_value = maxf(100000.0,float(game.budget)*2.0)
+		offer.step = 50000
+		offer.value = int(player.asking_price)
+		offer.custom_minimum_size.x = 140
+		controls.add_child(offer)
+		var wage := SpinBox.new()
+		wage.min_value = 1000
+		wage.max_value = 1000000
+		wage.step = 1000
+		wage.value = int(player.wage)
+		wage.custom_minimum_size.x = 130
+		controls.add_child(wage)
+		var player_id: String = str(player.id)
+		controls.add_child(_button("OFFRI",func(): _make_offer(player_id,int(offer.value),int(wage.value)),true))
+		body.add_child(controls)
+		target_grid.add_child(card)
+	content_box.add_child(target_grid)
+
+func _show_competitions() -> void:
+	content_box.add_child(_section_title("COMPETIZIONI","Campionato nazionale e percorso stagionale"))
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("CAMPIONATO",str(FootballDatabase.LEAGUES[game.league_id].name),"Stagione "+game.season,ACCENT))
+	summary.add_child(_stat_card("GIORNATA",str(game.week),"Calendario andata e ritorno",TEXT))
+	summary.add_child(_stat_card("PARTITE GIOCATE",str(_played_fixtures()),"Nel campionato",GOLD))
+	content_box.add_child(summary)
+	var table_panel := _panel("CLASSIFICA COMPLETA",Vector2(780,700))
+	var box: VBoxContainer = table_panel.get_child(0)
+	_add_table_header(box,["POS","SQUADRA","PG","V","N","P","GF","GS","DR","PT"])
+	for i in range(game.standings.size()):
+		var row: Dictionary = game.standings[i]
+		var line := HBoxContainer.new()
+		line.add_child(_cell(str(i+1),42))
+		line.add_child(_cell(str(row.club_name),210,true))
+		for key in ["played","won","drawn","lost","gf","ga","gd","points"]:
+			line.add_child(_cell(_signed(int(row[key])) if key == "gd" else str(row[key]),46,key=="points",ACCENT if key=="points" else TEXT))
+		box.add_child(line)
+	content_box.add_child(table_panel)
+	var fixture_panel := _panel("PROSSIMI RISULTATI",Vector2(780,240))
+	var fixture_box: VBoxContainer = fixture_panel.get_child(0)
+	var shown: int = 0
+	for fixture in game.fixtures:
+		if int(fixture.week) >= game.week and shown < 12:
+			var home: Dictionary = game.club_for_id(str(fixture.home))
+			var away: Dictionary = game.club_for_id(str(fixture.away))
+			var score: String = "vs" if not bool(fixture.played) else str(fixture.home_goals)+" - "+str(fixture.away_goals)
+			fixture_box.add_child(_label("G"+str(fixture.week)+"     "+str(home.get("name",""))+"   "+score+"   "+str(away.get("name","")),11,MUTED))
+			shown += 1
+	content_box.add_child(fixture_panel)
+
+func _show_training() -> void:
+	content_box.add_child(_section_title("CENTRO ALLENAMENTO","Gestione della condizione e sviluppo dei talenti"))
+	var panel := _panel("PROGRAMMA SETTIMANALE",Vector2(720,320))
+	var box: VBoxContainer = panel.get_child(0)
+	var focus := _option(["Equilibrato","Recupero","Tecnica","Tattica"],game.training_focus)
+	box.add_child(_field_label("Focus",focus))
+	box.add_child(_label("Recupero aumenta la condizione; tecnica migliora la brillantezza; tattica rafforza il morale. I giovani possono crescere nel tempo.",12,MUTED))
+	box.add_child(_button("APPLICA PROGRAMMA",func(): game.change_training_focus(focus.get_item_text(focus.selected)); _show_tab("Allenamento"),true))
+	content_box.add_child(panel)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	for player in game.squad:
+		var card := _panel(str(player.name),Vector2(220,100))
+		var body: VBoxContainer = card.get_child(0)
+		body.add_child(_label(str(player.position)+"  ·  GEN "+str(player.overall),11,TEXT,true))
+		body.add_child(_label("Fitness  "+str(player.fitness)+"%     Forma  "+str(player.sharpness)+"%",10,MUTED))
+		grid.add_child(card)
+	content_box.add_child(grid)
+
+func _show_finances() -> void:
+	content_box.add_child(_section_title("FINANZE DEL CLUB","Bilancio, stipendi e sostenibilità"))
+	var row := HBoxContainer.new()
+	row.add_child(_stat_card("BUDGET TRASFERIMENTI",_money(game.budget),"Disponibile",ACCENT))
+	row.add_child(_stat_card("STIPENDI SETTIMANALI",_money(game.wage_bill),"Costo attuale",GOLD))
+	row.add_child(_stat_card("LIMITE INGAGGI",_money(game.wage_budget),"Budget settimanale",TEXT))
+	content_box.add_child(row)
+	var panel := _panel("REPORT ECONOMICO",Vector2(620,300))
+	var box: VBoxContainer = panel.get_child(0)
+	box.add_child(_label("Valore stimato rosa     "+_money(_squad_value()),15,TEXT,true))
+	box.add_child(_label("Spazio salariale         "+_money(maxi(0,game.wage_budget-game.wage_bill)),13,MUTED))
+	box.add_child(_label("Club: "+str(game.club.get("name","")),13,MUTED))
+	box.add_child(_label("Stadio: "+str(game.club.get("stadium","")),13,MUTED))
+	box.add_child(_label("Il bilancio è aggiornato al completamento delle negoziazioni e dei rinnovi.",11,MUTED))
+	content_box.add_child(panel)
+
+func _show_inbox() -> void:
+	content_box.add_child(_section_title("CENTRO NOTIFICHE","Comunicazioni della dirigenza e aggiornamenti"))
+	for item in game.inbox:
+		var panel := _panel(str(item.title),Vector2(760,118))
+		var box: VBoxContainer = panel.get_child(0)
+		box.add_child(_label(str(item.date),10,GOLD,true))
+		var body := _label(str(item.body),13,MUTED)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(body)
+		content_box.add_child(panel)
+
+func _show_match() -> void:
+	content_box.add_child(_section_title("MATCHDAY","Partita live · cronaca minuto per minuto"))
+	if game.current_match.is_empty():
+		if not game.begin_match():
+			content_box.add_child(_label("Non ci sono altre partite da giocare in questa giornata. Concludi la giornata per avanzare il calendario.",13,MUTED))
+			content_box.add_child(_button("SIMULA IL RESTO DELLA GIORNATA",Callable(self,"_finish_week"),true))
+			return
+	var match_data: Dictionary = game.current_match
+	var clubs_row := HBoxContainer.new()
+	clubs_row.add_child(_crest(match_data.home,74))
+	var score_box := VBoxContainer.new()
+	score_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_score = _label(str(match_data.home.name)+"   "+str(match_data.home_goals)+"  -  "+str(match_data.away_goals)+"   "+str(match_data.away.name),22,TEXT,true)
+	_match_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_box.add_child(_match_score)
+	score_box.add_child(_label("MINUTO "+str(match_data.minute)+"  ·  POSSESSO "+str(match_data.home_possession)+"% - "+str(100-int(match_data.home_possession))+"%",11,MUTED))
+	score_box.get_child(1).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clubs_row.add_child(score_box)
+	clubs_row.add_child(_crest(match_data.away,74))
+	content_box.add_child(clubs_row)
+	_match_pitch = FootballPitch.new()
+	_match_pitch.custom_minimum_size = Vector2(900,430)
+	_match_pitch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_pitch.set_match_data(match_data)
+	content_box.add_child(_match_pitch)
+	_match_log = RichTextLabel.new()
+	_match_log.custom_minimum_size.y = 150
+	_match_log.bbcode_enabled = true
+	_match_log.add_theme_color_override("default_color",MUTED)
+	_match_log.add_theme_stylebox_override("normal",_style(PANEL,Color("#26384B"),10,12))
+	for event in match_data.events:
+		_match_log.append_text("[color=#66E3A4]%02d'[/color]  %s\n" % [int(event.minute),str(event.text)])
+	content_box.add_child(_match_log)
+	_match_action_box = HBoxContainer.new()
+	_match_action_box.add_child(_button("AVANZA 1 MINUTO",Callable(self,"_advance_match"),true))
+	_match_action_box.add_child(_button("AVANZA 5 MINUTI",Callable(self,"_advance_five"),false))
+	_match_action_box.add_child(_button("SIMULA FINO AL 90'",Callable(self,"_simulate_match"),false))
+	if bool(match_data.finished):
+		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
+	content_box.add_child(_match_action_box)
+
+func _advance_match() -> void:
+	var event: Dictionary = game.advance_match_minute()
+	if not event.is_empty() and _match_log != null:
+		_match_log.append_text("[color=#66E3A4]%02d'[/color]  %s\n" % [int(event.minute),str(event.text)])
+	_refresh_match_header()
+	if bool(game.current_match.get("finished",false)):
+		_show_tab("Partita")
+
+func _advance_five() -> void:
+	for i in range(5):
+		if bool(game.current_match.get("finished",false)):
+			break
+		_advance_match()
+	if not bool(game.current_match.get("finished",false)):
+		_show_tab("Partita")
+
+func _simulate_match() -> void:
+	while not bool(game.current_match.get("finished",false)):
+		var event: Dictionary = game.advance_match_minute()
+		if not event.is_empty() and _match_log != null:
+			_match_log.append_text("[color=#66E3A4]%02d'[/color]  %s\n" % [int(event.minute),str(event.text)])
+	_show_tab("Partita")
+
+func _refresh_match_header() -> void:
+	if game.current_match.is_empty():
+		return
+	var m: Dictionary = game.current_match
+	if _match_score != null:
+		_match_score.text = str(m.home.name)+"   "+str(m.home_goals)+"  -  "+str(m.away_goals)+"   "+str(m.away.name)
+	if _match_pitch != null:
+		_match_pitch.set_match_data(m)
+
+func _finish_week() -> void:
+	game.simulate_entire_week()
+	game.current_match.clear()
+	game.train_week()
+	_save_career()
+	_build_shell()
+	_show_tab("Home")
+
+func _make_offer(player_id: String,offer: int,wage: int) -> void:
+	var result: Dictionary = game.make_transfer_offer(player_id,offer,wage)
+	_show_toast(str(result.get("status","Nessuna risposta")))
+	_build_shell()
+	_show_tab("Mercato")
+
+func _save_career() -> void:
+	var ok: bool = SaveManager.save_game(game.save_dict())
+	_show_toast("Carriera salvata" if ok else "Errore durante il salvataggio")
+
+func _show_toast(message: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.dialog_text = message
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _nav_button(label: String) -> Button:
+	var active: bool = label == current_tab
+	var button := Button.new()
+	button.text = ("●  " if active else "   ")+label
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size.y = 42
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",13)
+	button.add_theme_color_override("font_color",ACCENT if active else MUTED)
+	button.add_theme_stylebox_override("normal",_style(Color("#183348") if active else Color("#0D1622"),Color("#183348") if active else Color("#0D1622"),8,10))
+	button.add_theme_stylebox_override("hover",_style(Color("#1B2B3D"),Color("#2C4054"),8,10))
+	button.pressed.connect(func(): _show_tab(label))
+	return button
+
+func _top_stat(caption: String,value: String,colour: Color) -> Control:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 130
+	box.add_child(_label(caption,9,MUTED,true))
+	box.add_child(_label(value,13,colour,true))
+	return box
+
+func _stat_card(caption: String,value: String,detail: String,colour: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(170,105)
+	panel.add_theme_stylebox_override("panel",_style(PANEL,Color("#26384B"),12,14))
+	var box := VBoxContainer.new()
+	box.add_child(_label(caption,9,MUTED,true))
+	box.add_child(_label(value,21,colour,true))
+	box.add_child(_label(detail,10,MUTED))
+	panel.add_child(box)
+	return panel
+
+func _player_card(player: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(245,144)
+	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,12))
+	var box := VBoxContainer.new()
+	var top := HBoxContainer.new()
+	top.add_child(_label(str(player.position),10,ACCENT,true))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+	top.add_child(_label("GEN "+str(player.overall),20,GOLD,true))
+	box.add_child(top)
+	box.add_child(_label(str(player.name),15,TEXT,true))
+	box.add_child(_label(str(player.age)+" anni  ·  POT "+str(player.potential)+"  ·  "+str(player.country),10,MUTED))
+	box.add_child(HSeparator.new())
+	var details := HBoxContainer.new()
+	details.add_child(_label("FIT "+str(player.fitness)+"%",10,ACCENT))
+	details.add_child(_label("MOR "+str(player.morale),10,MUTED))
+	details.add_child(_label("VAL "+_money(int(player.value)),10,GOLD))
+	box.add_child(details)
+	card.add_child(box)
+	return card
+
+func _crest(club_data: Dictionary,diameter: int) -> Control:
+	var wrapper := Control.new()
+	wrapper.custom_minimum_size = Vector2(diameter,diameter)
+	var crest := ColorRect.new()
+	crest.color = Color(str(club_data.get("primary","#4B75A5")))
+	crest.size = Vector2(diameter*0.78,diameter*0.86)
+	crest.position = Vector2(diameter*0.11,diameter*0.07)
+	wrapper.add_child(crest)
+	var initials := Label.new()
+	initials.text = str(club_data.get("short","FD"))
+	initials.add_theme_font_size_override("font_size",maxi(10,int(diameter*0.22)))
+	initials.add_theme_color_override("font_color",Color(str(club_data.get("secondary","#FFFFFF"))))
+	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crest.add_child(initials)
+	return wrapper
+
+func _panel(title: String,min_size: Vector2 = Vector2(300,120)) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = min_size
+	panel.add_theme_stylebox_override("panel",_style(PANEL,Color("#26384B"),12,16))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation",9)
+	box.add_child(_label(title,12,ACCENT,true))
+	panel.add_child(box)
+	return panel
+
+func _section_title(title: String,subtitle: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_child(_label(title,23,TEXT,true))
+	box.add_child(_label(subtitle,12,MUTED))
+	return box
+
+func _field_label(caption: String,field: Control) -> Control:
+	var box := VBoxContainer.new()
+	box.add_child(_label(caption,11,MUTED,true))
+	box.add_child(field)
+	return box
+
+func _option(options: Array,selected: String) -> OptionButton:
+	var control := OptionButton.new()
+	control.custom_minimum_size.y = 42
+	for option in options:
+		control.add_item(str(option))
+	for i in range(control.item_count):
+		if control.get_item_text(i) == selected:
+			control.select(i)
+	return control
+
+func _button(caption: String,callback: Callable,primary: bool) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(150,42)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",11)
+	button.add_theme_color_override("font_color",Color("#0B1720") if primary else TEXT)
+	button.add_theme_stylebox_override("normal",_style(ACCENT if primary else PANEL_ALT,ACCENT if primary else Color("#34485D"),8,12))
+	button.add_theme_stylebox_override("hover",_style(Color("#8AF0BD") if primary else Color("#26394D"),Color("#8AF0BD") if primary else Color("#526A82"),8,12))
+	button.add_theme_stylebox_override("pressed",_style(Color("#43B87F") if primary else Color("#0E1824"),ACCENT,8,12))
+	button.pressed.connect(callback)
+	return button
+
+func _label(text_value: String,size_value: int,colour: Color,bold: bool = false) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size",size_value)
+	label.add_theme_color_override("font_color",colour)
+	if bold:
+		label.add_theme_color_override("font_outline_color",Color(0,0,0,0.2))
+		label.add_theme_constant_override("outline_size",1)
+	return label
+
+func _cell(value: String,width: int,bold: bool = false,colour: Color = TEXT) -> Label:
+	var label := _label(value,11,colour,bold)
+	label.custom_minimum_size.x = width
+	label.clip_text = true
+	return label
+
+func _add_table_header(parent: VBoxContainer,columns: Array) -> void:
+	var row := HBoxContainer.new()
+	for i in range(columns.size()):
+		var width: int = 210 if i == 1 else 46
+		row.add_child(_cell(str(columns[i]),width,true,MUTED))
+	parent.add_child(row)
+	parent.add_child(HSeparator.new())
+
+func _style(background: Color,border: Color,radius: int,padding: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = padding
+	style.content_margin_right = padding
+	style.content_margin_top = padding
+	style.content_margin_bottom = padding
+	return style
+
+func _spacer(height: int) -> Control:
+	var control := Control.new()
+	control.custom_minimum_size.y = height
+	return control
+
+func _squad_value() -> int:
+	var total: int = 0
+	for player in game.squad:
+		total += int(player.value)
+	return total
+
+func _squad_average() -> int:
+	if game.squad.is_empty():
+		return 0
+	var total: int = 0
+	for player in game.squad:
+		total += int(player.overall)
+	return int(round(float(total)/float(game.squad.size())))
+
+func _league_target() -> String:
+	var average: int = int(game.club.get("rating",70))
+	return "Titolo" if average >= 88 else "Top 4" if average >= 83 else "Metà classifica"
+
+func _played_fixtures() -> int:
+	var count: int = 0
+	for fixture in game.fixtures:
+		if bool(fixture.played):
+			count += 1
+	return count
+
+func _signed(value: int) -> String:
+	return ("+" if value > 0 else "")+str(value)
+
+func _money(value: int) -> String:
+	if value >= 1000000:
+		return "€ "+str(snappedf(float(value)/1000000.0,0.1))+"M"
+	if value >= 1000:
+		return "€ "+str(snappedf(float(value)/1000.0,0.1))+"K"
+	return "€ "+str(value)
+
+func _clear_root() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+func _go_squad() -> void:
+	_show_tab("Rosa")
+
+func _go_market() -> void:
+	_show_tab("Mercato")
+
+func _go_tactics() -> void:
+	_show_tab("Tattiche")
+
+func _go_training() -> void:
+	_show_tab("Allenamento")
+
+func _open_match() -> void:
+	_show_tab("Partita")
