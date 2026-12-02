@@ -221,6 +221,17 @@ func _run() -> void:
 		return
 	pitch.queue_free()
 	print("[QA] Formation layouts and drag-and-swap passed.")
+	print("[QA] 3D formation placement...")
+	var match_world_script: Script = load("res://scripts/match/match_world_3d.gd")
+	if not _check(match_world_script != null and match_world_script.can_instantiate(),"3D match world script could not be instantiated"):
+		return
+	var match_world: Variant = match_world_script.new()
+	for formation_name in ["4-3-3","4-2-3-1","3-5-2","3-4-3","4-4-2","4-1-4-1"]:
+		var world_positions: Array[Vector3] = match_world._formation_positions(formation_name)
+		if not _check(world_positions.size() == 11,"3D formation did not place exactly 11 players: "+formation_name):
+			return
+	match_world.free()
+	print("[QA] 3D formation placement passed.")
 	print("[QA] Automatic promotion and relegation in both career tiers...")
 	_seed_promotion_tables(state.standings,state.paired_standings,str(state.club.get("id","")))
 	var expected_promoted: Array = state._sorted_table_rows(state.paired_standings).slice(0,2)
@@ -296,7 +307,7 @@ func _run() -> void:
 	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
 		return
 	print("[QA] Full career save/load and financial persistence passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, 3D formations, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
