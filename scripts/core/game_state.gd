@@ -581,7 +581,7 @@ func _evaluate_season_objective() -> void:
 		"Prima metà classifica":
 			objective_met = user_position <= int(ceil(float(team_count)*0.5))
 		"Metà classifica":
-			objective_met = user_position <= int(ceil(float(team_count)*0.7)
+			objective_met = user_position <= int(ceil(float(team_count)*0.7))
 		"Salvezza":
 			objective_met = user_position <= maxi(1,team_count-3)
 	var confidence_change: int = 10 if objective_met else -12
