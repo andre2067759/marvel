@@ -37,14 +37,20 @@ static func advance_minute(match: Dictionary) -> Dictionary:
 		match.home_shots = int(match.home_shots)+1
 		if rng.randf() < 0.19+maxf(0.0,home_strength-75.0)*0.003:
 			match.home_goals = int(match.home_goals)+1
-			event = {"minute":minute,"type":"goal","text":"GOOOL! "+str(match.home.name)+" trova la rete!"}
+			var scorer: Dictionary = _select_scorer(match.home_squad,rng)
+			if not scorer.is_empty():
+				scorer["goals"] = int(scorer.get("goals",0))+1
+			event = {"minute":minute,"type":"goal","team":"home","scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",match.home.name)),"text":"GOOOL! "+str(scorer.get("name",match.home.name))+" porta in vantaggio "+str(match.home.name)+"!"}
 		else:
 			event = {"minute":minute,"type":"shot","text":str(match.home.name)+" conclude: il portiere respinge!"}
 	elif chance > 1.0-away_probability:
 		match.away_shots = int(match.away_shots)+1
 		if rng.randf() < 0.18+maxf(0.0,away_strength-75.0)*0.003:
 			match.away_goals = int(match.away_goals)+1
-			event = {"minute":minute,"type":"goal","text":"RETE OSPITE! "+str(match.away.name)+" colpisce in contropiede!"}
+			var scorer: Dictionary = _select_scorer(match.away_squad,rng)
+			if not scorer.is_empty():
+				scorer["goals"] = int(scorer.get("goals",0))+1
+			event = {"minute":minute,"type":"goal","team":"away","scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",match.away.name)),"text":"RETE OSPITE! "+str(scorer.get("name",match.away.name))+" colpisce in contropiede!"}
 		else:
 			event = {"minute":minute,"type":"shot","text":str(match.away.name)+" va al tiro, conclusione fuori!"}
 	elif chance > 0.78:
@@ -60,6 +66,34 @@ static func advance_minute(match: Dictionary) -> Dictionary:
 	if minute >= 90:
 		match.finished = true
 	return event
+
+static func _select_scorer(squad: Array,rng: RandomNumberGenerator) -> Dictionary:
+	if squad.is_empty():
+		return {}
+	var candidates: Array = []
+	var weights: Array[float] = []
+	var total_weight: float = 0.0
+	for player in squad:
+		var position: String = str(player.get("position",""))
+		var weight: float = 1.0
+		if position in ["ATT","AD","AS"]:
+			weight = 5.0
+		elif position in ["CC","CDC"]:
+			weight = 2.0
+		elif position in ["DC","TD","TS"]:
+			weight = 0.8
+		elif position == "POR":
+			weight = 0.05
+		weight += float(player.get("overall",60))*0.012
+		candidates.append(player)
+		weights.append(weight)
+		total_weight += weight
+	var roll: float = rng.randf()*total_weight
+	for i in range(candidates.size()):
+		roll -= weights[i]
+		if roll <= 0.0:
+			return candidates[i]
+	return candidates.back()
 
 static func _tactic_bonus(tactics: Dictionary) -> float:
 	var bonus: float = 0.0
