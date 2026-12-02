@@ -9,8 +9,8 @@ var camera_node: Camera3D
 var home_score: int = 0
 var away_score: int = 0
 var match_clock: float = 0.0
-var hud_score: Label3D
-var hud_hint: Label3D
+var hud_score: Label
+var hud_hint: Label
 var _rng := RandomNumberGenerator.new()
 
 const PITCH_LENGTH := 105.0
@@ -352,22 +352,61 @@ func _build_camera() -> void:
 
 func _build_stadium_hud() -> void:
 	var canvas := CanvasLayer.new()
+	canvas.layer = 5
 	add_child(canvas)
-	hud_score = Label3D.new()
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(root)
+	var score_panel := PanelContainer.new()
+	score_panel.anchor_left = 0.5
+	score_panel.anchor_right = 0.5
+	score_panel.offset_left = -300
+	score_panel.offset_right = 300
+	score_panel.offset_top = 18
+	score_panel.offset_bottom = 78
+	var score_style := StyleBoxFlat.new()
+	score_style.bg_color = Color(0.035,0.07,0.11,0.92)
+	score_style.border_color = Color("#47718E")
+	score_style.set_border_width_all(1)
+	score_style.set_corner_radius_all(12)
+	score_style.content_margin_left = 20
+	score_style.content_margin_right = 20
+	score_style.content_margin_top = 10
+	score_style.content_margin_bottom = 10
+	score_panel.add_theme_stylebox_override("panel",score_style)
+	root.add_child(score_panel)
+	hud_score = Label.new()
 	hud_score.text = "FOOTBALL DYNASTY"
-	hud_score.position = Vector3(0,22,-24)
-	hud_score.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	hud_score.font_size = 64
-	hud_score.outline_size = 10
-	hud_score.modulate = Color("#FFFFFF")
-	add_child(hud_score)
-	hud_hint = Label3D.new()
-	hud_hint.text = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE"
-	hud_hint.position = Vector3(0,18,24)
-	hud_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	hud_hint.font_size = 18
-	hud_hint.modulate = Color("#D9E7F5")
-	add_child(hud_hint)
+	hud_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_score.add_theme_font_size_override("font_size",24)
+	hud_score.add_theme_color_override("font_color",Color("#FFFFFF"))
+	score_panel.add_child(hud_score)
+	var hint_panel := PanelContainer.new()
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.anchor_top = 1.0
+	hint_panel.anchor_bottom = 1.0
+	hint_panel.offset_left = -420
+	hint_panel.offset_right = 420
+	hint_panel.offset_top = -52
+	hint_panel.offset_bottom = -12
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.035,0.07,0.11,0.82)
+	hint_style.set_corner_radius_all(8)
+	hint_style.content_margin_left = 12
+	hint_style.content_margin_right = 12
+	hint_style.content_margin_top = 6
+	hint_style.content_margin_bottom = 6
+	hint_panel.add_theme_stylebox_override("panel",hint_style)
+	root.add_child(hint_panel)
+	hud_hint = Label.new()
+	hud_hint.text = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET"
+	hud_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_hint.add_theme_font_size_override("font_size",12)
+	hud_hint.add_theme_color_override("font_color",Color("#E2EBF4"))
+	hint_panel.add_child(hud_hint)
 
 func _update_players(delta: float) -> void:
 	var ball_position: Vector3 = ball_node.position if ball_node != null else Vector3.ZERO
@@ -424,13 +463,14 @@ func _update_ball(delta: float) -> void:
 		ball_node.position.y = 0.25
 		ball_velocity = Vector3.ZERO
 	if ball_node.position.x > PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
-		if ball_node.position.z < 0:
-			home_score += 1
-		else:
-			away_score += 1
+		home_score += 1
+		if hud_hint != null:
+			hud_hint.text = "GOAL!  ·  PALLONE AL CENTRO  ·  WASD MOVIMENTO  ·  SPACE TIRO"
 		_reset_ball()
 	elif ball_node.position.x < -PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
 		away_score += 1
+		if hud_hint != null:
+			hud_hint.text = "GOAL OSPITE!  ·  PALLONE AL CENTRO"
 		_reset_ball()
 
 func _kick_ball(team: String,shoot: bool) -> void:
