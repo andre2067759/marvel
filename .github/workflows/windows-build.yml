@@ -31,7 +31,8 @@ jobs:
             .cache/openfootballbase-data.tar.gz
             data/generated/current_rosters.json
             user_assets/portraits/
-          key: football-dynasty-windows-godot-4.4.1-data-1.38.0
+            user_assets/crests/
+          key: football-dynasty-windows-godot-4.4.1-data-1.38.0-ten-divisions-v2
 
       - name: Set up Python
         uses: actions/setup-python@v5
