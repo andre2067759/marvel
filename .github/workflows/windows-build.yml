@@ -18,39 +18,46 @@ jobs:
       - name: Download Godot 4.4.1 and export templates
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_win64_console.exe.zip" -OutFile godot.zip
+          Invoke-WebRequest -Uri "https://downloads.godotengine.org/?version=4.4.1&flavor=stable&slug=win64.exe.zip" -OutFile godot.zip
           Expand-Archive godot.zip -DestinationPath godot
-          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz" -OutFile templates.tpz
+          Invoke-WebRequest -Uri "https://downloads.godotengine.org/?version=4.4.1&flavor=stable&slug=export_templates.tpz" -OutFile templates.tpz
           Copy-Item templates.tpz templates.zip
           Expand-Archive templates.zip -DestinationPath templates-extracted
-          New-Item -ItemType Directory -Force "$env:APPDATA\Godot\export_templates\4.4.1.stable" | Out-Null
-          Copy-Item "templates-extracted\templates\*" "$env:APPDATA\Godot\export_templates\4.4.1.stable" -Recurse -Force
+          $templateRoot = "templates-extracted\templates"
+          if (-not (Test-Path $templateRoot)) { $templateRoot = "templates-extracted" }
+          $installPath = "$env:APPDATA\Godot\export_templates\4.4.1.stable"
+          New-Item -ItemType Directory -Force $installPath | Out-Null
+          Copy-Item "$templateRoot\*" $installPath -Recurse -Force
+          $godotExe = Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1
+          if ($null -eq $godotExe) { throw "Godot executable not found after extraction." }
 
       - name: Import project
         shell: pwsh
         run: |
-          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --editor --quit
+          $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
+          & $godotExe --headless --path . --editor --quit
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run gameplay QA
         shell: pwsh
         run: |
-          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --script res://tests/qa_runner.gd
+          $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
+          & $godotExe --headless --path . --script res://tests/qa_runner.gd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Export Windows executable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe"
+          $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
+          & $godotExe --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "build\FOOTBALL_DYNASTY.exe")) { throw "Windows export did not create an executable." }
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: FOOTBALL-DYNASTY-Windows
-          path: |
-            build/FOOTBALL_DYNASTY.exe
-            build/FOOTBALL_DYNASTY.pck
+          path: build/FOOTBALL_DYNASTY.exe
           if-no-files-found: error
           retention-days: 30
