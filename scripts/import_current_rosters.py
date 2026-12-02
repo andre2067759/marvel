@@ -18,7 +18,7 @@ import tempfile
 import urllib.request
 import unicodedata
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, unquote, urlparse
 
 DATA_RELEASE = "data-1.38.0"
 DATA_SEASON = "2026/27"
@@ -205,6 +205,69 @@ def download_image(item: dict, output_dir: Path) -> dict | None:
         print(f"[assets] Skipped portrait {item.get('player')}: {exc}")
         return None
 
+def commons_file_title(url: str) -> str:
+    parts = [unquote(x) for x in urlparse(url).path.split("/") if x]
+    if "thumb" in parts:
+        index = parts.index("thumb")
+        if len(parts) > index + 3:
+            return parts[index + 3]
+    return parts[-1] if parts else ""
+
+def download_logo(item: dict, output_dir: Path) -> dict | None:
+    url = str(item.get("logo_commons_url") or "").strip()
+    club_id = str(item.get("id") or "")
+    title = commons_file_title(url)
+    if not url or not club_id or not title:
+        return None
+    try:
+        api_url = (
+            "https://commons.wikimedia.org/w/api.php?action=query&format=json"
+            "&prop=imageinfo&iiprop=extmetadata&titles=" + quote("File:" + title)
+        )
+        api_request = urllib.request.Request(
+            api_url,
+            headers={"User-Agent": "FootballDynasty/0.1 (open data attribution included)"}
+        )
+        with urllib.request.urlopen(api_request, timeout=12) as response:
+            metadata = json.loads(response.read().decode("utf-8"))
+        pages = metadata.get("query", {}).get("pages", {})
+        info = next(
+            (page.get("imageinfo", [{}])[0].get("extmetadata", {}) for page in pages.values() if page.get("imageinfo")),
+            {}
+        )
+        licence = str(info.get("LicenseShortName", {}).get("value", "")).strip()
+        author_html = str(info.get("Artist", {}).get("value", "")).strip()
+        author = re.sub(r"<[^>]+>", "", author_html).strip()
+        if not (licence.casefold().startswith("cc") or "public domain" in licence.casefold()):
+            return None
+        if not author:
+            return None
+        suffix = Path(urlparse(url).path).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+            suffix = Path(title).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+            return None
+        file_name = club_id + suffix
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "FootballDynasty/0.1 (open data attribution included)"}
+        )
+        with urllib.request.urlopen(request, timeout=12) as response:
+            payload = response.read(3_000_000)
+        if not payload:
+            return None
+        (output_dir / file_name).write_bytes(payload)
+        return {
+            "id": club_id,
+            "crest_path": "res://user_assets/crests/" + file_name,
+            "author": author,
+            "license": licence,
+            "source_page": "https://commons.wikimedia.org/wiki/File:" + quote(title.replace(" ", "_")),
+        }
+    except Exception as exc:
+        print(f"[assets] Skipped crest {club_id}: {exc}")
+        return None
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", required=True, type=Path)
@@ -221,6 +284,8 @@ def main() -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     portraits_dir = Path("user_assets/portraits")
     portraits_dir.mkdir(parents=True, exist_ok=True)
+    crests_dir = Path("user_assets/crests")
+    crests_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="football-dynasty-") as temp_name:
         temp_dir = Path(temp_name)
@@ -249,7 +314,8 @@ def main() -> None:
                 COALESCE(NULLIF(c.name_local, ''), NULLIF(c.name_en, ''), cs.club) AS display_name,
                 COALESCE(c.city, '') AS city,
                 COALESCE(c.stadium, '') AS stadium,
-                COALESCE(c.colors_hex, '') AS colors_hex
+                COALESCE(c.colors_hex, '') AS colors_hex,
+                COALESCE(c.logo_commons_url, '') AS logo_commons_url
             FROM read_parquet('{sql_path(club_season_file)}') AS cs
             LEFT JOIN read_parquet('{sql_path(club_file)}') AS c
                 ON c.wikipedia_title = cs.club
@@ -288,7 +354,8 @@ def main() -> None:
 
     clubs_by_id: dict[str, dict] = {}
     external_to_id: dict[tuple[str, str], str] = {}
-    for competition, club_title, display_name, city, stadium, colors_hex in club_rows:
+    logo_tasks: list[dict] = []
+    for competition, club_title, display_name, city, stadium, colors_hex, logo_commons_url in club_rows:
         league_id = LEAGUES[str(competition)]
         title = str(club_title)
         display = str(display_name)
@@ -307,8 +374,11 @@ def main() -> None:
             "id": club_id, "league_id": league_id, "name": display, "short": short,
             "city": str(city or ""), "rating": rating, "primary": primary, "secondary": secondary,
             "budget": max(5_000_000, (rating - 55) * 950_000),
-            "stadium": str(stadium or (str(city) + " Arena"))
+            "stadium": str(stadium or (str(city) + " Arena")),
+            "logo_path": ""
         }
+        if str(logo_commons_url or "").strip():
+            logo_tasks.append({"id": club_id, "logo_commons_url": str(logo_commons_url)})
         external_to_id[(str(competition), title)] = club_id
 
     rosters: dict[str, list[dict]] = {club_id: [] for club_id in clubs_by_id}
@@ -348,6 +418,14 @@ def main() -> None:
         players.sort(key=lambda p: (p["shirt_number"] == 0, p["shirt_number"], p["name"]))
         rosters[club_id] = players[:30]
 
+    logo_credits: list[dict] = []
+    if logo_tasks:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
+            for result in executor.map(lambda item: download_logo(item, crests_dir), logo_tasks):
+                if result:
+                    logo_credits.append(result)
+                    clubs_by_id[result["id"]]["logo_path"] = result["crest_path"]
+
     image_credits: list[dict] = []
     if image_tasks:
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
@@ -380,6 +458,17 @@ def main() -> None:
         "rosters": rosters,
     }
     output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    crest_credit_file = crests_dir / "ATTRIBUTION.txt"
+    crest_credit_lines = [
+        "Club crest attributions for FOOTBALL DYNASTY.",
+        "Only Commons files whose metadata identified a Creative Commons or public-domain licence and an author are bundled.",
+        ""
+    ]
+    for item in logo_credits:
+        crest_credit_lines.append(
+            f"{item['crest_path']} — {item['author']} — {item['license']} — {item['source_page']}"
+        )
+    crest_credit_file.write_text("\\n".join(crest_credit_lines) + "\\n", encoding="utf-8")
     credit_file = portraits_dir / "ATTRIBUTION.txt"
     credit_lines = [
         "Player portrait attributions for FOOTBALL DYNASTY.",
@@ -392,6 +481,7 @@ def main() -> None:
         )
     credit_file.write_text("\n".join(credit_lines) + "\n", encoding="utf-8")
     print(f"[data] Built {len(clubs_by_id)} current clubs and {total_players} attested squad entries.")
+    print(f"[data] Downloaded {len(logo_credits)} attributed, reusable club crests.")
     print(f"[data] Downloaded {len(image_credits)} attributed, reusable player portraits.")
     print(f"[data] Wrote {output_path}")
 
