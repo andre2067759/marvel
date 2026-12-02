@@ -468,7 +468,7 @@ def main() -> None:
         crest_credit_lines.append(
             f"{item['crest_path']} — {item['author']} — {item['license']} — {item['source_page']}"
         )
-    crest_credit_file.write_text("\\n".join(crest_credit_lines) + "\\n", encoding="utf-8")
+    crest_credit_file.write_text("\n".join(crest_credit_lines) + "\n", encoding="utf-8")
     credit_file = portraits_dir / "ATTRIBUTION.txt"
     credit_lines = [
         "Player portrait attributions for FOOTBALL DYNASTY.",
