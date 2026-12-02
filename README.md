@@ -12,10 +12,11 @@ Football Dynasty is a Windows PC football career game combining club management 
 
 ## Current playable foundation
 
-- Career setup with five European top-flight leagues and 96 club identities
+- Career setup with five European top-flight leagues and 2026/27 club identities generated from current-season open data when the build-time import succeeds (96 top-flight clubs in the source snapshot)
 - Club colours, budgets, stadium labels and generated original badge placeholders
 - Squad generation with attributes, potential, morale, fitness, sharpness and player values
-- Selected real-player name seeds for prominent clubs; remaining squad slots use generated players
+- Current-season attested squad names, broad positions, nationalities and shirt numbers from OpenFootballBase-Data when available; missing squads/slots use generated depth players
+- Optional attributed player portraits where the upstream source records a reusable licence and author
 - League calendar, standings, matchweeks and season rollover
 - Live minute-by-minute match simulation with events, score and a custom pitch visual
 - Tactical choices (formation, mentality and style)
