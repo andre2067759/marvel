@@ -4,10 +4,15 @@ class_name MatchEngine
 static func team_strength(squad: Array) -> float:
 	if squad.is_empty():
 		return 60.0
-	var total: float = 0.0
+	var ratings: Array[int] = []
 	for player in squad:
-		total += float(player.get("overall",60))
-	return total / float(squad.size())
+		ratings.append(int(player.get("overall",60)))
+	ratings.sort()
+	var total: float = 0.0
+	var starters: int = mini(11,ratings.size())
+	for i in range(ratings.size()-starters,ratings.size()):
+		total += float(ratings[i])
+	return total / float(starters)
 
 static func start_match(home_club: Dictionary, away_club: Dictionary, home_squad: Array, away_squad: Array, home_tactics: Dictionary, away_tactics: Dictionary, seed_value: int = 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
