@@ -83,11 +83,11 @@ func _draw_player(w: float,h: float) -> void:
 
 	# Neck is drawn behind the collar and head.
 	draw_rect(Rect2(cx-head_r*0.39,head_y+head_r*0.66,head_r*0.78,head_r*1.03),skin_colour,true)
-	draw_polygon(PackedVector2Array([
+	draw_colored_polygon(PackedVector2Array([
 		Vector2(cx-head_r*0.25,head_y+head_r*0.98),
 		Vector2(cx,head_y+head_r*1.30),
 		Vector2(cx+head_r*0.25,head_y+head_r*0.98)
-	]),[skin_colour.darkened(0.12)])
+	]),skin_colour.darkened(0.12))
 
 	# Shirt silhouette, shoulders and layered fabric shadows.
 	var shirt_points := PackedVector2Array([
@@ -135,7 +135,7 @@ func _draw_player(w: float,h: float) -> void:
 		var jaw_factor: float = 0.88 if vertical > 0.35 else 1.0
 		face.append(Vector2(cx+horizontal*head_r*0.83*jaw_factor,head_y+vertical*head_r))
 	draw_colored_polygon(face,skin_colour)
-	draw_arc(Rect2(cx-head_r*0.83,head_y-head_r,head_r*1.66,head_r*2.0),-0.18,PI*0.12,PI*0.88,24,skin_colour.lightened(0.08),maxf(1.0,w*0.012),true)
+	draw_arc(Vector2(cx,head_y),head_r*1.03,PI*0.12,PI*0.88,24,skin_colour.lightened(0.08),maxf(1.0,w*0.012),true)
 
 	# Hairline and hairstyle vary consistently by player ID.
 	var hair_style: int = visual_seed%4
@@ -162,7 +162,7 @@ func _draw_player(w: float,h: float) -> void:
 			Vector2(cx+head_r*0.16,head_y-head_r*0.53)
 		]),hair_colour.lightened(0.10))
 	elif hair_style == 3:
-		draw_arc(Rect2(cx-head_r*0.86,head_y-head_r*1.06,head_r*1.72,head_r*0.92),PI,TAU,24,hair_colour.lightened(0.13),head_r*0.23,true)
+		draw_arc(Vector2(cx,head_y-head_r*0.40),head_r*0.84,PI,TAU,24,hair_colour.lightened(0.13),head_r*0.23,true)
 
 	# Eyebrows, eyes, nose and mouth make the generated portrait read as a face.
 	var eye_y: float = head_y+head_r*0.10
@@ -177,10 +177,10 @@ func _draw_player(w: float,h: float) -> void:
 	draw_line(Vector2(cx+head_r*0.10,eye_y+head_r*0.35),Vector2(cx-head_r*0.01,eye_y+head_r*0.39),skin_colour.darkened(0.16),maxf(0.8,w*0.012),true)
 	draw_line(Vector2(cx-head_r*0.18,head_y+head_r*0.62),Vector2(cx+head_r*0.18,head_y+head_r*0.62),Color("#824D46"),maxf(0.9,w*0.014),true)
 	if visual_seed%3 == 0:
-		draw_arc(Rect2(cx-head_r*0.54,head_y+head_r*0.40,head_r*1.08,head_r*0.72),0.10,PI-0.10,18,hair_colour.darkened(0.1),head_r*0.16,true)
+		draw_arc(Vector2(cx,head_y+head_r*0.62),head_r*0.56,0.10,PI-0.10,18,hair_colour.darkened(0.1),head_r*0.16,true)
 
 	# Soft highlight on cheekbones and forehead.
-	draw_arc(Rect2(cx-head_r*0.65,head_y-head_r*0.25,head_r*1.3,head_r*1.5),PI*1.1,PI*1.82,20,Color(1.0,0.89,0.78,0.25),maxf(0.8,w*0.012),true)
+	draw_arc(Vector2(cx,head_y+head_r*0.50),head_r*0.76,PI*1.1,PI*1.82,20,Color(1.0,0.89,0.78,0.25),maxf(0.8,w*0.012),true)
 
 func _draw_frame(w: float,h: float) -> void:
 	draw_rect(Rect2(Vector2(1,1),Vector2(w-2.0,h-2.0)),Color("#DCE7F2"),false,1.0)
