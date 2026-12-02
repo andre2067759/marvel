@@ -255,9 +255,14 @@ func _run() -> void:
 			return
 	if not _check(state.league_id == "ITA","The top-flight manager changed division unexpectedly"):
 		return
-	var lower_club_id: String = str(state.paired_clubs[0].get("id",""))
+	var lower_league_clubs: Array = FootballDatabase.clubs_for_league("ITA2")
+	if not _check(not lower_league_clubs.is_empty(),"No base Serie B clubs were available for the promotion scenario"):
+		return
+	var lower_club_id: String = str(lower_league_clubs[0].get("id",""))
 	state.start_career("QA Lower Division Manager",lower_club_id)
-	_seed_promotion_tables(state.paired_standings,state.standings,str(state.club.get("id","")))
+	if not _check(state.league_id == "ITA2","The promotion scenario did not start in Serie B"):
+		return
+	_seed_promotion_tables(state.standings,state.paired_standings,str(state.club.get("id","")))
 	var confidence_before_review: int = state.board_confidence
 	var balance_before_review: int = state.club_balance
 	state._evaluate_season_objective()
