@@ -10,6 +10,8 @@ var squad: Array = []
 var starting_xi_ids: Array = []
 var squads_by_club: Dictionary = {}
 var clubs: Array = []
+var world_clubs: Array = []
+var cups: Dictionary = {}
 var fixtures: Array = []
 var standings: Array = []
 var transfer_targets: Array = []
@@ -34,16 +36,18 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 		club = FootballDatabase.club_by_id("inter")
 	league_id = str(club.league_id)
 	clubs = FootballDatabase.clubs_for_league(league_id)
+	world_clubs = FootballDatabase.all_clubs()
 	season = "2026/27"
 	week = 1
 	squads_by_club.clear()
 	var generated_data: Dictionary = FootballDatabase.load_generated_database()
 	var external_rosters: Dictionary = generated_data.get("rosters",{})
-	for team in clubs:
+	for team in world_clubs:
 		var team_id: String = str(team.id)
 		var external_players: Array = external_rosters.get(team_id,[])
 		squads_by_club[team_id] = FootballDatabase.create_squad(team,rng,external_players)
 	squad = squads_by_club[str(club.id)]
+	_build_cups()
 	starting_xi_ids = _pick_initial_lineup_ids(squad)
 	budget = int(club.budget)
 	wage_budget = maxi(90000,int(budget/5))
@@ -52,7 +56,7 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 		wage_bill += int(player.wage)
 	fixtures = CompetitionManager.build_round_robin(_club_ids())
 	standings = CompetitionManager.empty_table(clubs)
-	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,48)
+	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
 	inbox = [
 		{"title":"Benvenuto al club","body":"La dirigenza ti affida la guida tecnica. Costruisci una squadra vincente.","date":"01/07/2026","read":false},
 		{"title":"Obiettivi stagionali","body":"Raggiungi gli obiettivi concordati e gestisci il budget con attenzione.","date":"01/07/2026","read":false}
@@ -60,6 +64,67 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	history.clear()
 	last_result.clear()
 	current_match.clear()
+
+func _build_cups() -> void:
+	var clubs_by_id: Dictionary = {}
+	for team in world_clubs:
+		clubs_by_id[str(team.id)] = team
+	var domestic_ids: Array = []
+	for team in clubs:
+		domestic_ids.append(str(team.id))
+	cups.clear()
+	cups["domestic"] = CupManager.create_cup("domestic","Coppa nazionale",domestic_ids,rng)
+	var ranked: Array = world_clubs.duplicate()
+	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("rating",60))>int(b.get("rating",60)))
+	var european: Array = []
+	for team in ranked:
+		european.append(str(team.id))
+	var champions: Array = european.slice(0,mini(20,european.size()))
+	var europa: Array = european.slice(20,mini(40,european.size()))
+	var conference: Array = european.slice(40,mini(60,european.size()))
+	if not champions.has(str(club.id)) and not europa.has(str(club.id)) and not conference.has(str(club.id)):
+		if conference.size() >= 20:
+			conference.pop_back()
+		conference.append(str(club.id))
+	cups["champions"] = CupManager.create_cup("champions","UEFA Champions League",champions,rng)
+	cups["europa"] = CupManager.create_cup("europa","UEFA Europa League",europa,rng)
+	cups["conference"] = CupManager.create_cup("conference","UEFA Conference League",conference,rng)
+
+func _simulate_cup(cup_id: String,clubs_by_id: Dictionary) -> void:
+	if not cups.has(cup_id):
+		return
+	var cup: Dictionary = cups[cup_id]
+	if bool(cup.get("completed",false)):
+		return
+	var round_data: Dictionary = CupManager.simulate_next_round(cup,clubs_by_id,squads_by_club,rng)
+	if round_data.is_empty():
+		return
+	cups[cup_id] = cup
+	var matches: Array = round_data.get("matches",[])
+	var user_participating: bool = false
+	var user_result: String = ""
+	for match in matches:
+		if str(match.home) == str(club.id) or str(match.away) == str(club.id):
+			user_participating = true
+			var home_name: String = str(clubs_by_id.get(str(match.home),{}).get("name",match.home))
+			var away_name: String = str(clubs_by_id.get(str(match.away),{}).get("name",match.away))
+			user_result = home_name+" "+str(match.home_goals)+" - "+str(match.away_goals)+" "+away_name
+	if user_participating:
+		_add_message(str(cup.name)+" · "+str(round_data.round_name),user_result)
+	elif bool(cup.get("completed",false)):
+		var champion_name: String = str(clubs_by_id.get(str(cup.champion),{}).get("name",cup.champion))
+		_add_message(str(cup.name)+" · Campione",champion_name+" conquista il trofeo.")
+
+func _simulate_scheduled_cups() -> void:
+	var clubs_by_id: Dictionary = {}
+	for team in world_clubs:
+		clubs_by_id[str(team.id)] = team
+	if week % 6 == 2:
+		_simulate_cup("domestic",clubs_by_id)
+	if week % 4 == 0:
+		_simulate_cup("champions",clubs_by_id)
+		_simulate_cup("europa",clubs_by_id)
+		_simulate_cup("conference",clubs_by_id)
 
 func _pick_initial_lineup_ids(players: Array) -> Array:
 	var required_positions: Array[String] = ["POR","TD","DC","DC","TS","CDC","CC","CC","AD","ATT","AS"]
@@ -198,6 +263,7 @@ func simulate_entire_week() -> void:
 			fixture.away_goals = int(match_data.away_goals)
 			fixture.played = true
 			CompetitionManager.apply_result(standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
+	_simulate_scheduled_cups()
 	week += 1
 	if week > int(FootballDatabase.LEAGUES[league_id].teams)*2-2:
 		_start_new_season()
@@ -284,7 +350,7 @@ func train_week() -> void:
 func save_dict() -> Dictionary:
 	return {
 		"manager_name":manager_name,"season":season,"week":week,"club_id":club.get("id","inter"),"league_id":league_id,
-		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"fixtures":fixtures,"standings":standings,
+		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"world_clubs":world_clubs,"cups":cups,"fixtures":fixtures,"standings":standings,
 		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"inbox":inbox,"history":history
@@ -300,6 +366,8 @@ func load_dict(data: Dictionary) -> bool:
 	week = int(data.get("week",1))
 	league_id = str(data.get("league_id","ITA"))
 	clubs = FootballDatabase.clubs_for_league(league_id)
+	world_clubs = data.get("world_clubs",FootballDatabase.all_clubs())
+	cups = data.get("cups",{})
 	squad = data.get("squad",[])
 	starting_xi_ids = data.get("starting_xi_ids",_pick_initial_lineup_ids(squad))
 	squads_by_club = data.get("squads_by_club",{})
