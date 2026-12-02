@@ -1,0 +1,56 @@
+name: Windows Desktop Build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.4.1 and export templates
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_win64_console.exe.zip" -OutFile godot.zip
+          Expand-Archive godot.zip -DestinationPath godot
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz" -OutFile templates.tpz
+          Copy-Item templates.tpz templates.zip
+          Expand-Archive templates.zip -DestinationPath templates-extracted
+          New-Item -ItemType Directory -Force "$env:APPDATA\Godot\export_templates\4.4.1.stable" | Out-Null
+          Copy-Item "templates-extracted\templates\*" "$env:APPDATA\Godot\export_templates\4.4.1.stable" -Recurse -Force
+
+      - name: Import project
+        shell: pwsh
+        run: |
+          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --editor --quit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run gameplay QA
+        shell: pwsh
+        run: |
+          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --script res://tests/qa_runner.gd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Export Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          & ".\godot\Godot_v4.4.1-stable_win64_console.exe" --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: FOOTBALL-DYNASTY-Windows
+          path: |
+            build/FOOTBALL_DYNASTY.exe
+            build/FOOTBALL_DYNASTY.pck
+          if-no-files-found: error
+          retention-days: 30
