@@ -8,6 +8,17 @@ var away_score: int = 0
 var minute: int = 0
 var home_colour: Color = Color("#20A56B")
 var away_colour: Color = Color("#E6E9EE")
+var lineup_players: Array = []
+var lineup_formation: String = "4-3-3"
+var lineup_club_name: String = "CLUB"
+
+func set_lineup(players: Array,formation: String,club_name: String,club_colour: Color) -> void:
+	lineup_players = players.duplicate()
+	lineup_formation = formation
+	lineup_club_name = club_name
+	home_name = club_name
+	home_colour = club_colour
+	queue_redraw()
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(700,390)
@@ -39,7 +50,10 @@ func _draw() -> void:
 	draw_rect(Rect2(rect.end.x-box_w,rect.get_center().y-box_h/2.0,box_w,box_h),line,false,2.0)
 	draw_string(ThemeDB.fallback_font,Vector2(rect.position.x+14,rect.position.y+26),home_name,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color.WHITE)
 	draw_string(ThemeDB.fallback_font,Vector2(rect.end.x-100,rect.position.y+26),away_name,HORIZONTAL_ALIGNMENT_RIGHT,-1,15,Color.WHITE)
-	_draw_team_markers(rect,true)
+	if lineup_players.size() >= 11:
+		_draw_lineup(rect)
+	else:
+		_draw_team_markers(rect,true)
 	_draw_team_markers(rect,false)
 	var ball := Vector2(rect.get_center().x+sin(float(minute)*0.31)*rect.size.x*0.22,rect.get_center().y+cos(float(minute)*0.23)*rect.size.y*0.18)
 	draw_circle(ball,5.0,Color.WHITE)
@@ -56,3 +70,31 @@ func _draw_team_markers(rect: Rect2,is_home: bool) -> void:
 		var pos := Vector2(rect.position.x+rect.size.x*x_factor,rect.position.y+rect.size.y*y_factor)
 		draw_circle(pos,9.0,Color("#0B1720"))
 		draw_circle(pos,6.5,colour)
+
+func _draw_lineup(rect: Rect2) -> void:
+	var rows: Array = lineup_formation.split("-")
+	var line_sizes: Array[int] = []
+	for row in rows:
+		line_sizes.append(int(row))
+	if line_sizes.is_empty():
+		line_sizes = [4,3,3]
+	var positions: Array[Vector2] = []
+	positions.append(Vector2(0.10,0.50))
+	var x_step: float = 0.73 / float(line_sizes.size())
+	for line_index in range(line_sizes.size()):
+		var amount: int = line_sizes[line_index]
+		for slot in range(amount):
+			var y_factor: float = 0.5 if amount == 1 else 0.12 + (0.76 * float(slot) / float(amount-1))
+			positions.append(Vector2(0.16 + x_step * float(line_index),y_factor))
+	while positions.size() < lineup_players.size():
+		positions.append(Vector2(0.86,0.5))
+	for i in range(mini(11,lineup_players.size())):
+		var player: Dictionary = lineup_players[i]
+		var point: Vector2 = positions[i]
+		var pos := Vector2(rect.position.x+rect.size.x*point.x,rect.position.y+rect.size.y*point.y)
+		draw_circle(pos,15.0,Color("#08131C"))
+		draw_circle(pos,11.0,home_colour)
+		draw_arc(pos,11.0,0.0,TAU,32,Color("#EAF3EC"),1.4)
+		draw_string(ThemeDB.fallback_font,pos+Vector2(-5,4),str(player.get("number",i+1)),HORIZONTAL_ALIGNMENT_CENTER,10,10,Color.WHITE)
+		var player_name: String = str(player.get("name","").split(" ")[-1])
+		draw_string(ThemeDB.fallback_font,pos+Vector2(-33,25),player_name,HORIZONTAL_ALIGNMENT_CENTER,66,9,Color.WHITE)
