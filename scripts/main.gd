@@ -308,10 +308,16 @@ func _show_tactics() -> void:
 	pitch.home_name = str(game.club.get("short","CLUB"))
 	pitch.away_name = "FORMAZIONE"
 	pitch.set_lineup(game._starting_players(),game.formation,str(game.club.get("short","CLUB")),Color.from_string(str(game.club.get("primary","#20A56B")),Color("#20A56B")))
+	pitch.lineup_swapped.connect(func(player_ids: Array):
+		game.starting_xi_ids = player_ids.duplicate()
+		SaveManager.save_game(game.save_dict())
+		_show_toast("Formazione aggiornata: posizioni scambiate.")
+	)
 	formation.item_selected.connect(func(_i: int): pitch.set_lineup(game._starting_players(),game.formation,str(game.club.get("short","CLUB")),Color.from_string(str(game.club.get("primary","#20A56B")),Color("#20A56B"))))
 	board.get_child(0).add_child(pitch)
 	row.add_child(board)
 	content_box.add_child(row)
+	content_box.add_child(_label("TRASCINA I GIOCATORI SUL CAMPO PER SCAMBIARE I RUOLI. La nuova disposizione viene salvata automaticamente.",11,ACCENT,true))
 	content_box.add_child(_label("Le impostazioni tattiche influenzano la probabilità di creare occasioni durante la simulazione.",12,MUTED))
 
 func _show_market() -> void:
