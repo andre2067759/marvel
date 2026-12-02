@@ -7,6 +7,7 @@ var week: int = 1
 var club: Dictionary = {}
 var league_id: String = "ITA"
 var squad: Array = []
+var starting_xi_ids: Array = []
 var squads_by_club: Dictionary = {}
 var clubs: Array = []
 var fixtures: Array = []
@@ -43,6 +44,7 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 		var external_players: Array = external_rosters.get(team_id,[])
 		squads_by_club[team_id] = FootballDatabase.create_squad(team,rng,external_players)
 	squad = squads_by_club[str(club.id)]
+	starting_xi_ids = _pick_initial_lineup_ids(squad)
 	budget = int(club.budget)
 	wage_budget = maxi(90000,int(budget/5))
 	wage_bill = 0
@@ -58,6 +60,77 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	history.clear()
 	last_result.clear()
 	current_match.clear()
+
+func _pick_initial_lineup_ids(players: Array) -> Array:
+	var required_positions: Array[String] = ["POR","TD","DC","DC","TS","CDC","CC","CC","AD","ATT","AS"]
+	var selected: Array = []
+	for position in required_positions:
+		var best: Dictionary = {}
+		for player in players:
+			if selected.has(str(player.id)) or str(player.position) != position:
+				continue
+			if best.is_empty() or int(player.overall) > int(best.overall):
+				best = player
+		if best.is_empty():
+			var target_group: String = FootballDatabase.position_group(position)
+			for player in players:
+				if selected.has(str(player.id)) or FootballDatabase.position_group(str(player.position)) != target_group:
+					continue
+				if best.is_empty() or int(player.overall) > int(best.overall):
+					best = player
+		if not best.is_empty():
+			selected.append(str(best.id))
+	return selected
+
+func _best_eleven(players: Array) -> Array:
+	var ids: Array = _pick_initial_lineup_ids(players)
+	var result: Array = []
+	for player in players:
+		if ids.has(str(player.id)):
+			result.append(player)
+	return result
+
+func _starting_players() -> Array:
+	var result: Array = []
+	for player_id in starting_xi_ids:
+		for player in squad:
+			if str(player.id) == str(player_id):
+				result.append(player)
+				break
+	return result
+
+func is_starter(player_id: String) -> bool:
+	return starting_xi_ids.has(player_id)
+
+func set_starting_xi(player_id: String) -> String:
+	var candidate: Dictionary = {}
+	for player in squad:
+		if str(player.id) == player_id:
+			candidate = player
+			break
+	if candidate.is_empty():
+		return "Calciatore non trovato"
+	if starting_xi_ids.has(player_id):
+		return "Il calciatore è già titolare. Promuovi un altro giocatore per cambiare l'undici."
+	var candidate_group: String = FootballDatabase.position_group(str(candidate.position))
+	var replacement_index: int = -1
+	var weakest: int = 100
+	for i in range(starting_xi_ids.size()):
+		for player in squad:
+			if str(player.id) == str(starting_xi_ids[i]) and FootballDatabase.position_group(str(player.position)) == candidate_group:
+				if int(player.overall) < weakest:
+					weakest = int(player.overall)
+					replacement_index = i
+	if replacement_index < 0:
+		return "Non ci sono titolari dello stesso reparto da sostituire"
+	var replaced_id: String = str(starting_xi_ids[replacement_index])
+	starting_xi_ids[replacement_index] = player_id
+	var replaced_name: String = "un titolare"
+	for player in squad:
+		if str(player.id) == replaced_id:
+			replaced_name = str(player.name)
+			break
+	return str(candidate.name)+" titolare al posto di "+replaced_name
 
 func _club_ids() -> Array:
 	var ids: Array = []
@@ -85,10 +158,11 @@ func begin_match() -> bool:
 	var cpu_tactics: Dictionary = {"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"}
 	var home_tactics: Dictionary = user_tactics if home_id == str(club.id) else cpu_tactics
 	var away_tactics: Dictionary = user_tactics if away_id == str(club.id) else cpu_tactics
+	var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
+	var away_players: Array = _starting_players() if away_id == str(club.id) else _best_eleven(squads_by_club.get(away_id,[]))
 	current_match = MatchEngine.start_match(
 		club_for_id(home_id),club_for_id(away_id),
-		squads_by_club.get(home_id,[]),squads_by_club.get(away_id,[]),
-		home_tactics,away_tactics,rng.randi()
+		home_players,away_players,home_tactics,away_tactics,rng.randi()
 	)
 	current_match["fixture_week"] = week
 	current_match["user_club_id"] = str(club.id)
@@ -108,9 +182,11 @@ func simulate_entire_week() -> void:
 		if int(fixture.week) == week and not bool(fixture.played):
 			var home_id: String = str(fixture.home)
 			var away_id: String = str(fixture.away)
+			var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
+			var away_players: Array = _starting_players() if away_id == str(club.id) else _best_eleven(squads_by_club.get(away_id,[]))
 			var match_data: Dictionary = MatchEngine.start_match(
 				club_for_id(home_id),club_for_id(away_id),
-				squads_by_club.get(home_id,[]),squads_by_club.get(away_id,[]),
+				home_players,away_players,
 				{"mentality":"Equilibrata","style":"Possesso"},
 				{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
 			)
@@ -151,9 +227,11 @@ func _finish_user_match() -> void:
 	history.append(last_result.duplicate(true))
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
 	for player in squad:
-		player.fitness = maxi(45,int(player.fitness)-rng.randi_range(7,16))
-		player.morale = clampi(int(player.morale)+(3 if int(player.overall)>80 else 1),35,99)
-		player.appearances = int(player.appearances)+1
+		var played: bool = starting_xi_ids.has(str(player.id))
+		player.fitness = maxi(45,int(player.fitness)-rng.randi_range(7,16) if played else int(player.fitness)-rng.randi_range(1,4))
+		if played:
+			player.appearances = int(player.appearances)+1
+		player.morale = clampi(int(player.morale)+(3 if played and int(player.overall)>80 else 1),35,99)
 
 func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
 	for i in range(transfer_targets.size()):
@@ -203,7 +281,7 @@ func train_week() -> void:
 func save_dict() -> Dictionary:
 	return {
 		"manager_name":manager_name,"season":season,"week":week,"club_id":club.get("id","inter"),"league_id":league_id,
-		"squad":squad,"squads_by_club":squads_by_club,"fixtures":fixtures,"standings":standings,
+		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"fixtures":fixtures,"standings":standings,
 		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"inbox":inbox,"history":history
@@ -220,6 +298,7 @@ func load_dict(data: Dictionary) -> bool:
 	league_id = str(data.get("league_id","ITA"))
 	clubs = FootballDatabase.clubs_for_league(league_id)
 	squad = data.get("squad",[])
+	starting_xi_ids = data.get("starting_xi_ids",_pick_initial_lineup_ids(squad))
 	squads_by_club = data.get("squads_by_club",{})
 	fixtures = data.get("fixtures",[])
 	standings = data.get("standings",[])
