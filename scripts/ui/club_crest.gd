@@ -4,18 +4,30 @@ class_name ClubCrest
 var club_code: String = "FD"
 var main_colour: Color = Color("#285A8E")
 var trim_colour: Color = Color("#F2F4F7")
+var crest_texture: Texture2D
 
 func setup(club_data: Dictionary,diameter: int = 64) -> void:
 	custom_minimum_size = Vector2(diameter,diameter)
 	club_code = str(club_data.get("short","FD"))
 	main_colour = Color.from_string(str(club_data.get("primary","#285A8E")),Color("#285A8E"))
 	trim_colour = Color.from_string(str(club_data.get("secondary","#F2F4F7")),Color("#F2F4F7"))
+	crest_texture = null
+	for extension in ["png","webp","jpg","jpeg","svg"]:
+		var local_crest: String = "res://user_assets/crests/"+str(club_data.get("id",""))+"."+extension
+		if ResourceLoader.exists(local_crest):
+			var loaded: Resource = load(local_crest)
+			if loaded is Texture2D:
+				crest_texture = loaded
+				break
 	queue_redraw()
 
 func _draw() -> void:
 	var w: float = size.x
 	var h: float = size.y
 	if w < 1.0 or h < 1.0:
+		return
+	if crest_texture != null:
+		draw_texture_rect(crest_texture,Rect2(Vector2.ZERO,size),true)
 		return
 	var shield := PackedVector2Array([
 		Vector2(w*0.12,h*0.08),Vector2(w*0.88,h*0.08),
