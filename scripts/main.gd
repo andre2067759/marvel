@@ -533,10 +533,10 @@ func _show_competitions() -> void:
 			var last_round: Dictionary = history.back()
 			body.add_child(_label("Ultimo turno: "+str(last_round.get("round_name","")),10,MUTED))
 			var matches: Array = last_round.get("matches",[])
-			for match in matches.slice(0,3):
-				var home: Dictionary = FootballDatabase.club_by_id(str(match.home))
-				var away: Dictionary = FootballDatabase.club_by_id(str(match.away))
-				body.add_child(_label(str(home.get("short",match.home))+"  "+str(match.home_goals)+" - "+str(match.away_goals)+"  "+str(away.get("short",match.away)),10,MUTED))
+			for cup_fixture in matches.slice(0,3):
+				var home: Dictionary = FootballDatabase.club_by_id(str(cup_fixture.home))
+				var away: Dictionary = FootballDatabase.club_by_id(str(cup_fixture.away))
+				body.add_child(_label(str(home.get("short",cup_fixture.home))+"  "+str(cup_fixture.home_goals)+" - "+str(cup_fixture.away_goals)+"  "+str(away.get("short",cup_fixture.away)),10,MUTED))
 		else:
 			body.add_child(_label("La competizione inizierà durante la stagione.",10,MUTED))
 		cup_grid.add_child(card)
