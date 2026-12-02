@@ -8,6 +8,8 @@ var players: Array = []
 var controlled_index: int = 9
 var ball_node: Node3D
 var ball_velocity: Vector3 = Vector3.ZERO
+var ball_holder_index: int = -1
+var ai_decision_cooldown: float = 0.0
 var camera_node: Camera3D
 var home_score: int = 0
 var away_score: int = 0
@@ -423,15 +425,30 @@ func _build_stadium_hud() -> void:
 
 func _update_players(delta: float) -> void:
 	var ball_position: Vector3 = ball_node.position if ball_node != null else Vector3.ZERO
+	var nearest_by_team: Dictionary = {"home":-1,"away":-1}
+	var nearest_distance: Dictionary = {"home":INF,"away":INF}
+	for i in range(players.size()):
+		var entry: Dictionary = players[i]
+		var actor: Node3D = entry.node
+		var distance: float = actor.position.distance_to(ball_position)
+		var team: String = str(entry.team)
+		if distance < float(nearest_distance[team]):
+			nearest_distance[team] = distance
+			nearest_by_team[team] = i
 	for i in range(players.size()):
 		var entry: Dictionary = players[i]
 		var actor: Node3D = entry.node
 		var base: Vector3 = entry.base
 		var team: String = str(entry.team)
-		var target := base
 		var toward: float = 1.0 if team == "home" else -1.0
-		var drift := Vector3((ball_position.x-base.x)*0.11*toward,0,(ball_position.z-base.z)*0.10)
-		target += drift
+		var target: Vector3 = base+Vector3((ball_position.x-base.x)*0.11*toward,0,(ball_position.z-base.z)*0.10)
+		var nearest_index: int = int(nearest_by_team[team])
+		if i == nearest_index and i != controlled_index and ball_position.distance_to(actor.position) < 38.0:
+			var pressure_offset := Vector3(-toward*1.1,0,0.0)
+			target = ball_position+pressure_offset
+			target.y = 0.0
+			var ai_speed: float = 6.4 if ball_position.distance_to(actor.position) > 10.0 else 4.2
+			actor.position = actor.position.move_toward(target,ai_speed*delta)
 		if i == controlled_index:
 			var movement := Vector3.ZERO
 			if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -450,10 +467,15 @@ func _update_players(delta: float) -> void:
 				actor.position.z = clampf(actor.position.z,-32.0,32.0)
 				target = actor.position
 			if Input.is_key_pressed(KEY_SPACE) and ball_position.distance_to(actor.position) < 3.5 and ball_velocity.length() < 1.0:
-				_kick_ball(team,true)
+				_kick_ball(team,true,controlled_index)
 			if Input.is_key_pressed(KEY_E) and ball_position.distance_to(actor.position) < 3.5 and ball_velocity.length() < 1.0:
-				_kick_ball(team,false)
-		actor.position = actor.position.lerp(target,clampf(delta*1.7,0.0,1.0))
+				_kick_ball(team,false,controlled_index)
+		if i != nearest_index or i == controlled_index:
+			var movement_speed: float = 1.7 if i != controlled_index else 0.0
+			if i != controlled_index:
+				actor.position = actor.position.lerp(target,clampf(delta*movement_speed,0.0,1.0))
+		actor.position.x = clampf(actor.position.x,-51.0,51.0)
+		actor.position.z = clampf(actor.position.z,-32.0,32.0)
 		var look_target := Vector3(ball_position.x,actor.position.y,ball_position.z)
 		if actor.position.distance_to(look_target) > 0.25:
 			actor.look_at(look_target,Vector3.UP)
@@ -461,20 +483,32 @@ func _update_players(delta: float) -> void:
 func _update_ball(delta: float) -> void:
 	if ball_node == null:
 		return
+	ai_decision_cooldown = maxf(0.0,ai_decision_cooldown-delta)
 	if ball_velocity.length() > 0.05:
 		ball_node.position += ball_velocity*delta
 		ball_velocity = ball_velocity.move_toward(Vector3.ZERO,delta*2.7)
 		ball_node.position.y = maxf(0.22,ball_node.position.y+sin(match_clock*8.0)*0.01)
+		ball_holder_index = -1
 	else:
-		var actor: Node3D = players[controlled_index].node if controlled_index < players.size() else null
-		if actor != null:
+		var nearest_index: int = -1
+		var nearest_distance: float = 100000.0
+		for i in range(players.size()):
+			var actor: Node3D = players[i].node
 			var distance: float = ball_node.position.distance_to(actor.position+Vector3(0,0.2,0))
-			if distance < 1.2:
-				ball_node.position = actor.position+Vector3(0,0.25,-0.55)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_index = i
+		if nearest_index >= 0 and nearest_distance < 2.3:
+			ball_holder_index = nearest_index
+			var holder: Node3D = players[nearest_index].node
+			ball_node.position = holder.position+Vector3(0,0.25,-0.55)
+			if nearest_index != controlled_index and ai_decision_cooldown <= 0.0:
+				_ai_play_ball(nearest_index)
+		elif ball_holder_index >= 0 and ball_holder_index < players.size():
+			var holder: Node3D = players[ball_holder_index].node
+			ball_node.position = holder.position+Vector3(0,0.25,-0.55)
 	if absf(ball_node.position.x) > PITCH_LENGTH*0.52 or absf(ball_node.position.z) > PITCH_WIDTH*0.52:
-		ball_node.position = Vector3.ZERO
-		ball_node.position.y = 0.25
-		ball_velocity = Vector3.ZERO
+		_reset_ball()
 	if ball_node.position.x > PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
 		home_score += 1
 		if hud_hint != null:
@@ -488,18 +522,51 @@ func _update_ball(delta: float) -> void:
 		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score)
 		_reset_ball()
 
-func _kick_ball(team: String,shoot: bool) -> void:
-	var direction: float = 1.0 if team == "home" else -1.0
+func _ai_play_ball(player_index: int) -> void:
+	if player_index < 0 or player_index >= players.size():
+		return
+	var team: String = str(players[player_index].team)
+	var attack_direction: float = 1.0 if team == "home" else -1.0
+	var actor: Node3D = players[player_index].node
+	var distance_to_goal: float = absf((PITCH_LENGTH*0.5*attack_direction)-actor.position.x)
+	var can_shoot: bool = distance_to_goal < 27.0 and absf(actor.position.z) < 22.0
+	var shoot: bool = can_shoot and _rng.randf() < 0.55
 	if shoot:
-		ball_velocity = Vector3(direction*22.0,2.4,_rng.randf_range(-5.0,5.0))
+		_kick_ball(team,true,player_index)
 	else:
-		var target: Vector3 = players[controlled_index].node.position+Vector3(direction*8.0,0,_rng.randf_range(-7.0,7.0))
+		_kick_ball(team,false,player_index)
+	ai_decision_cooldown = _rng.randf_range(0.45,0.9)
+
+
+func _kick_ball(team: String,shoot: bool,player_index: int = -1) -> void:
+	var direction: float = 1.0 if team == "home" else -1.0
+	var origin_index: int = player_index if player_index >= 0 and player_index < players.size() else controlled_index
+	if shoot:
+		var lateral: float = _rng.randf_range(-3.2,3.2)
+		ball_velocity = Vector3(direction*22.0,2.4,lateral)
+	else:
+		var passer: Node3D = players[origin_index].node
+		var target: Vector3 = passer.position+Vector3(direction*_rng.randf_range(7.0,13.0),0,_rng.randf_range(-9.0,9.0))
+		var nearest_team_mate: int = -1
+		var best_distance: float = INF
+		for i in range(players.size()):
+			if i == origin_index or str(players[i].team) != team:
+				continue
+			var candidate: Node3D = players[i].node
+			var candidate_distance: float = candidate.position.distance_to(target)
+			if candidate_distance < best_distance:
+				best_distance = candidate_distance
+				nearest_team_mate = i
+		if nearest_team_mate >= 0:
+			target = players[nearest_team_mate].node.position
 		ball_velocity = (target-ball_node.position).normalized()*12.0
 	ball_velocity.y = 1.0
+	ball_holder_index = -1
 
 func _reset_ball() -> void:
 	ball_node.position = Vector3(0,0.25,0)
 	ball_velocity = Vector3.ZERO
+	ball_holder_index = -1
 
 func _update_camera(delta: float) -> void:
 	if ball_node == null or camera_node == null:
