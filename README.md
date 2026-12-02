@@ -18,9 +18,15 @@ Football Dynasty is a Windows PC football career game combining club management 
 - Current-season attested squad names, broad positions, nationalities and shirt numbers from OpenFootballBase-Data when available; missing squads/slots use generated depth players
 - Optional attributed player portraits where the upstream source records a reusable licence and author
 - League calendar, standings, matchweeks and season rollover
-- Live minute-by-minute match simulation with events, score and a custom pitch visual
+- Live minute-by-minute manager match simulation with goal scorers, events, score and player statistics
+- Controllable 3D match mode with a procedural stadium, 22 low-poly players, ball, goals, pitch, camera, crowd, sprint, pass, shot and player switching
+- 3D match score is registered in the user's league table at full time
+- Domestic knockout cup and three simulated continental knockout competitions
 - Tactical choices (formation, mentality and style)
-- Transfer shortlist, offers, counter-offers, budgets and wages
+- Transfer shortlist with offers, counter-offers, world-wide club pool, budgets and wages
+- Player contract renewal negotiations, wage-budget checks and contract expiry notices
+- Youth academy with six generated prospects, potential ratings and first-team promotions
+- Seasonal ageing, retirement checks, player development and new-generation replacements
 - Training focus, inbox and local career save
 - Automated QA and Windows build through GitHub Actions
 
