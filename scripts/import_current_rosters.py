@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+from html import unescape
 import hashlib
 import json
 import re
@@ -237,7 +238,7 @@ def download_logo(item: dict, output_dir: Path) -> dict | None:
         )
         licence = str(info.get("LicenseShortName", {}).get("value", "")).strip()
         author_html = str(info.get("Artist", {}).get("value", "")).strip()
-        author = re.sub(r"<[^>]+>", "", author_html).strip()
+        author = unescape(re.sub(r"<[^>]+>", "", author_html)).strip()
         if not (licence.casefold().startswith("cc") or "public domain" in licence.casefold()):
             return None
         if not author:
@@ -366,8 +367,22 @@ def main() -> None:
         secondary = colours[1] if len(colours) > 1 else "#FFFFFF"
         short = (matched_id[:3].upper() if matched_id else slug(display)[:3].upper())
         rating_defaults = {
-            "inter":89,"milan":86,"juventus":87,"napoli":85,"realmadrid":92,"barcelona":90,
-            "bayern":92,"psg":91,"mancity":91,"arsenal":89,"liverpool":89
+            "inter":89,"milan":86,"juventus":87,"napoli":85,"roma":83,"lazio":81,"atalanta":82,
+            "bologna":79,"fiorentina":78,"torino":76,"udinese":73,"genoa":73,"parma":72,"cagliari":70,
+            "sassuolo":71,"como":74,"lecce":69,"verona":69,"monza":70,"empoli":67,
+            "mancity":91,"arsenal":89,"liverpool":89,"manutd":86,"chelsea":84,"tottenham":82,
+            "newcastle":83,"astonvilla":82,"brighton":79,"westham":78,"everton":76,"nottingham":77,
+            "crystalpalace":76,"fulham":75,"brentford":75,"bournemouth":74,"wolves":74,"leeds":73,
+            "burnley":70,"southampton":70,
+            "realmadrid":92,"barcelona":90,"atletico":87,"athletic":82,"sociedad":81,"villarreal":81,
+            "betis":80,"sevilla":80,"valencia":78,"girona":77,"celta":75,"osasuna":75,"mallorca":74,
+            "getafe":73,"espanyol":73,"alaves":72,"rayo":73,"laspalmas":71,"leganes":69,"valladolid":70,
+            "bayern":92,"dortmund":86,"leverkusen":87,"leipzig":84,"frankfurt":81,"stuttgart":82,
+            "freiburg":78,"wolfsburg":77,"hoffenheim":76,"gladbach":77,"mainz":74,"augsburg":73,
+            "unionberlin":74,"werder":75,"koln":72,"hamburg":73,"schalke":71,"heidenheim":70,
+            "psg":91,"marseille":83,"monaco":82,"lille":81,"lyon":80,"nice":78,"rennes":79,
+            "lens":79,"strasbourg":76,"nantes":74,"toulouse":74,"montpellier":73,"reims":74,
+            "auxerre":71,"lorient":72,"angers":70,"lehavre":70,"metz":69
         }
         rating = rating_defaults.get(club_id, 70)
         clubs_by_id[club_id] = {
