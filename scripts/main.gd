@@ -445,6 +445,23 @@ func _show_competitions() -> void:
 			line.add_child(_cell(_signed(int(row[key])) if key == "gd" else str(row[key]),46,key=="points",ACCENT if key=="points" else TEXT))
 		box.add_child(line)
 	content_box.add_child(table_panel)
+	if not game.paired_standings.is_empty():
+		var paired_league_data: Dictionary = FootballDatabase.LEAGUES.get(game.paired_league_id,{})
+		var paired_title: String = str(paired_league_data.get("name",game.paired_league_id))
+		var paired_panel := _panel(paired_title.to_upper()+"  ·  CLASSIFICA COLLEGATA",Vector2(780,420))
+		var paired_box: VBoxContainer = paired_panel.get_child(0)
+		paired_box.add_child(_label("La divisione collegata viene simulata in parallelo. A fine stagione si applicano promozioni e retrocessioni.",10,MUTED))
+		_add_table_header(paired_box,["POS","SQUADRA","PG","DR","PT"])
+		for i in range(mini(8,game.paired_standings.size())):
+			var paired_row: Dictionary = game.paired_standings[i]
+			var paired_line := HBoxContainer.new()
+			paired_line.add_child(_cell(str(i+1),42))
+			paired_line.add_child(_cell(str(paired_row.get("club_name","")),260,true))
+			paired_line.add_child(_cell(str(paired_row.get("played",0)),54))
+			paired_line.add_child(_cell(_signed(int(paired_row.get("gd",0))),54))
+			paired_line.add_child(_cell(str(paired_row.get("points",0)),54,true,ACCENT))
+			paired_box.add_child(paired_line)
+		content_box.add_child(paired_panel)
 	var fixture_panel := _panel("PROSSIMI RISULTATI",Vector2(780,240))
 	var fixture_box: VBoxContainer = fixture_panel.get_child(0)
 	var shown: int = 0
