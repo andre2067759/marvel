@@ -559,9 +559,15 @@ func _stat_card(caption: String,value: String,detail: String,colour: Color) -> P
 
 func _player_card(player: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(245,144)
-	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,12))
+	card.custom_minimum_size = Vector2(245,150)
+	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,10))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	var portrait := PlayerPortrait.new()
+	portrait.setup(player,game.club,Vector2(70,112))
+	row.add_child(portrait)
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top := HBoxContainer.new()
 	top.add_child(_label(str(player.position),10,ACCENT,true))
 	var spacer := Control.new()
@@ -569,34 +575,19 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	top.add_child(spacer)
 	top.add_child(_label("GEN "+str(player.overall),20,GOLD,true))
 	box.add_child(top)
-	box.add_child(_label(str(player.name),15,TEXT,true))
-	box.add_child(_label(str(player.age)+" anni  ·  POT "+str(player.potential)+"  ·  "+str(player.country),10,MUTED))
+	box.add_child(_label(str(player.name),14,TEXT,true))
+	box.add_child(_label(str(player.age)+" anni · POT "+str(player.potential),10,MUTED))
 	box.add_child(HSeparator.new())
-	var details := HBoxContainer.new()
-	details.add_child(_label("FIT "+str(player.fitness)+"%",10,ACCENT))
-	details.add_child(_label("MOR "+str(player.morale),10,MUTED))
-	details.add_child(_label("VAL "+_money(int(player.value)),10,GOLD))
-	box.add_child(details)
-	card.add_child(box)
+	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),10,ACCENT))
+	box.add_child(_label("VAL "+_money(int(player.value)),10,GOLD))
+	row.add_child(box)
+	card.add_child(row)
 	return card
 
 func _crest(club_data: Dictionary,diameter: int) -> Control:
-	var wrapper := Control.new()
-	wrapper.custom_minimum_size = Vector2(diameter,diameter)
-	var crest := ColorRect.new()
-	crest.color = Color(str(club_data.get("primary","#4B75A5")))
-	crest.size = Vector2(diameter*0.78,diameter*0.86)
-	crest.position = Vector2(diameter*0.11,diameter*0.07)
-	wrapper.add_child(crest)
-	var initials := Label.new()
-	initials.text = str(club_data.get("short","FD"))
-	initials.add_theme_font_size_override("font_size",maxi(10,int(diameter*0.22)))
-	initials.add_theme_color_override("font_color",Color(str(club_data.get("secondary","#FFFFFF"))))
-	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	initials.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	crest.add_child(initials)
-	return wrapper
+	var crest := ClubCrest.new()
+	crest.setup(club_data,diameter)
+	return crest
 
 func _panel(title: String,min_size: Vector2 = Vector2(300,120)) -> PanelContainer:
 	var panel := PanelContainer.new()
