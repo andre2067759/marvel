@@ -305,6 +305,8 @@ func _show_tactics() -> void:
 	pitch.custom_minimum_size = Vector2(720,440)
 	pitch.home_name = str(game.club.get("short","CLUB"))
 	pitch.away_name = "FORMAZIONE"
+	pitch.set_lineup(game._starting_players(),game.formation,str(game.club.get("short","CLUB")),Color.from_string(str(game.club.get("primary","#20A56B")),Color("#20A56B")))
+	formation.item_selected.connect(func(_i: int): pitch.set_lineup(game._starting_players(),game.formation,str(game.club.get("short","CLUB")),Color.from_string(str(game.club.get("primary","#20A56B")),Color("#20A56B"))))
 	board.get_child(0).add_child(pitch)
 	row.add_child(board)
 	content_box.add_child(row)
@@ -570,7 +572,7 @@ func _stat_card(caption: String,value: String,detail: String,colour: Color) -> P
 
 func _player_card(player: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(260,188)
+	card.custom_minimum_size = Vector2(260,210)
 	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,10))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
@@ -599,7 +601,14 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	stats.add_child(_label("FIS  "+str(attributes.get("physical",0)),10,TEXT))
 	box.add_child(stats)
 	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),10,ACCENT))
-	box.add_child(_button("SCHEDA COMPLETA",func(): _show_player_profile(player),false))
+	var actions := HBoxContainer.new()
+	var player_id: String = str(player.id)
+	if game.is_starter(player_id):
+		actions.add_child(_button("TITOLARE",func(): _show_toast("Già schierato nell’undici iniziale"),true))
+	else:
+		actions.add_child(_button("SCHIERA",func(): _promote_player(player_id),true))
+	actions.add_child(_button("SCHEDA",func(): _show_player_profile(player),false))
+	box.add_child(actions)
 	row.add_child(box)
 	card.add_child(row)
 	return card
@@ -771,6 +780,11 @@ func _clear_root() -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
+
+func _promote_player(player_id: String) -> void:
+	var response: String = game.set_starting_xi(player_id)
+	_show_toast(response)
+	_show_tab("Rosa")
 
 func _go_squad() -> void:
 	_show_tab("Rosa")
