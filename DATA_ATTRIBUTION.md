@@ -18,7 +18,9 @@ Player portraits are downloaded only when the upstream records a photo URL, auth
 
 ## Club crests
 
-The game uses original procedural crests based on club colours by default. Local crest files supplied by the user can be placed in user_assets/crests/ and named after the club ID (for example inter.png). Only add third-party crests when their licence permits the intended use and redistribution.
+The build attempts to import original club crests when the upstream club record links to a file on Wikimedia Commons. Before downloading, the importer queries Commons metadata and requires a Creative Commons licence or public-domain status plus an identified author. The bundled user_assets/crests/ATTRIBUTION.txt records the source page, author, and licence. If metadata is missing or the licence is not reusable, the crest is skipped and the game draws an original procedural badge using the club's colours.
+
+Local crest files supplied by the user can be placed in user_assets/crests/ and named after the club ID (for example inter.png). Only add third-party crests when their licence permits the intended use and redistribution.
 
 ## Names and trademarks
 
