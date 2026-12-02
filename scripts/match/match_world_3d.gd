@@ -1,5 +1,8 @@
 extends Node3D
 
+signal goal_scored(team_id: String, home_score: int, away_score: int)
+signal match_completed(home_score: int, away_score: int)
+
 var match_data: Dictionary = {}
 var players: Array = []
 var controlled_index: int = 9
@@ -9,6 +12,8 @@ var camera_node: Camera3D
 var home_score: int = 0
 var away_score: int = 0
 var match_clock: float = 0.0
+var match_finished: bool = false
+var user_club_id: String = ""
 var hud_score: Label
 var hud_hint: Label
 var _rng := RandomNumberGenerator.new()
@@ -28,7 +33,15 @@ func _ready() -> void:
 	_build_stadium_hud()
 
 func _process(delta: float) -> void:
+	if match_finished:
+		return
 	match_clock += delta
+	if match_clock >= 90.0:
+		match_finished = true
+		if hud_hint != null:
+			hud_hint.text = "FINE PARTITA  ·  RISULTATO REGISTRATO NELLA CARRIERA"
+		match_completed.emit(home_score,away_score)
+		return
 	_update_players(delta)
 	_update_ball(delta)
 	_update_camera(delta)
@@ -466,11 +479,13 @@ func _update_ball(delta: float) -> void:
 		home_score += 1
 		if hud_hint != null:
 			hud_hint.text = "GOAL!  ·  PALLONE AL CENTRO  ·  WASD MOVIMENTO  ·  SPACE TIRO"
+		goal_scored.emit(str(match_data.get("home",{}).get("id","home")),home_score,away_score)
 		_reset_ball()
 	elif ball_node.position.x < -PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
 		away_score += 1
 		if hud_hint != null:
 			hud_hint.text = "GOAL OSPITE!  ·  PALLONE AL CENTRO"
+		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score)
 		_reset_ball()
 
 func _kick_ball(team: String,shoot: bool) -> void:
