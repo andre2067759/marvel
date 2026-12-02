@@ -1,6 +1,10 @@
 extends RefCounted
 class_name FootballDatabase
 
+const GENERATED_DATABASE_PATH := "res://data/generated/current_rosters.json"
+static var _external_database_cache: Dictionary = {}
+static var _external_database_loaded: bool = false
+
 const LEAGUES := {
 	"ITA": {"name":"Serie A","country":"Italia","teams":20},
 	"ENG": {"name":"Premier League","country":"Inghilterra","teams":20},
@@ -44,7 +48,22 @@ static func leagues() -> Array:
 		result.append(entry)
 	return result
 
+static func load_generated_database() -> Dictionary:
+	if not _external_database_loaded:
+		_external_database_loaded = true
+		if FileAccess.file_exists(GENERATED_DATABASE_PATH):
+			var file := FileAccess.open(GENERATED_DATABASE_PATH,FileAccess.READ)
+			if file != null:
+				var parsed: Variant = JSON.parse_string(file.get_as_text())
+				file.close()
+				if parsed is Dictionary:
+					_external_database_cache = parsed
+	return _external_database_cache
+
 static func all_clubs() -> Array:
+	var generated: Dictionary = load_generated_database()
+	if generated.has("clubs") and generated.clubs is Array and not generated.clubs.is_empty():
+		return generated.clubs
 	var result: Array = []
 	for row in CLUB_ROWS:
 		var p: PackedStringArray = row.split("|")
@@ -64,22 +83,75 @@ static func club_by_id(club_id: String) -> Dictionary:
 			return club
 	return {}
 
-static func create_squad(club: Dictionary, rng: RandomNumberGenerator) -> Array:
+static func create_squad(club: Dictionary, rng: RandomNumberGenerator, external_roster: Array = []) -> Array:
 	var squad: Array = []
 	var stars: Array = STAR_PLAYERS.get(str(club.id), [])
+	var position_counts: Dictionary = {"DF":0,"MF":0,"FW":0}
+	if not external_roster.is_empty():
+		for i in range(22):
+			var player: Dictionary
+			if i < external_roster.size():
+				var source: Dictionary = external_roster[i]
+				var source_name: String = str(source.get("name",""))
+				var source_position: String = _position_from_group(str(source.get("position","")),position_counts,i)
+				var source_age: Variant = source.get("age",null)
+				var age: int = int(source_age) if source_age != null else rng.randi_range(19,31)
+				var nationality: String = str(source.get("nationality",""))
+				var overall: int = clampi(int(club.get("rating",70))+rng.randi_range(-15,4),52,91)
+				for known in stars:
+					if str(known[0]).to_lower() == source_name.to_lower():
+						overall = int(known[2])
+						if source_age == null:
+							age = int(known[3])
+						if nationality.is_empty():
+							nationality = str(known[4])
+						break
+				player = _make_player(str(club.id),i,source_name,source_position,overall,age,nationality,rng,true)
+				player["number"] = int(source.get("shirt_number",i+1)) if int(source.get("shirt_number",0)) > 0 else i+1
+				player["player_qid"] = str(source.get("player_qid",""))
+				player["portrait_path"] = str(source.get("portrait_path",""))
+				player["source_roster"] = "OpenFootballBase 2026/27"
+				player["age_estimated"] = source_age == null
+			else:
+				player = _generate_depth_player(club,rng,i)
+			squad.append(player)
+		return squad
 	for i in range(22):
 		var player: Dictionary
 		if i < stars.size():
 			var s: Array = stars[i]
 			player = _make_player(str(club.id),i,str(s[0]),str(s[1]),int(s[2]),int(s[3]),str(s[4]),rng,true)
 		else:
-			var first: String = FIRST_NAMES[rng.randi_range(0,FIRST_NAMES.size()-1)]
-			var last: String = LAST_NAMES[rng.randi_range(0,LAST_NAMES.size()-1)]
-			var age: int = rng.randi_range(18,33)
-			var overall: int = clampi(int(club.rating)+rng.randi_range(-14,3),54,87)
-			player = _make_player(str(club.id),i,first+" "+last,POSITIONS[i],overall,age,"",rng,false)
+			player = _generate_depth_player(club,rng,i)
 		squad.append(player)
 	return squad
+
+static func _generate_depth_player(club: Dictionary, rng: RandomNumberGenerator, index: int) -> Dictionary:
+	var first: String = FIRST_NAMES[rng.randi_range(0,FIRST_NAMES.size()-1)]
+	var last: String = LAST_NAMES[rng.randi_range(0,LAST_NAMES.size()-1)]
+	var age: int = rng.randi_range(18,33)
+	var overall: int = clampi(int(club.get("rating",70))+rng.randi_range(-14,3),54,87)
+	return _make_player(str(club.id),index,first+" "+last,POSITIONS[index],overall,age,"",rng,false)
+
+static func _position_from_group(group: String, counts: Dictionary, index: int) -> String:
+	if group == "GK":
+		return "POR"
+	if group == "DF":
+		var defenders: Array[String] = ["DC","DC","TD","TS"]
+		var value: String = defenders[int(counts.DF)%defenders.size()]
+		counts.DF = int(counts.DF)+1
+		return value
+	if group == "MF":
+		var midfielders: Array[String] = ["CC","CDC","CC"]
+		var value: String = midfielders[int(counts.MF)%midfielders.size()]
+		counts.MF = int(counts.MF)+1
+		return value
+	if group == "FW":
+		var forwards: Array[String] = ["ATT","AS","AD"]
+		var value: String = forwards[int(counts.FW)%forwards.size()]
+		counts.FW = int(counts.FW)+1
+		return value
+	return POSITIONS[index % POSITIONS.size()]
 
 static func _make_player(club_id: String, index: int, player_name: String, position: String, overall: int, age: int, country: String, rng: RandomNumberGenerator, real_seed: bool) -> Dictionary:
 	var potential: int = clampi(overall + (rng.randi_range(1,13) if age < 23 else rng.randi_range(-1,5)),overall,95)
