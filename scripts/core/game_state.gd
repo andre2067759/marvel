@@ -36,8 +36,12 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	season = "2026/27"
 	week = 1
 	squads_by_club.clear()
+	var generated_data: Dictionary = FootballDatabase.load_generated_database()
+	var external_rosters: Dictionary = generated_data.get("rosters",{})
 	for team in clubs:
-		squads_by_club[str(team.id)] = FootballDatabase.create_squad(team,rng)
+		var team_id: String = str(team.id)
+		var external_players: Array = external_rosters.get(team_id,[])
+		squads_by_club[team_id] = FootballDatabase.create_squad(team,rng,external_players)
 	squad = squads_by_club[str(club.id)]
 	budget = int(club.budget)
 	wage_budget = maxi(90000,int(budget/5))
