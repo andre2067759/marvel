@@ -4,3 +4,6 @@ build/
 *.tmp
 *.bak
 .DS_Store
+data/generated/
+user_assets/portraits/*
+!user_assets/portraits/ATTRIBUTION.txt
