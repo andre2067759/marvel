@@ -94,7 +94,7 @@ jobs:
           $qaExit = $LASTEXITCODE
           Write-Output $qaOutput
           if ($qaExit -ne 0) { exit $qaExit }
-          if ($qaOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:|\\[QA FAILED\\]") {
+          if ($qaOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:|QA FAILED") {
             throw "Gameplay QA reported an error."
           }
           if ($qaOutput -notmatch "FOOTBALL DYNASTY QA PASSED") {
