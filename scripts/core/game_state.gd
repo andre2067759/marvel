@@ -181,7 +181,7 @@ func _apply_promotions_relegations() -> void:
 	paired_clubs = _clubs_for_league(paired_league_id)
 	_add_message(
 		"Promozioni e retrocessioni",
-		"Promosse in "+str(FootballDatabase.LEAGUES[top_league_id].name)+": "+", ".join(promoted_names)+". Retrocesse in "+str(FootballDatabase.LEAGUES[lower_league_id].name)+": "+", ".join(relegated_names)+"."
+		"Promosse in "+str(FootballDatabase.LEAGUES[top_league_id].name)+": "+", ".join(PackedStringArray(promoted_names))+". Retrocesse in "+str(FootballDatabase.LEAGUES[lower_league_id].name)+": "+", ".join(PackedStringArray(relegated_names))+"."
 	)
 	if previous_club_league != league_id:
 		var destination_name: String = str(FootballDatabase.LEAGUES.get(league_id,{}).get("name",league_id))
