@@ -37,15 +37,15 @@ static func simulate_next_round(cup: Dictionary,clubs_by_id: Dictionary,squads_b
 		var away_club: Dictionary = clubs_by_id.get(away_id,{"id":away_id,"name":away_id,"rating":65})
 		var home_squad: Array = _best_eleven(squads_by_id.get(home_id,[]))
 		var away_squad: Array = _best_eleven(squads_by_id.get(away_id,[]))
-		var match: Dictionary = MatchEngine.start_match(
+		var match_state: Dictionary = MatchEngine.start_match(
 			home_club,away_club,home_squad,away_squad,
 			{"mentality":"Equilibrata","style":"Possesso"},
 			{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
 		)
-		while not bool(match.finished):
-			MatchEngine.advance_minute(match)
-		var home_goals: int = int(match.home_goals)
-		var away_goals: int = int(match.away_goals)
+		while not bool(match_state.finished):
+			MatchEngine.advance_minute(match_state)
+		var home_goals: int = int(match_state.home_goals)
+		var away_goals: int = int(match_state.away_goals)
 		var winner_id: String = home_id if home_goals > away_goals else away_id if away_goals > home_goals else (home_id if rng.randf() >= 0.5 else away_id)
 		winners.append(winner_id)
 		matches.append({
