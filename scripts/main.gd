@@ -528,10 +528,9 @@ func _show_match() -> void:
 func _on_3d_goal(team_id: String,home_score: int,away_score: int) -> void:
 	if _match_score != null and not game.current_match.is_empty():
 		_match_score.text = str(game.current_match.home.name)+"   "+str(home_score)+" - "+str(away_score)+"   "+str(game.current_match.away.name)
-		if team_id == str(game.club.get("id","")):
-			_show_toast("GOOOL! La tua squadra è andata a segno.")
-		else:
-			_show_toast("Rete avversaria.")
+	if _match_log != null:
+		var team_name: String = str(game.club.get("name","La tua squadra")) if team_id == str(game.club.get("id","")) else str(game.current_match.get("away",{}).get("name","Avversari"))
+		_match_log.append_text("[color=#F0C36A]GOAL  ·  "+team_name+"  "+str(home_score)+" - "+str(away_score)+"[/color]\n")
 
 func _on_3d_match_completed(home_score: int,away_score: int) -> void:
 	if game.finish_direct_match(home_score,away_score):
