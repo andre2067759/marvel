@@ -69,7 +69,7 @@ static func advance_minute(match: Dictionary) -> Dictionary:
 				booked["yellow_cards"] = int(booked.get("yellow_cards",0))+1
 				var suspended: bool = int(booked.get("yellow_cards",0)) >= 5
 				if suspended:
-					booked["suspension_weeks"] = maxi(1,int(booked.get("suspension_weeks",0)))
+					booked["suspension_weeks"] = maxi(2,int(booked.get("suspension_weeks",0)))
 					booked["yellow_cards"] = 0
 				event = {"minute":minute,"type":"yellow_card","team":"home" if is_home_card else "away","player":str(booked.get("name","")),"text":"AMMONIZIONE: "+str(booked.get("name",""))+" ("+str(card_team.get("name",""))+")."}
 				if suspended:
