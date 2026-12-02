@@ -20,6 +20,7 @@ var _match_pitch: FootballPitch
 var _match_log: RichTextLabel
 var _match_score: Label
 var _match_action_box: HBoxContainer
+var _match_stats_label: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -660,6 +661,9 @@ func _show_match() -> void:
 		var finished_box: VBoxContainer = finished_panel.get_child(0)
 		finished_box.add_child(_label(str(result.get("home",""))+"   "+str(result.get("home_goals",0))+"  -  "+str(result.get("away_goals",0))+"   "+str(result.get("away","")),24,TEXT,true))
 		finished_box.add_child(_label("La partita è stata registrata nella classifica ufficiale.",12,ACCENT))
+		var final_stats := _label(_match_statistics_text(game.current_match),11,MUTED)
+		final_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		finished_box.add_child(final_stats)
 		content_box.add_child(finished_panel)
 		content_box.add_child(_button("CONCLUDI LA GIORNATA  →",Callable(self,"_finish_week"),true))
 		return
@@ -675,6 +679,12 @@ func _show_match() -> void:
 	clubs_row.add_child(score_box)
 	clubs_row.add_child(_crest(match_data.away,74))
 	content_box.add_child(clubs_row)
+	var stats_panel := _panel("STATISTICHE LIVE",Vector2(760,100))
+	_match_stats_label = _label(_match_statistics_text(match_data),11,MUTED)
+	_match_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_match_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_panel.get_child(0).add_child(_match_stats_label)
+	content_box.add_child(stats_panel)
 	var viewport_holder := SubViewportContainer.new()
 	viewport_holder.custom_minimum_size = Vector2(960,540)
 	viewport_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -771,6 +781,25 @@ func _refresh_match_header() -> void:
 		_match_score.text = str(m.home.name)+"   "+str(m.home_goals)+"  -  "+str(m.away_goals)+"   "+str(m.away.name)
 	if _match_pitch != null:
 		_match_pitch.set_match_data(m)
+	if _match_stats_label != null:
+		_match_stats_label.text = _match_statistics_text(m)
+
+
+func _match_statistics_text(match_data: Dictionary) -> String:
+	var home_possession: int = int(match_data.get("home_possession",50))
+	var away_possession: int = 100-home_possession
+	var home_name: String = str(match_data.get("home",{}).get("short",match_data.get("home",{}).get("name","CASA")))
+	var away_name: String = str(match_data.get("away",{}).get("short",match_data.get("away",{}).get("name","OSPITI")))
+	return "POSSESSO  %d%% — %d%%\nTIRI  %d — %d    IN PORTA  %d — %d    PARATE  %d — %d\nCORNER  %d — %d    FALLI  %d — %d    GIALLE  %d — %d    ROSSE  %d — %d" % [
+		home_possession,away_possession,
+		int(match_data.get("home_shots",0)),int(match_data.get("away_shots",0)),
+		int(match_data.get("home_shots_on_target",0)),int(match_data.get("away_shots_on_target",0)),
+		int(match_data.get("home_saves",0)),int(match_data.get("away_saves",0)),
+		int(match_data.get("home_corners",0)),int(match_data.get("away_corners",0)),
+		int(match_data.get("home_fouls",0)),int(match_data.get("away_fouls",0)),
+		int(match_data.get("home_yellows",0)),int(match_data.get("away_yellows",0)),
+		int(match_data.get("home_reds",0)),int(match_data.get("away_reds",0))
+	]
 
 func _finish_week() -> void:
 	game.simulate_entire_week()
