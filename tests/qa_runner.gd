@@ -13,7 +13,7 @@ func _check(condition: bool,message: String) -> bool:
 func _run() -> void:
 	print("[QA] Checking club database...")
 	var clubs: Array = FootballDatabase.all_clubs()
-	if not _check(clubs.size() >= 96,"Expected at least 96 club identities, found %d" % clubs.size()):
+	if not _check(clubs.size() >= 198,"Expected at least 198 club identities across ten divisions, found %d" % clubs.size()):
 		return
 	for league_id in FootballDatabase.LEAGUES.keys():
 		var league_clubs: Array = FootballDatabase.clubs_for_league(str(league_id))
@@ -41,7 +41,11 @@ func _run() -> void:
 		return
 	if not _check(state.fixtures.size() == 380,"Serie A should contain 380 fixtures"):
 		return
-	if not _check(state.squads_by_club.size() >= 96,"World squad database was not built"):
+	if not _check(state.paired_league_id == "ITA2" and state.paired_standings.size() == 20,"Serie B should be linked to the Serie A career"):
+		return
+	if not _check(state.paired_fixtures.size() == 380,"Parallel Serie B calendar should contain 380 fixtures"):
+		return
+	if not _check(state.squads_by_club.size() >= 198,"World squad database was not built for all ten divisions"):
 		return
 	if not _check(state.starting_xi_ids.size() == 11,"Starting XI should contain exactly 11 players"):
 		return
@@ -74,6 +78,11 @@ func _run() -> void:
 	print("[QA] Live match, score, and player statistics passed.")
 	state.current_match.clear()
 	state.simulate_entire_week()
+	var parallel_matches_played: int = 0
+	for parallel_row in state.paired_standings:
+		parallel_matches_played += int(parallel_row.get("played",0))
+	if not _check(parallel_matches_played > 0,"The linked second division was not simulated in parallel"):
+		return
 	if not _check(state.begin_match(),"Could not start the second league fixture"):
 		return
 	if not _check(state.finish_direct_match(2,1),"Direct 3D match result was not accepted"):
@@ -137,5 +146,45 @@ func _run() -> void:
 		return
 	pitch.queue_free()
 	print("[QA] Formation layouts and drag-and-swap passed.")
-	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, contracts, youth, lineups, match engine, direct match, cups, season rollover and interactive tactics board.")
+	print("[QA] Automatic promotion and relegation in both career tiers...")
+	_seed_promotion_tables(state.standings,state.paired_standings,str(state.club.get("id","")))
+	var expected_promoted: Array = state._sorted_table_rows(state.paired_standings).slice(0,2)
+	var expected_relegated: Array = state._sorted_table_rows(state.standings).slice(state.standings.size()-2,state.standings.size())
+	state._apply_promotions_relegations()
+	for row in expected_promoted:
+		var promoted_club: Dictionary = state._world_club_by_id(str(row.get("club_id","")))
+		if not _check(str(promoted_club.get("league_id","")) == "ITA","Second-tier club was not promoted to Serie A"):
+			return
+	for row in expected_relegated:
+		var relegated_club: Dictionary = state._world_club_by_id(str(row.get("club_id","")))
+		if not _check(str(relegated_club.get("league_id","")) == "ITA2","Bottom Serie A club was not relegated to Serie B"):
+			return
+	if not _check(state.league_id == "ITA","The top-flight manager changed division unexpectedly"):
+		return
+	var lower_club_id: String = str(state.paired_clubs[0].get("id",""))
+	state.start_career("QA Lower Division Manager",lower_club_id)
+	_seed_promotion_tables(state.paired_standings,state.standings,str(state.club.get("id","")))
+	state._apply_promotions_relegations()
+	if not _check(state.league_id == "ITA","A lower-division manager winning promotion did not move to Serie A"):
+		return
+	print("[QA] Promotion and relegation passed in both directions.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation and interactive tactics board.")
 	quit(0)
+
+func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
+	for i in range(top_table.size()):
+		var row: Dictionary = top_table[i]
+		row["played"] = 38
+		row["points"] = 100-i
+		row["gd"] = 100-i
+		row["gf"] = 100-i
+		if str(row.get("club_id","")) == user_club_id:
+			row["points"] = 10000
+			row["gd"] = 10000
+			row["gf"] = 10000
+	for i in range(lower_table.size()):
+		var row: Dictionary = lower_table[i]
+		row["played"] = 38
+		row["points"] = 100-i
+		row["gd"] = 100-i
+		row["gf"] = 100-i
