@@ -15,6 +15,7 @@ var cups: Dictionary = {}
 var fixtures: Array = []
 var standings: Array = []
 var transfer_targets: Array = []
+var academy_candidates: Array = []
 var inbox: Array = []
 var budget: int = 0
 var wage_budget: int = 0
@@ -47,6 +48,7 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 		var external_players: Array = external_rosters.get(team_id,[])
 		squads_by_club[team_id] = FootballDatabase.create_squad(team,rng,external_players)
 	squad = squads_by_club[str(club.id)]
+	_generate_academy_candidates()
 	_build_cups()
 	starting_xi_ids = _pick_initial_lineup_ids(squad)
 	budget = int(club.budget)
@@ -64,6 +66,43 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	history.clear()
 	last_result.clear()
 	current_match.clear()
+
+func _generate_academy_candidates() -> void:
+	academy_candidates.clear()
+	var generated: Array = FootballDatabase.create_squad(club,rng,[])
+	for i in range(6):
+		var player: Dictionary = generated[i].duplicate(true)
+		player.age = rng.randi_range(16,19)
+		player.overall = clampi(int(club.get("rating",70))-rng.randi_range(23,36),46,66)
+		player.potential = clampi(player.overall+rng.randi_range(16,30),player.overall,94)
+		player.value = int(pow(maxf(10.0,float(player.overall-30)),2.0)*450.0)
+		player.wage = rng.randi_range(1500,6500)
+		player.contract_years = 0
+		player.role = "Promessa"
+		player.morale = rng.randi_range(70,95)
+		player.fitness = 100
+		player.id = str(club.id)+"_youth_"+str(rng.randi_range(100000,999999))
+		academy_candidates.append(player)
+	academy_candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.potential)>int(b.potential))
+
+func sign_youth(player_id: String) -> Dictionary:
+	if squad.size() >= 30:
+		return {"status":"Rosa completa","message":"La prima squadra ha raggiunto il limite di 30 giocatori."}
+	if maxi(0,wage_budget-wage_bill) < 1500:
+		return {"status":"Budget ingaggi insufficiente","message":"Non c'è spazio salariale per promuovere il giovane."}
+	for i in range(academy_candidates.size()):
+		var player: Dictionary = academy_candidates[i]
+		if str(player.id) == player_id:
+			var promoted: Dictionary = player.duplicate(true)
+			promoted.contract_years = 3
+			promoted.role = "Giovane"
+			squad.append(promoted)
+			squads_by_club[str(club.id)] = squad
+			wage_bill += int(promoted.wage)
+			academy_candidates.remove_at(i)
+			_add_message("Promozione dal vivaio",str(promoted.name)+" entra in prima squadra.")
+			return {"status":"Giovane promosso","message":str(promoted.name)+" è stato promosso in prima squadra."}
+	return {"status":"Giocatore non trovato","message":"Il prospetto non è più disponibile."}
 
 func _build_cups() -> void:
 	var clubs_by_id: Dictionary = {}
@@ -418,7 +457,7 @@ func save_dict() -> Dictionary:
 		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"world_clubs":world_clubs,"cups":cups,"fixtures":fixtures,"standings":standings,
 		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
-		"transfer_targets":transfer_targets,"inbox":inbox,"history":history
+		"transfer_targets":transfer_targets,"academy_candidates":academy_candidates,"inbox":inbox,"history":history
 	}
 
 func load_dict(data: Dictionary) -> bool:
@@ -446,6 +485,7 @@ func load_dict(data: Dictionary) -> bool:
 	play_style = str(data.get("play_style","Possesso"))
 	training_focus = str(data.get("training_focus","Equilibrato"))
 	transfer_targets = data.get("transfer_targets",[])
+	academy_candidates = data.get("academy_candidates",[])
 	inbox = data.get("inbox",[])
 	history = data.get("history",[])
 	return true
