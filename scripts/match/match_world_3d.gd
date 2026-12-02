@@ -1,0 +1,522 @@
+extends Node3D
+
+signal goal_scored(team_id: String, home_score: int, away_score: int)
+signal match_completed(home_score: int, away_score: int)
+
+var match_data: Dictionary = {}
+var players: Array = []
+var controlled_index: int = 9
+var ball_node: Node3D
+var ball_velocity: Vector3 = Vector3.ZERO
+var camera_node: Camera3D
+var home_score: int = 0
+var away_score: int = 0
+var match_clock: float = 0.0
+var match_finished: bool = false
+var user_club_id: String = ""
+var hud_score: Label
+var hud_hint: Label
+var _rng := RandomNumberGenerator.new()
+
+const PITCH_LENGTH := 105.0
+const PITCH_WIDTH := 68.0
+
+func _ready() -> void:
+	_rng.randomize()
+	_build_environment()
+	_build_pitch()
+	_build_stadium()
+	_build_goals()
+	_spawn_players()
+	_spawn_ball()
+	_build_camera()
+	_build_stadium_hud()
+
+func _process(delta: float) -> void:
+	if match_finished:
+		return
+	match_clock += delta
+	if match_clock >= 90.0:
+		match_finished = true
+		if hud_hint != null:
+			hud_hint.text = "FINE PARTITA  ·  RISULTATO REGISTRATO NELLA CARRIERA"
+		match_completed.emit(home_score,away_score)
+		return
+	_update_players(delta)
+	_update_ball(delta)
+	_update_camera(delta)
+	if hud_score != null:
+		hud_score.text = "%s   %d  -  %d   %s" % [
+			str(match_data.get("home",{}).get("short","HOME")),
+			home_score,away_score,
+			str(match_data.get("away",{}).get("short","AWAY"))
+		]
+
+func _build_environment() -> void:
+	var world := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#101D2A")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#B7C7D8")
+	environment.ambient_light_energy = 0.72
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world.environment = environment
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0,-32.0,0.0)
+	sun.light_energy = 1.4
+	sun.shadow_enabled = true
+	add_child(sun)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0,28,0)
+	fill.light_color = Color("#C7E4FF")
+	fill.light_energy = 0.75
+	fill.omni_range = 95.0
+	add_child(fill)
+
+func _build_pitch() -> void:
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(PITCH_LENGTH,PITCH_WIDTH)
+	ground.mesh = plane
+	ground.position.y = 0.0
+	var grass := StandardMaterial3D.new()
+	grass.albedo_color = Color("#167447")
+	grass.roughness = 1.0
+	ground.material_override = grass
+	add_child(ground)
+	for strip in range(14):
+		var band := MeshInstance3D.new()
+		var band_mesh := PlaneMesh.new()
+		band_mesh.size = Vector2(PITCH_LENGTH/14.0,PITCH_WIDTH)
+		band.mesh = band_mesh
+		band.position = Vector3(-PITCH_LENGTH/2.0+(float(strip)+0.5)*(PITCH_LENGTH/14.0),0.015,0)
+		var band_material := StandardMaterial3D.new()
+		band_material.albedo_color = Color("#1A7D4D") if strip%2 == 0 else Color("#126A41")
+		band_material.roughness = 1.0
+		band.material_override = band_material
+		add_child(band)
+	_draw_pitch_lines()
+	_add_pitch_mark(Vector3(0,0.055,0),0.12)
+
+func _draw_pitch_lines() -> void:
+	var immediate := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#EAF3EC")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = false
+	immediate.surface_begin(Mesh.PRIMITIVE_LINES,material)
+	var x: float = PITCH_LENGTH/2.0
+	var z: float = PITCH_WIDTH/2.0
+	_line(immediate,Vector3(-x,0.06,-z),Vector3(x,0.06,-z))
+	_line(immediate,Vector3(x,0.06,-z),Vector3(x,0.06,z))
+	_line(immediate,Vector3(x,0.06,z),Vector3(-x,0.06,z))
+	_line(immediate,Vector3(-x,0.06,z),Vector3(-x,0.06,-z))
+	_line(immediate,Vector3(0,0.06,-z),Vector3(0,0.06,z))
+	_box_lines(immediate,-x,-x+16.5,20.16)
+	_box_lines(immediate,x-16.5,x,20.16)
+	_box_lines(immediate,-x,-x+5.5,9.16)
+	_box_lines(immediate,x-5.5,x,9.16)
+	for i in range(96):
+		var angle_a: float = TAU*float(i)/96.0
+		var angle_b: float = TAU*float(i+1)/96.0
+		_line(immediate,Vector3(cos(angle_a)*9.15,0.06,sin(angle_a)*9.15),Vector3(cos(angle_b)*9.15,0.06,sin(angle_b)*9.15))
+	immediate.surface_end()
+	var lines := MeshInstance3D.new()
+	lines.mesh = immediate
+	add_child(lines)
+
+func _line(mesh: ImmediateMesh,a: Vector3,b: Vector3) -> void:
+	mesh.surface_add_vertex(a)
+	mesh.surface_add_vertex(b)
+
+func _box_lines(mesh: ImmediateMesh,goal_x: float,inner_x: float,half_width: float) -> void:
+	var direction: float = 1.0 if goal_x < 0.0 else -1.0
+	var end_x: float = goal_x+direction*(absf(goal_x-inner_x))
+	_line(mesh,Vector3(goal_x,0.06,-half_width),Vector3(inner_x,0.06,-half_width))
+	_line(mesh,Vector3(inner_x,0.06,-half_width),Vector3(inner_x,0.06,half_width))
+	_line(mesh,Vector3(inner_x,0.06,half_width),Vector3(goal_x,0.06,half_width))
+	_line(mesh,Vector3(goal_x,0.06,-half_width),Vector3(goal_x,0.06,half_width))
+	_line(mesh,Vector3(end_x,0.06,-half_width),Vector3(end_x,0.06,half_width))
+
+func _add_pitch_mark(position: Vector3,radius: float) -> void:
+	var marker := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius*2.0
+	marker.mesh = mesh
+	marker.position = position
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#F7FAFC")
+	marker.material_override = material
+	add_child(marker)
+
+func _build_stadium() -> void:
+	_add_stand(Vector3(0,8,-43),Vector3(116,16,8),Color("#253548"))
+	_add_stand(Vector3(0,8,43),Vector3(116,16,8),Color("#1B2B3E"))
+	_add_stand(Vector3(-60,8,0),Vector3(8,16,82),Color("#253548"))
+	_add_stand(Vector3(60,8,0),Vector3(8,16,82),Color("#1B2B3E"))
+	_add_crowd()
+	for x in [-57.0,57.0]:
+		for z in [-39.0,39.0]:
+			var tower := MeshInstance3D.new()
+			var post := CylinderMesh.new()
+			post.top_radius = 0.18
+			post.bottom_radius = 0.3
+			post.height = 25.0
+			tower.mesh = post
+			tower.position = Vector3(x,12.5,z)
+			var metal := StandardMaterial3D.new()
+			metal.albedo_color = Color("#8796A8")
+			tower.material_override = metal
+			add_child(tower)
+			var lamp := SpotLight3D.new()
+			lamp.position = Vector3(x,25,z)
+			lamp.rotation_degrees = Vector3(-65,180 if x < 0 else 0,0)
+			lamp.light_energy = 3.2
+			lamp.spot_range = 75.0
+			lamp.spot_angle = 52.0
+			add_child(lamp)
+
+func _add_stand(position: Vector3,dimensions: Vector3,colour: Color) -> void:
+	var stand := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	stand.mesh = mesh
+	stand.position = position
+	var material := StandardMaterial3D.new()
+	material.albedo_color = colour
+	material.roughness = 0.95
+	stand.material_override = material
+	add_child(stand)
+	for tier in range(4):
+		var ledge := MeshInstance3D.new()
+		var ledge_mesh := BoxMesh.new()
+		ledge_mesh.size = Vector3(dimensions.x+0.6,0.25,dimensions.z+0.5) if dimensions.x > dimensions.z else Vector3(dimensions.x+0.5,0.25,dimensions.z+0.6)
+		ledge.mesh = ledge_mesh
+		ledge.position = position+Vector3(0,-5.5+float(tier)*3.2,0)
+		var ledge_mat := StandardMaterial3D.new()
+		ledge_mat.albedo_color = Color("#566579") if tier%2 == 0 else Color("#34485C")
+		ledge.material_override = ledge_mat
+		add_child(ledge)
+
+func _add_crowd() -> void:
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.18
+	sphere.height = 0.32
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	sphere.material = material
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.use_colors = true
+	crowd.mesh = sphere
+	crowd.instance_count = 760
+	var palette: Array[Color] = [Color("#E8EEF4"),Color("#E4B85A"),Color("#C75E65"),Color("#477EB2"),Color("#293849"),Color("#78A58E")]
+	for i in range(crowd.instance_count):
+		var side: int = i%4
+		var x: float = _rng.randf_range(-53.0,53.0)
+		var z: float = -42.0 if side == 0 else 42.0 if side == 1 else _rng.randf_range(-36.0,36.0)
+		if side == 2:
+			x = -58.0
+		elif side == 3:
+			x = 58.0
+		var y: float = _rng.randf_range(3.0,14.0)
+		var scale_value: float = _rng.randf_range(0.7,1.15)
+		var basis := Basis().scaled(Vector3(scale_value,scale_value,scale_value))
+		crowd.set_instance_transform(i,Transform3D(basis,Vector3(x,y,z)))
+		crowd.set_instance_color(i,palette[_rng.randi_range(0,palette.size()-1)])
+	var crowd_instance := MultiMeshInstance3D.new()
+	crowd_instance.multimesh = crowd
+	add_child(crowd_instance)
+
+func _build_goals() -> void:
+	for goal_x in [-52.5,52.5]:
+		var sign_x: float = -1.0 if goal_x < 0.0 else 1.0
+		for side_z in [-3.66,3.66]:
+			_add_goal_post(Vector3(goal_x,1.22,side_z),Vector3(0.16,2.44,0.16))
+		_add_goal_post(Vector3(goal_x,2.44,0),Vector3(0.16,0.16,7.32))
+		for z_offset in [-4.3,4.3]:
+			_add_goal_net_line(Vector3(goal_x+sign_x*2.0,1.2,z_offset),Vector3(goal_x,1.2,z_offset))
+		_add_goal_net_line(Vector3(goal_x+sign_x*2.0,0.1,-4.3),Vector3(goal_x+sign_x*2.0,0.1,4.3))
+
+func _add_goal_post(position: Vector3,dimensions: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	node.mesh = mesh
+	node.position = position
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#F5F7FA")
+	material.metallic = 0.12
+	node.material_override = material
+	add_child(node)
+
+func _add_goal_net_line(a: Vector3,b: Vector3) -> void:
+	var mesh := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#AAB6C3")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES,material)
+	mesh.surface_add_vertex(a)
+	mesh.surface_add_vertex(b)
+	mesh.surface_end()
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	add_child(node)
+
+func _spawn_players() -> void:
+	var home_colour := Color.from_string(str(match_data.get("home",{}).get("primary","#1765A5")),Color("#1765A5"))
+	var away_colour := Color.from_string(str(match_data.get("away",{}).get("primary","#D33A42")),Color("#D33A42"))
+	var home_positions: Array[Vector3] = [
+		Vector3(-48,0,0),Vector3(-33,0,-22),Vector3(-37,0,-7),Vector3(-37,0,7),Vector3(-33,0,22),
+		Vector3(-20,0,-12),Vector3(-18,0,0),Vector3(-20,0,12),Vector3(-7,0,-19),Vector3(-5,0,0),Vector3(-7,0,19)
+	]
+	var away_positions: Array[Vector3] = []
+	for p in home_positions:
+		away_positions.append(Vector3(-p.x,0,-p.z))
+	var home_data: Array = match_data.get("home_squad",[])
+	var away_data: Array = match_data.get("away_squad",[])
+	for i in range(11):
+		var home_player: Dictionary = home_data[i] if i < home_data.size() else {"name":"Home "+str(i+1),"number":i+1}
+		var away_player: Dictionary = away_data[i] if i < away_data.size() else {"name":"Away "+str(i+1),"number":i+1}
+		players.append(_create_player(home_player,home_colour,Color("#ECF1F6"),home_positions[i],"home",i))
+		players.append(_create_player(away_player,away_colour,Color("#F3D0A7"),away_positions[i],"away",i))
+	controlled_index = 18 if str(match_data.get("home",{}).get("id","")) == str(match_data.get("user_club_id","")) else 19
+
+func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,position: Vector3,team: String,index: int) -> Dictionary:
+	var root := Node3D.new()
+	root.position = position
+	add_child(root)
+	var body_material := StandardMaterial3D.new()
+	body_material.albedo_color = shirt_colour
+	body_material.roughness = 0.75
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = shirt_colour.darkened(0.45)
+	var skin_material := StandardMaterial3D.new()
+	skin_material.albedo_color = skin_colour
+	var hair_material := StandardMaterial3D.new()
+	hair_material.albedo_color = Color("#28232A")
+	_add_capsule(root,Vector3(0,1.05,0),0.29,1.0,body_material)
+	_add_capsule(root,Vector3(0,0.42,0),0.24,0.35,dark_material)
+	_add_sphere(root,Vector3(0,1.77,0),0.18,skin_material)
+	_add_capsule(root,Vector3(-0.31,1.0,0),0.10,0.76,body_material,Vector3(0,0,0.28))
+	_add_capsule(root,Vector3(0.31,1.0,0),0.10,0.76,body_material,Vector3(0,0,-0.28))
+	_add_capsule(root,Vector3(-0.13,0.12,0),0.105,0.64,dark_material,Vector3(0,0,0.06))
+	_add_capsule(root,Vector3(0.13,0.12,0),0.105,0.64,dark_material,Vector3(0,0,-0.06))
+	_add_sphere(root,Vector3(0,1.88,-0.03),0.19,hair_material)
+	var label := Label3D.new()
+	label.text = str(data.get("number",index+1))+"  "+str(data.get("name","Player"))
+	label.position = Vector3(0,2.22,0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 24
+	label.pixel_size = 0.004
+	label.modulate = Color("#FFFFFF")
+	root.add_child(label)
+	return {"node":root,"base":position,"team":team,"index":index,"data":data}
+
+func _add_capsule(parent: Node3D,position: Vector3,radius: float,height: float,material: Material,rotation: Vector3 = Vector3.ZERO) -> void:
+	var part := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	part.mesh = mesh
+	part.position = position
+	part.rotation = rotation
+	part.material_override = material
+	parent.add_child(part)
+
+func _add_sphere(parent: Node3D,position: Vector3,radius: float,material: Material) -> void:
+	var part := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius*2.0
+	part.mesh = mesh
+	part.position = position
+	part.material_override = material
+	parent.add_child(part)
+
+func _spawn_ball() -> void:
+	ball_node = Node3D.new()
+	add_child(ball_node)
+	var ball_mesh := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.22
+	sphere.height = 0.44
+	ball_mesh.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#F7F9FC")
+	material.roughness = 0.45
+	ball_mesh.material_override = material
+	ball_node.add_child(ball_mesh)
+	ball_node.position = Vector3(0,0.25,0)
+	_add_sphere(ball_node,Vector3(0.0,0.0,0.205),0.055,StandardMaterial3D.new())
+
+func _build_camera() -> void:
+	camera_node = Camera3D.new()
+	camera_node.position = Vector3(0,58,77)
+	camera_node.rotation_degrees = Vector3(-34,0,0)
+	camera_node.fov = 49
+	camera_node.current = true
+	add_child(camera_node)
+	camera_node.look_at(Vector3(0,0,0),Vector3.UP)
+
+func _build_stadium_hud() -> void:
+	var canvas := CanvasLayer.new()
+	canvas.layer = 5
+	add_child(canvas)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(root)
+	var score_panel := PanelContainer.new()
+	score_panel.anchor_left = 0.5
+	score_panel.anchor_right = 0.5
+	score_panel.offset_left = -300
+	score_panel.offset_right = 300
+	score_panel.offset_top = 18
+	score_panel.offset_bottom = 78
+	var score_style := StyleBoxFlat.new()
+	score_style.bg_color = Color(0.035,0.07,0.11,0.92)
+	score_style.border_color = Color("#47718E")
+	score_style.set_border_width_all(1)
+	score_style.set_corner_radius_all(12)
+	score_style.content_margin_left = 20
+	score_style.content_margin_right = 20
+	score_style.content_margin_top = 10
+	score_style.content_margin_bottom = 10
+	score_panel.add_theme_stylebox_override("panel",score_style)
+	root.add_child(score_panel)
+	hud_score = Label.new()
+	hud_score.text = "FOOTBALL DYNASTY"
+	hud_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_score.add_theme_font_size_override("font_size",24)
+	hud_score.add_theme_color_override("font_color",Color("#FFFFFF"))
+	score_panel.add_child(hud_score)
+	var hint_panel := PanelContainer.new()
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.anchor_top = 1.0
+	hint_panel.anchor_bottom = 1.0
+	hint_panel.offset_left = -420
+	hint_panel.offset_right = 420
+	hint_panel.offset_top = -52
+	hint_panel.offset_bottom = -12
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.035,0.07,0.11,0.82)
+	hint_style.set_corner_radius_all(8)
+	hint_style.content_margin_left = 12
+	hint_style.content_margin_right = 12
+	hint_style.content_margin_top = 6
+	hint_style.content_margin_bottom = 6
+	hint_panel.add_theme_stylebox_override("panel",hint_style)
+	root.add_child(hint_panel)
+	hud_hint = Label.new()
+	hud_hint.text = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET"
+	hud_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_hint.add_theme_font_size_override("font_size",12)
+	hud_hint.add_theme_color_override("font_color",Color("#E2EBF4"))
+	hint_panel.add_child(hud_hint)
+
+func _update_players(delta: float) -> void:
+	var ball_position: Vector3 = ball_node.position if ball_node != null else Vector3.ZERO
+	for i in range(players.size()):
+		var entry: Dictionary = players[i]
+		var actor: Node3D = entry.node
+		var base: Vector3 = entry.base
+		var team: String = str(entry.team)
+		var target := base
+		var toward: float = 1.0 if team == "home" else -1.0
+		var drift := Vector3((ball_position.x-base.x)*0.11*toward,0,(ball_position.z-base.z)*0.10)
+		target += drift
+		if i == controlled_index:
+			var movement := Vector3.ZERO
+			if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+				movement.z -= 1.0
+			if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+				movement.z += 1.0
+			if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+				movement.x -= 1.0
+			if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+				movement.x += 1.0
+			if movement.length() > 0.0:
+				movement = movement.normalized()
+				var speed: float = 8.5 if Input.is_key_pressed(KEY_SHIFT) else 5.2
+				actor.position += movement*speed*delta
+				actor.position.x = clampf(actor.position.x,-51.0,51.0)
+				actor.position.z = clampf(actor.position.z,-32.0,32.0)
+				target = actor.position
+			if Input.is_key_pressed(KEY_SPACE) and ball_position.distance_to(actor.position) < 3.5 and ball_velocity.length() < 1.0:
+				_kick_ball(team,true)
+			if Input.is_key_pressed(KEY_E) and ball_position.distance_to(actor.position) < 3.5 and ball_velocity.length() < 1.0:
+				_kick_ball(team,false)
+		actor.position = actor.position.lerp(target,clampf(delta*1.7,0.0,1.0))
+		var look_target := Vector3(ball_position.x,actor.position.y,ball_position.z)
+		if actor.position.distance_to(look_target) > 0.25:
+			actor.look_at(look_target,Vector3.UP)
+
+func _update_ball(delta: float) -> void:
+	if ball_node == null:
+		return
+	if ball_velocity.length() > 0.05:
+		ball_node.position += ball_velocity*delta
+		ball_velocity = ball_velocity.move_toward(Vector3.ZERO,delta*2.7)
+		ball_node.position.y = maxf(0.22,ball_node.position.y+sin(match_clock*8.0)*0.01)
+	else:
+		var actor: Node3D = players[controlled_index].node if controlled_index < players.size() else null
+		if actor != null:
+			var distance: float = ball_node.position.distance_to(actor.position+Vector3(0,0.2,0))
+			if distance < 1.2:
+				ball_node.position = actor.position+Vector3(0,0.25,-0.55)
+	if absf(ball_node.position.x) > PITCH_LENGTH*0.52 or absf(ball_node.position.z) > PITCH_WIDTH*0.52:
+		ball_node.position = Vector3.ZERO
+		ball_node.position.y = 0.25
+		ball_velocity = Vector3.ZERO
+	if ball_node.position.x > PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
+		home_score += 1
+		if hud_hint != null:
+			hud_hint.text = "GOAL!  ·  PALLONE AL CENTRO  ·  WASD MOVIMENTO  ·  SPACE TIRO"
+		goal_scored.emit(str(match_data.get("home",{}).get("id","home")),home_score,away_score)
+		_reset_ball()
+	elif ball_node.position.x < -PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
+		away_score += 1
+		if hud_hint != null:
+			hud_hint.text = "GOAL OSPITE!  ·  PALLONE AL CENTRO"
+		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score)
+		_reset_ball()
+
+func _kick_ball(team: String,shoot: bool) -> void:
+	var direction: float = 1.0 if team == "home" else -1.0
+	if shoot:
+		ball_velocity = Vector3(direction*22.0,2.4,_rng.randf_range(-5.0,5.0))
+	else:
+		var target: Vector3 = players[controlled_index].node.position+Vector3(direction*8.0,0,_rng.randf_range(-7.0,7.0))
+		ball_velocity = (target-ball_node.position).normalized()*12.0
+	ball_velocity.y = 1.0
+
+func _reset_ball() -> void:
+	ball_node.position = Vector3(0,0.25,0)
+	ball_velocity = Vector3.ZERO
+
+func _update_camera(delta: float) -> void:
+	if ball_node == null or camera_node == null:
+		return
+	var desired := Vector3(clampf(ball_node.position.x*0.18,-8.0,8.0),58.0,77.0)
+	camera_node.position = camera_node.position.lerp(desired,clampf(delta*0.35,0.0,1.0))
+	camera_node.look_at(Vector3(ball_node.position.x*0.12,0,0),Vector3.UP)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_TAB and not players.is_empty():
+			var base_team: String = str(players[controlled_index].team)
+			var next_index: int = controlled_index
+			for i in range(11):
+				next_index = (next_index+2)%players.size()
+				if str(players[next_index].team) == base_team:
+					controlled_index = next_index
+					break
+		elif event.keycode == KEY_R:
+			_reset_ball()
