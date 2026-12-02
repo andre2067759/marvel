@@ -62,6 +62,42 @@ func _run() -> void:
 	if not _check(state.squad.size() == 23,"Promoted youth was not added to the first-team squad"):
 		return
 	print("[QA] Career, contracts, youth academy and starting XI passed.")
+	print("[QA] Procedural player portraits and squad filters...")
+	var portrait := PlayerPortrait.new()
+	portrait.setup(state.squad[0],state.club,Vector2(92,162))
+	portrait.position = Vector2(8,8)
+	root.add_child(portrait)
+	await process_frame
+	if not _check(is_instance_valid(portrait) and portrait.custom_minimum_size == Vector2(92,162),"Procedural player portrait did not initialise"):
+		return
+	var main_script: Script = load("res://scripts/main.gd")
+	if not _check(main_script != null and main_script.can_instantiate(),"Main user interface script could not be instantiated"):
+		return
+	var test_ui: Control = main_script.new()
+	root.add_child(test_ui)
+	test_ui.game = state
+	var test_grid := GridContainer.new()
+	var count_label := Label.new()
+	test_ui._refresh_squad_grid(test_grid,count_label,"Portieri","","Valutazione")
+	if not _check(test_grid.get_child_count() >= 3,"Goalkeeper roster filter returned too few players"):
+		return
+	for card in test_grid.get_children():
+		var card_text: String = card.get_child(0).get_child(0).text if card.get_child_count() > 0 else ""
+		if card_text != "NESSUN RISULTATO":
+			var card_name: String = card.get_child(0).get_child(0).text
+			if not _check(not card_name.is_empty(),"Filtered player card did not render a name"):
+				return
+	var search_grid := GridContainer.new()
+	var search_count := Label.new()
+	var known_name: String = str(state.squad[0].get("name",""))
+	test_ui._refresh_squad_grid(search_grid,search_count,"Tutti",known_name,"Potenziale")
+	if not _check(search_grid.get_child_count() == 1,"Player name search did not return exactly one card"):
+		return
+	search_grid.queue_free()
+	test_grid.queue_free()
+	test_ui.queue_free()
+	portrait.queue_free()
+	print("[QA] Player portraits, role filters and name search passed.")
 	if not _check(state.begin_match(),"Could not start the first user match"):
 		return
 	for minute in range(90):
@@ -214,7 +250,7 @@ func _run() -> void:
 	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
 		return
 	print("[QA] Full career save/load and financial persistence passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board, club finances, facilities and career save/load.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board, player portraits, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
