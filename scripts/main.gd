@@ -525,6 +525,12 @@ func _show_match() -> void:
 		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
 	content_box.add_child(_match_action_box)
 
+func _renew_player(player_id: String,new_wage: int,years: int) -> void:
+	var result: Dictionary = game.renew_contract(player_id,new_wage,years)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status",""))))
+	_show_tab("Rosa")
+
 func _on_3d_goal(team_id: String,home_score: int,away_score: int) -> void:
 	if _match_score != null and not game.current_match.is_empty():
 		_match_score.text = str(game.current_match.home.name)+"   "+str(home_score)+" - "+str(away_score)+"   "+str(game.current_match.away.name)
@@ -701,7 +707,20 @@ func _show_player_profile(player: Dictionary) -> void:
 		box.add_child(line)
 	box.add_child(HSeparator.new())
 	box.add_child(_label("FORMA "+str(player.sharpness)+"%     FITNESS "+str(player.fitness)+"%     MORALE "+str(player.morale),12,ACCENT))
-	box.add_child(_label("INGAGGIO "+_money(int(player.wage))+" / settimana",12,MUTED))
+	box.add_child(_label("INGAGGIO "+_money(int(player.wage))+" / settimana  ·  CONTRATTO "+str(player.get("contract_years",2))+" STAGIONI",12,MUTED))
+	var renewal_controls := HBoxContainer.new()
+	var wage_offer := SpinBox.new()
+	wage_offer.min_value = int(float(player.wage)*1.03)
+	wage_offer.max_value = int(float(player.wage)*1.5)
+	wage_offer.step = 500
+	wage_offer.value = int(float(player.wage)*1.1)
+	wage_offer.custom_minimum_size.x = 150
+	renewal_controls.add_child(wage_offer)
+	var contract_years := _option(["1","2","3","4","5"],"3")
+	contract_years.custom_minimum_size.x = 100
+	renewal_controls.add_child(contract_years)
+	renewal_controls.add_child(_button("RINNOVA",func(): _renew_player(str(player.id),int(wage_offer.value),int(contract_years.get_item_text(contract_years.selected))),true))
+	box.add_child(_field_label("PROPOSTA DI RINNOVO · €/SETTIMANA / ANNI",renewal_controls))
 	dialog.add_child(box)
 	add_child(dialog)
 	dialog.popup_centered()
