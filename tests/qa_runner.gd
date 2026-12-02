@@ -99,5 +99,43 @@ func _run() -> void:
 	if not _check(state.cups.size() == 4,"Cup competitions were not refreshed for the new season"):
 		return
 	print("[QA] Season rollover and cup refresh passed.")
-	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, contracts, youth, lineups, match engine, direct match, cups and season rollover.")
+	print("[QA] Interactive tactics board...")
+	var pitch := FootballPitch.new()
+	pitch.size = Vector2(700,390)
+	root.add_child(pitch)
+	var tactical_lineup: Array = state._starting_players()
+	var club_colour := Color.from_string(str(state.club.get("primary","#20A56B")),Color("#20A56B"))
+	for formation_name in ["4-3-3","4-2-3-1","3-5-2","3-4-3","4-4-2","4-1-4-1"]:
+		pitch.set_lineup(tactical_lineup,formation_name,str(state.club.get("short","CLUB")),club_colour)
+		if not _check(pitch._formation_points().size() == 11,"Tactical formation did not create exactly 11 positions: "+formation_name):
+			pitch.queue_free()
+			return
+	pitch.set_lineup(tactical_lineup,"4-3-3",str(state.club.get("short","CLUB")),club_colour)
+	await process_frame
+	var formation_points: Array[Vector2] = pitch._formation_points()
+	var first_marker := Vector2(8.0+(pitch.size.x-16.0)*formation_points[0].x,8.0+(pitch.size.y-16.0)*formation_points[0].y)
+	var second_marker := Vector2(8.0+(pitch.size.x-16.0)*formation_points[1].x,8.0+(pitch.size.y-16.0)*formation_points[1].y)
+	var first_id: String = str(tactical_lineup[0].get("id",""))
+	var second_id: String = str(tactical_lineup[1].get("id",""))
+	var swapped_ids: Array = []
+	pitch.lineup_swapped.connect(func(ids: Array): swapped_ids = ids.duplicate())
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = first_marker
+	pitch._gui_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = second_marker
+	pitch._gui_input(release)
+	if not _check(swapped_ids.size() == 11,"Dragging players on the pitch did not emit an updated starting XI"):
+		pitch.queue_free()
+		return
+	if not _check(str(swapped_ids[0]) == second_id and str(swapped_ids[1]) == first_id,"Drag-and-swap did not exchange the selected players"):
+		pitch.queue_free()
+		return
+	pitch.queue_free()
+	print("[QA] Formation layouts and drag-and-swap passed.")
+	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, contracts, youth, lineups, match engine, direct match, cups, season rollover and interactive tactics board.")
 	quit(0)
