@@ -55,6 +55,25 @@ static func advance_minute(match: Dictionary) -> Dictionary:
 			event = {"minute":minute,"type":"shot","text":str(match.away.name)+" va al tiro, conclusione fuori!"}
 	elif chance > 0.78:
 		event = {"minute":minute,"type":"moment","text":_neutral_comment(rng)}
+	elif chance > 0.76:
+		var is_home_card: bool = rng.randf() >= 0.5
+		var card_squad: Array = match.home_squad if is_home_card else match.away_squad
+		var card_team: Dictionary = match.home if is_home_card else match.away
+		var booked: Dictionary = _select_carded_player(card_squad,rng)
+		if not booked.is_empty():
+			if rng.randf() < 0.06:
+				booked["red_cards"] = int(booked.get("red_cards",0))+1
+				booked["suspension_weeks"] = int(booked.get("suspension_weeks",0))+2
+				event = {"minute":minute,"type":"red_card","team":"home" if is_home_card else "away","player":str(booked.get("name","")),"text":"CARTELLINO ROSSO! "+str(booked.get("name",""))+" lascia il campo per "+str(card_team.get("name",""))+"."}
+			else:
+				booked["yellow_cards"] = int(booked.get("yellow_cards",0))+1
+				var suspended: bool = int(booked.get("yellow_cards",0)) >= 5
+				if suspended:
+					booked["suspension_weeks"] = maxi(1,int(booked.get("suspension_weeks",0)))
+					booked["yellow_cards"] = 0
+				event = {"minute":minute,"type":"yellow_card","team":"home" if is_home_card else "away","player":str(booked.get("name","")),"text":"AMMONIZIONE: "+str(booked.get("name",""))+" ("+str(card_team.get("name",""))+")."}
+				if suspended:
+					event["text"] += " Scatterà una giornata di squalifica."
 	if minute == 45:
 		event = {"minute":minute,"type":"break","text":"INTERVALLO. Le squadre rientrano negli spogliatoi."}
 	if minute == 90:
@@ -66,6 +85,21 @@ static func advance_minute(match: Dictionary) -> Dictionary:
 	if minute >= 90:
 		match.finished = true
 	return event
+
+static func _select_carded_player(squad: Array,rng: RandomNumberGenerator) -> Dictionary:
+	var candidates: Array = []
+	for player in squad:
+		if int(player.get("suspension_weeks",0)) > 0:
+			continue
+		if str(player.get("position","")) in ["DC","TD","TS","CDC"]:
+			candidates.append(player)
+	if candidates.is_empty():
+		for player in squad:
+			if int(player.get("suspension_weeks",0)) <= 0:
+				candidates.append(player)
+	if candidates.is_empty():
+		return {}
+	return candidates[rng.randi_range(0,candidates.size()-1)]
 
 static func _select_scorer(squad: Array,rng: RandomNumberGenerator) -> Dictionary:
 	if squad.is_empty():
