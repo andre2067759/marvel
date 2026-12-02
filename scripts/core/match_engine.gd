@@ -1,0 +1,75 @@
+extends RefCounted
+class_name MatchEngine
+
+static func team_strength(squad: Array) -> float:
+	if squad.is_empty():
+		return 60.0
+	var total: float = 0.0
+	for player in squad:
+		total += float(player.get("overall",60))
+	return total / float(squad.size())
+
+static func start_match(home_club: Dictionary, away_club: Dictionary, home_squad: Array, away_squad: Array, home_tactics: Dictionary, away_tactics: Dictionary, seed_value: int = 0) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value if seed_value != 0 else int(Time.get_unix_time_from_system())
+	return {"home":home_club.duplicate(true),"away":away_club.duplicate(true),"home_squad":home_squad,"away_squad":away_squad,"home_tactics":home_tactics.duplicate(true),"away_tactics":away_tactics.duplicate(true),"minute":0,"home_goals":0,"away_goals":0,"home_shots":0,"away_shots":0,"home_possession":50,"events":[],"finished":false,"rng_seed":rng.seed,"rng_state":rng.state}
+
+static func advance_minute(match: Dictionary) -> Dictionary:
+	if bool(match.get("finished",false)):
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(match.get("rng_seed",1))
+	rng.state = int(match.get("rng_state",0))
+	var minute: int = int(match.minute)+1
+	match.minute = minute
+	var home_strength: float = team_strength(match.home_squad)+3.0+_tactic_bonus(match.home_tactics)
+	var away_strength: float = team_strength(match.away_squad)+_tactic_bonus(match.away_tactics)
+	var chance: float = rng.randf()
+	var home_probability: float = clampf(0.095+(home_strength-away_strength)*0.003,0.035,0.18)
+	var away_probability: float = clampf(0.085+(away_strength-home_strength)*0.003,0.03,0.17)
+	var event: Dictionary = {}
+	if chance < home_probability:
+		match.home_shots = int(match.home_shots)+1
+		if rng.randf() < 0.19+maxf(0.0,home_strength-75.0)*0.003:
+			match.home_goals = int(match.home_goals)+1
+			event = {"minute":minute,"type":"goal","text":"GOOOL! "+str(match.home.name)+" trova la rete!"}
+		else:
+			event = {"minute":minute,"type":"shot","text":str(match.home.name)+" conclude: il portiere respinge!"}
+	elif chance > 1.0-away_probability:
+		match.away_shots = int(match.away_shots)+1
+		if rng.randf() < 0.18+maxf(0.0,away_strength-75.0)*0.003:
+			match.away_goals = int(match.away_goals)+1
+			event = {"minute":minute,"type":"goal","text":"RETE OSPITE! "+str(match.away.name)+" colpisce in contropiede!"}
+		else:
+			event = {"minute":minute,"type":"shot","text":str(match.away.name)+" va al tiro, conclusione fuori!"}
+	elif chance > 0.78:
+		event = {"minute":minute,"type":"moment","text":_neutral_comment(rng)}
+	if minute == 45:
+		event = {"minute":minute,"type":"break","text":"INTERVALLO. Le squadre rientrano negli spogliatoi."}
+	if minute == 90:
+		event = {"minute":minute,"type":"fulltime","text":"FISCHIO FINALE. La partita è terminata."}
+	if not event.is_empty():
+		match.events.append(event)
+	match.home_possession = clampi(int(round(50.0+(home_strength-away_strength)*0.65+rng.randf_range(-6.0,6.0))),25,75)
+	match.rng_state = rng.state
+	if minute >= 90:
+		match.finished = true
+	return event
+
+static func _tactic_bonus(tactics: Dictionary) -> float:
+	var bonus: float = 0.0
+	var mentality: String = str(tactics.get("mentality","Equilibrata"))
+	if mentality == "Offensiva":
+		bonus += 2.0
+	elif mentality == "Difensiva":
+		bonus -= 1.0
+	var style: String = str(tactics.get("style","Possesso"))
+	if style == "Pressing alto":
+		bonus += 1.0
+	elif style == "Contropiede":
+		bonus += 0.5
+	return bonus
+
+static func _neutral_comment(rng: RandomNumberGenerator) -> String:
+	var comments: Array[String] = ["Grande recupero a centrocampo, il pubblico si accende.","Fase di studio: le squadre cercano spazi tra le linee.","Cross dalla fascia, la difesa allontana di testa.","Contrasto duro ma regolare. Si continua a giocare.","Bellissima combinazione nello stretto, manca l'ultimo passaggio.","La pressione aumenta: entrambe le panchine sono in piedi."]
+	return comments[rng.randi_range(0,comments.size()-1)]
