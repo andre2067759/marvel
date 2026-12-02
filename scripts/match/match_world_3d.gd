@@ -520,7 +520,7 @@ func _update_players(delta: float) -> void:
 		var base: Vector3 = entry.base
 		var team: String = str(entry.team)
 		var toward: float = 1.0 if team == "home" else -1.0
-		var target: Vector3 = base+Vector3((ball_position.x-base.x)*0.11*toward,0,(ball_position.z-base.z)*0.10)
+		var target: Vector3 = base+Vector3((ball_position.x-base.x)*0.11,0,(ball_position.z-base.z)*0.10)
 		var nearest_index: int = int(nearest_by_team[team])
 		if i == nearest_index and i != controlled_index and ball_position.distance_to(actor.position) < 38.0:
 			var pressure_offset := Vector3(-toward*1.1,0,0.0)
