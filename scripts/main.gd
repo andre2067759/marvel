@@ -511,7 +511,10 @@ func _show_finances() -> void:
 	box.add_child(_label("Valore stimato rosa     "+_money(_squad_value()),15,TEXT,true))
 	box.add_child(_label("Stadio: "+str(game.club.get("stadium",""))+"  ·  Capienza "+str(game.stadium_capacity),12,MUTED))
 	box.add_child(_label("Prezzo medio biglietto: "+_money(game.ticket_price),12,MUTED))
-	var price_options := _option(["10","15","20","25","30","35","40","45","50","60","70","80","90","100"],str(game.ticket_price))
+	var selectable_prices: Array = ["10","15","20","25","30","35","40","45","50","60","70","80","90","100"]
+	if not selectable_prices.has(str(game.ticket_price)):
+		selectable_prices.append(str(game.ticket_price))
+	var price_options := _option(selectable_prices,str(game.ticket_price))
 	box.add_child(_field_label("Modifica il prezzo del biglietto",price_options))
 	price_options.item_selected.connect(func(index: int):
 		var result: Dictionary = game.set_ticket_price(int(price_options.get_item_text(index)))
