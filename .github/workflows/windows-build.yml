@@ -74,27 +74,45 @@ jobs:
           $godotExe = Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1
           if ($null -eq $godotExe) { throw "Godot executable not found after extraction." }
 
-      - name: Import project
+      - name: Import project and reject script errors
         shell: pwsh
         run: |
           $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
-          & $godotExe --headless --path . --editor --quit
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $editorOutput = (& $godotExe --headless --path . --editor --quit 2>&1 | Out-String)
+          $editorExit = $LASTEXITCODE
+          Write-Output $editorOutput
+          if ($editorExit -ne 0) { exit $editorExit }
+          if ($editorOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:") {
+            throw "Godot import reported one or more GDScript compilation errors."
+          }
 
-      - name: Run gameplay QA
+      - name: Run gameplay QA and require the success marker
         shell: pwsh
         run: |
           $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
-          & $godotExe --headless --path . --script res://tests/qa_runner.gd --quit-after 600
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qaOutput = (& $godotExe --headless --path . --script res://tests/qa_runner.gd --quit-after 600 2>&1 | Out-String)
+          $qaExit = $LASTEXITCODE
+          Write-Output $qaOutput
+          if ($qaExit -ne 0) { exit $qaExit }
+          if ($qaOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:|\\[QA FAILED\\]") {
+            throw "Gameplay QA reported an error."
+          }
+          if ($qaOutput -notmatch "FOOTBALL DYNASTY QA PASSED") {
+            throw "Gameplay QA did not reach its final success marker."
+          }
 
-      - name: Export Windows executable
+      - name: Export Windows executable and reject script errors
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
           $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
-          & $godotExe --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exportOutput = (& $godotExe --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe" 2>&1 | Out-String)
+          $exportExit = $LASTEXITCODE
+          Write-Output $exportOutput
+          if ($exportExit -ne 0) { exit $exportExit }
+          if ($exportOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:") {
+            throw "Windows export encountered script compilation errors."
+          }
           if (-not (Test-Path "build\FOOTBALL_DYNASTY.exe")) { throw "Windows export did not create an executable." }
 
       - name: Upload Windows build
