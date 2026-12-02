@@ -287,10 +287,42 @@ func _start_new_season() -> void:
 	week = 1
 	standings = CompetitionManager.empty_table(clubs)
 	fixtures = CompetitionManager.build_round_robin(_club_ids())
-	for player in squad:
-		player.fitness = mini(100,int(player.fitness)+15)
-		player.age = int(player.age)+1
-	_add_message("Nuova stagione", "La stagione "+previous+" è terminata. È iniziata "+season+".")
+	var club_lookup: Dictionary = {}
+	for team in world_clubs:
+		club_lookup[str(team.id)] = team
+	for team_id in squads_by_club.keys():
+		var team_squad: Array = squads_by_club[team_id]
+		for index in range(team_squad.size()-1,-1,-1):
+			var player: Dictionary = team_squad[index]
+			player.age = int(player.get("age",20))+1
+			player.fitness = mini(100,int(player.get("fitness",80))+15)
+			player.contract_years = maxi(0,int(player.get("contract_years",2))-1)
+			if int(player.age) < 24 and int(player.overall) < int(player.potential) and rng.randf() < 0.2:
+				player.overall = mini(int(player.potential),int(player.overall)+1)
+			if int(player.age) >= 37 and rng.randf() < 0.22:
+				if str(team_id) == str(club.id):
+					_add_message("Ritiro",str(player.name)+" ha deciso di ritirarsi dal calcio giocato.")
+				team_squad.remove_at(index)
+				continue
+			if int(player.contract_years) <= 1 and str(team_id) == str(club.id):
+				_add_message("Contratto in scadenza",str(player.name)+" ha ancora "+str(player.contract_years)+" stagione/i di contratto.")
+		while team_squad.size() < 22:
+			var team_data: Dictionary = club_lookup.get(str(team_id),club)
+			var youth_pool: Array = FootballDatabase.create_squad(team_data,rng,[])
+			var youth: Dictionary = youth_pool[0]
+			youth.age = rng.randi_range(16,19)
+			youth.overall = clampi(int(team_data.get("rating",65))-rng.randi_range(22,34),48,69)
+			youth.potential = clampi(youth.overall+rng.randi_range(14,26),youth.overall,94)
+			youth.value = int(pow(maxf(10.0,float(youth.overall-35)),2.2)*400.0)
+			youth.role = "Giovane"
+			youth.contract_years = 3
+			youth.id = str(team_id)+"_academy_"+str(rng.randi_range(100000,999999))
+			team_squad.append(youth)
+		squads_by_club[team_id] = team_squad
+	squad = squads_by_club[str(club.id)]
+	_build_cups()
+	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
+	_add_message("Nuova stagione","La stagione "+previous+" è terminata. È iniziata "+season+". Le rose si sono aggiornate con ritiri, crescita e nuovi giovani.")
 
 func _finish_user_match() -> void:
 	var fixture: Dictionary = next_fixture()
@@ -340,6 +372,28 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 				negotiation["status"] = "Trasferimento concluso"
 			return negotiation
 	return {"status":"Giocatore non disponibile"}
+
+func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictionary:
+	for player in squad:
+		if str(player.id) == player_id:
+			var current_wage: int = int(player.get("wage",0))
+			var minimum_offer: int = int(float(current_wage)*1.03)
+			if new_weekly_wage < minimum_offer:
+				return {"status":"Offerta rifiutata","message":str(player.name)+" chiede almeno "+_currency(minimum_offer)+" a settimana."}
+			if new_weekly_wage > current_wage+maxi(2500,current_wage/2):
+				return {"status":"Offerta eccessiva","message":"La richiesta supera il margine di crescita salariale previsto."}
+			if new_weekly_wage > wage_budget-(wage_bill-current_wage):
+				return {"status":"Budget ingaggi insufficiente","message":"Il monte ingaggi non può sostenere questa proposta."}
+			player.wage = new_weekly_wage
+			player.contract_years = clampi(years,1,5)
+			player.morale = mini(100,int(player.morale)+8)
+			wage_bill += new_weekly_wage-current_wage
+			_add_message("Rinnovo firmato",str(player.name)+" ha rinnovato per "+str(player.contract_years)+" stagioni.")
+			return {"status":"Rinnovo accettato","message":str(player.name)+" ha firmato il nuovo contratto."}
+	return {"status":"Calciatore non trovato","message":"Il calciatore non è più nella rosa."}
+
+func _currency(value: int) -> String:
+	return "€ "+str(value)
 
 func change_training_focus(focus: String) -> void:
 	training_focus = focus
