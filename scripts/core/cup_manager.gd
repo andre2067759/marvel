@@ -74,10 +74,33 @@ static func _best_eleven(squad: Array) -> Array:
 	var result: Array = []
 	if squad.is_empty():
 		return result
-	var sorted: Array = squad.duplicate()
-	sorted.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("overall",60))>int(b.get("overall",60)))
-	for i in range(mini(11,sorted.size())):
-		result.append(sorted[i])
+	var required: Array[String] = ["POR","TD","DC","DC","TS","CDC","CC","CC","AD","ATT","AS"]
+	var used: Array = []
+	for position in required:
+		var chosen: Dictionary = {}
+		for player in squad:
+			if used.has(str(player.id)) or str(player.position) != position:
+				continue
+			if chosen.is_empty() or int(player.get("overall",60))>int(chosen.get("overall",60)):
+				chosen = player
+		if chosen.is_empty():
+			var group: String = FootballDatabase.position_group(position)
+			for player in squad:
+				if used.has(str(player.id)) or FootballDatabase.position_group(str(player.position)) != group:
+					continue
+				if chosen.is_empty() or int(player.get("overall",60))>int(chosen.get("overall",60)):
+					chosen = player
+		if not chosen.is_empty():
+			used.append(str(chosen.id))
+			result.append(chosen)
+	if result.size() < mini(11,squad.size()):
+		var sorted: Array = squad.duplicate()
+		sorted.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("overall",60))>int(b.get("overall",60)))
+		for player in sorted:
+			if result.size() >= 11:
+				break
+			if not used.has(str(player.id)):
+				result.append(player)
 	return result
 
 static func _round_name(remaining: int) -> String:
