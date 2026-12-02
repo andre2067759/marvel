@@ -126,6 +126,9 @@ static func create_squad(club: Dictionary, rng: RandomNumberGenerator, external_
 		squad.append(player)
 	return squad
 
+static func generate_youth_player(club: Dictionary,rng: RandomNumberGenerator,index: int) -> Dictionary:
+	return _generate_depth_player(club,rng,index+11)
+
 static func _generate_depth_player(club: Dictionary, rng: RandomNumberGenerator, index: int) -> Dictionary:
 	var first: String = FIRST_NAMES[rng.randi_range(0,FIRST_NAMES.size()-1)]
 	var last: String = LAST_NAMES[rng.randi_range(0,LAST_NAMES.size()-1)]
