@@ -134,7 +134,7 @@ static func _generate_depth_player(club: Dictionary, rng: RandomNumberGenerator,
 	var last: String = LAST_NAMES[rng.randi_range(0,LAST_NAMES.size()-1)]
 	var age: int = rng.randi_range(18,33)
 	var overall: int = clampi(int(club.get("rating",70))+rng.randi_range(-14,3),54,87)
-	return _make_player(str(club.id),index,first+" "+last,POSITIONS[index],overall,age,"",rng,false)
+	return _make_player(str(club.id),index,first+" "+last,POSITIONS[index % POSITIONS.size()],overall,age,"",rng,false)
 
 static func _position_from_group(group: String, counts: Dictionary, index: int) -> String:
 	if group == "GK":
