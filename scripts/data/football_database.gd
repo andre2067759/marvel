@@ -84,7 +84,27 @@ static func create_squad(club: Dictionary, rng: RandomNumberGenerator) -> Array:
 static func _make_player(club_id: String, index: int, player_name: String, position: String, overall: int, age: int, country: String, rng: RandomNumberGenerator, real_seed: bool) -> Dictionary:
 	var potential: int = clampi(overall + (rng.randi_range(1,13) if age < 23 else rng.randi_range(-1,5)),overall,95)
 	var value: int = int(pow(maxf(10.0,float(overall-35)),2.45)*850.0*(1.0+maxf(0.0,float(25-age))*0.025))
-	return {"id":club_id+"_p"+str(index)+"_"+str(rng.randi_range(1000,9999)),"name":player_name,"position":position,"overall":overall,"potential":potential,"age":age,"country":country,"value":value,"wage":int(maxf(1200.0,float(overall*overall)*10.0)),"morale":rng.randi_range(65,92),"fitness":rng.randi_range(85,100),"sharpness":rng.randi_range(60,90),"number":index+1,"role":"Importante" if overall>=83 else "Rotazione","real_seed":real_seed,"appearances":0,"goals":0,"assists":0}
+	var attributes: Dictionary = {
+		"pace":clampi(overall+rng.randi_range(-12,11),28,99),
+		"shooting":clampi(overall+rng.randi_range(-13,10),25,99),
+		"passing":clampi(overall+rng.randi_range(-10,10),30,99),
+		"dribbling":clampi(overall+rng.randi_range(-12,12),25,99),
+		"defending":clampi(overall+rng.randi_range(-14,12),20,99),
+		"physical":clampi(overall+rng.randi_range(-10,12),30,99),
+		"keeping":clampi(overall+rng.randi_range(-25,12),10,99)
+	}
+	if position == "POR":
+		attributes.keeping = clampi(overall+rng.randi_range(-5,12),30,99)
+		attributes.defending = clampi(overall+rng.randi_range(-22,-7),20,85)
+		attributes.shooting = clampi(overall+rng.randi_range(-42,-25),5,50)
+	else:
+		attributes.keeping = rng.randi_range(5,20)
+	if position in ["DC","TD","TS","CDC"]:
+		attributes.defending = clampi(overall+rng.randi_range(1,13),30,99)
+	if position in ["AD","AS","ATT"]:
+		attributes.pace = clampi(overall+rng.randi_range(2,15),35,99)
+		attributes.shooting = clampi(overall+rng.randi_range(-2,14),30,99)
+	return {"id":club_id+"_p"+str(index)+"_"+str(rng.randi_range(1000,9999)),"name":player_name,"position":position,"overall":overall,"potential":potential,"age":age,"country":country,"value":value,"wage":int(maxf(1200.0,float(overall*overall)*10.0)),"morale":rng.randi_range(65,92),"fitness":rng.randi_range(85,100),"sharpness":rng.randi_range(60,90),"attributes":attributes,"number":index+1,"role":"Importante" if overall>=83 else "Rotazione","real_seed":real_seed,"appearances":0,"goals":0,"assists":0}
 
 static func position_group(position: String) -> String:
 	if position == "POR":
