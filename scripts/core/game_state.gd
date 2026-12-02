@@ -1,0 +1,231 @@
+extends RefCounted
+class_name GameState
+
+var manager_name: String = "Allenatore"
+var season: String = "2026/27"
+var week: int = 1
+var club: Dictionary = {}
+var league_id: String = "ITA"
+var squad: Array = []
+var squads_by_club: Dictionary = {}
+var clubs: Array = []
+var fixtures: Array = []
+var standings: Array = []
+var transfer_targets: Array = []
+var inbox: Array = []
+var budget: int = 0
+var wage_budget: int = 0
+var wage_bill: int = 0
+var training_focus: String = "Equilibrato"
+var formation: String = "4-3-3"
+var mentality: String = "Equilibrata"
+var play_style: String = "Possesso"
+var current_match: Dictionary = {}
+var last_result: Dictionary = {}
+var history: Array = []
+var rng := RandomNumberGenerator.new()
+
+func start_career(new_manager_name: String, selected_club_id: String) -> void:
+	rng.randomize()
+	manager_name = new_manager_name.strip_edges() if not new_manager_name.strip_edges().is_empty() else "Allenatore"
+	club = FootballDatabase.club_by_id(selected_club_id)
+	if club.is_empty():
+		club = FootballDatabase.club_by_id("inter")
+	league_id = str(club.league_id)
+	clubs = FootballDatabase.clubs_for_league(league_id)
+	season = "2026/27"
+	week = 1
+	squads_by_club.clear()
+	for team in clubs:
+		squads_by_club[str(team.id)] = FootballDatabase.create_squad(team,rng)
+	squad = squads_by_club[str(club.id)]
+	budget = int(club.budget)
+	wage_budget = maxi(90000,int(budget/5))
+	wage_bill = 0
+	for player in squad:
+		wage_bill += int(player.wage)
+	fixtures = CompetitionManager.build_round_robin(_club_ids())
+	standings = CompetitionManager.empty_table(clubs)
+	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,48)
+	inbox = [
+		{"title":"Benvenuto al club","body":"La dirigenza ti affida la guida tecnica. Costruisci una squadra vincente.","date":"01/07/2026","read":false},
+		{"title":"Obiettivi stagionali","body":"Raggiungi gli obiettivi concordati e gestisci il budget con attenzione.","date":"01/07/2026","read":false}
+	]
+	history.clear()
+	last_result.clear()
+	current_match.clear()
+
+func _club_ids() -> Array:
+	var ids: Array = []
+	for team in clubs:
+		ids.append(str(team.id))
+	return ids
+
+func next_fixture() -> Dictionary:
+	for fixture in fixtures:
+		if int(fixture.week) == week and not bool(fixture.played):
+			if str(fixture.home) == str(club.id) or str(fixture.away) == str(club.id):
+				return fixture
+	return {}
+
+func club_for_id(club_id: String) -> Dictionary:
+	return FootballDatabase.club_by_id(club_id)
+
+func begin_match() -> bool:
+	var fixture: Dictionary = next_fixture()
+	if fixture.is_empty():
+		return false
+	var home_id: String = str(fixture.home)
+	var away_id: String = str(fixture.away)
+	current_match = MatchEngine.start_match(
+		club_for_id(home_id),club_for_id(away_id),
+		squads_by_club.get(home_id,[]),squads_by_club.get(away_id,[]),
+		{"formation":formation,"mentality":mentality,"style":play_style},
+		{"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"},
+		rng.randi()
+	)
+	current_match["fixture_week"] = week
+	return true
+
+func advance_match_minute() -> Dictionary:
+	if current_match.is_empty():
+		return {}
+	var event: Dictionary = MatchEngine.advance_minute(current_match)
+	if bool(current_match.get("finished",false)):
+		_finish_user_match()
+	return event
+
+func simulate_entire_week() -> void:
+	for fixture in fixtures:
+		if int(fixture.week) == week and not bool(fixture.played):
+			var home_id: String = str(fixture.home)
+			var away_id: String = str(fixture.away)
+			var match_data: Dictionary = MatchEngine.start_match(
+				club_for_id(home_id),club_for_id(away_id),
+				squads_by_club.get(home_id,[]),squads_by_club.get(away_id,[]),
+				{"mentality":"Equilibrata","style":"Possesso"},
+				{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
+			)
+			while not bool(match_data.finished):
+				MatchEngine.advance_minute(match_data)
+			fixture.home_goals = int(match_data.home_goals)
+			fixture.away_goals = int(match_data.away_goals)
+			fixture.played = true
+			CompetitionManager.apply_result(standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
+	week += 1
+	if week > int(FootballDatabase.LEAGUES[league_id].teams)*2-2:
+		_start_new_season()
+
+func _start_new_season() -> void:
+	var previous: String = season
+	var year_parts: PackedStringArray = season.split("/")
+	var next_year: int = int(year_parts[0])+1
+	season = str(next_year)+"/"+str((next_year+1)%100).pad_zeros(2)
+	week = 1
+	standings = CompetitionManager.empty_table(clubs)
+	fixtures = CompetitionManager.build_round_robin(_club_ids())
+	for player in squad:
+		player.fitness = mini(100,int(player.fitness)+15)
+		player.age = int(player.age)+1
+	_add_message("Nuova stagione", "La stagione "+previous+" è terminata. È iniziata "+season+".")
+
+func _finish_user_match() -> void:
+	var fixture: Dictionary = next_fixture()
+	if fixture.is_empty():
+		return
+	var home_id: String = str(fixture.home)
+	var away_id: String = str(fixture.away)
+	fixture.home_goals = int(current_match.home_goals)
+	fixture.away_goals = int(current_match.away_goals)
+	fixture.played = true
+	CompetitionManager.apply_result(standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
+	last_result = {"home":club_for_id(home_id).name,"away":club_for_id(away_id).name,"home_goals":fixture.home_goals,"away_goals":fixture.away_goals,"week":week}
+	history.append(last_result.duplicate(true))
+	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
+	for player in squad:
+		player.fitness = maxi(45,int(player.fitness)-rng.randi_range(7,16))
+		player.morale = clampi(int(player.morale)+(3 if int(player.overall)>80 else 1),35,99)
+		player.appearances = int(player.appearances)+1
+
+func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
+	for i in range(transfer_targets.size()):
+		var player: Dictionary = transfer_targets[i]
+		if str(player.id) == player_id:
+			if not TransferMarket.can_afford(budget,offer,weekly_wage,maxi(0,wage_budget-wage_bill)):
+				return {"status":"Budget insufficiente"}
+			var negotiation: Dictionary = TransferMarket.negotiate_offer(player,offer)
+			if str(negotiation.status) == "Accettata":
+				var signed: Dictionary = player.duplicate(true)
+				var seller_id: String = str(player.get("seller_club_id",""))
+				if squads_by_club.has(seller_id):
+					var seller_squad: Array = squads_by_club[seller_id]
+					for seller_index in range(seller_squad.size()-1,-1,-1):
+						if str(seller_squad[seller_index].id) == player_id:
+							seller_squad.remove_at(seller_index)
+							break
+				signed["wage"] = weekly_wage
+				signed["role"] = "Nuovo acquisto"
+				squad.append(signed)
+				squads_by_club[str(club.id)] = squad
+				budget -= offer
+				wage_bill += weekly_wage
+				transfer_targets.remove_at(i)
+				_add_message("Nuovo acquisto",str(signed.name)+" ha firmato per il club.")
+				negotiation["status"] = "Trasferimento concluso"
+			return negotiation
+	return {"status":"Giocatore non disponibile"}
+
+func change_training_focus(focus: String) -> void:
+	training_focus = focus
+	for player in squad:
+		if focus == "Recupero":
+			player.fitness = mini(100,int(player.fitness)+5)
+		elif focus == "Tecnica":
+			player.sharpness = mini(100,int(player.sharpness)+3)
+		elif focus == "Tattica":
+			player.morale = mini(100,int(player.morale)+1)
+
+func train_week() -> void:
+	change_training_focus(training_focus)
+	for player in squad:
+		if int(player.age) < 24 and int(player.overall) < int(player.potential) and training_focus != "Recupero":
+			if rng.randf() < 0.12:
+				player.overall = mini(int(player.potential),int(player.overall)+1)
+
+func save_dict() -> Dictionary:
+	return {
+		"manager_name":manager_name,"season":season,"week":week,"club_id":club.get("id","inter"),"league_id":league_id,
+		"squad":squad,"squads_by_club":squads_by_club,"fixtures":fixtures,"standings":standings,
+		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
+		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
+		"transfer_targets":transfer_targets,"inbox":inbox,"history":history
+	}
+
+func load_dict(data: Dictionary) -> bool:
+	var club_id: String = str(data.get("club_id",""))
+	club = FootballDatabase.club_by_id(club_id)
+	if club.is_empty():
+		return false
+	manager_name = str(data.get("manager_name","Allenatore"))
+	season = str(data.get("season","2026/27"))
+	week = int(data.get("week",1))
+	league_id = str(data.get("league_id","ITA"))
+	clubs = FootballDatabase.clubs_for_league(league_id)
+	squad = data.get("squad",[])
+	squads_by_club = data.get("squads_by_club",{})
+	fixtures = data.get("fixtures",[])
+	standings = data.get("standings",[])
+	budget = int(data.get("budget",0))
+	wage_budget = int(data.get("wage_budget",0))
+	wage_bill = int(data.get("wage_bill",0))
+	formation = str(data.get("formation","4-3-3"))
+	mentality = str(data.get("mentality","Equilibrata"))
+	play_style = str(data.get("play_style","Possesso"))
+	training_focus = str(data.get("training_focus","Equilibrato"))
+	transfer_targets = data.get("transfer_targets",[])
+	inbox = data.get("inbox",[])
+	history = data.get("history",[])
+	return true
+
+func _add_message(title: String,body: String) -> void:
+	inbox.push_front({"title":title,"body":body,"date":"Settimana "+str(week),"read":false})
