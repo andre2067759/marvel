@@ -173,6 +173,11 @@ func _run() -> void:
 		return
 	if not _check(state.club_balance > 0,"Club started with no liquid cash"):
 		return
+	var initial_price: int = state.ticket_price
+	var price_update: Dictionary = state.set_ticket_price(10)
+	if not _check(str(price_update.get("status","")) == "Prezzo aggiornato" and state.ticket_price == 10,"Ticket pricing control did not update the club price"):
+		return
+	state.set_ticket_price(initial_price)
 	var initial_facility_level: int = state.facility_level
 	var initial_cash: int = state.club_balance
 	var upgrade: Dictionary = state.upgrade_facilities()
