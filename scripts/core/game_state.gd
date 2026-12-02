@@ -111,7 +111,8 @@ func _build_cups() -> void:
 	for team in clubs:
 		domestic_ids.append(str(team.id))
 	cups.clear()
-	cups["domestic"] = CupManager.create_cup("domestic","Coppa nazionale",domestic_ids,rng)
+	var domestic_cup_names: Dictionary = {"ITA":"Coppa Italia","ENG":"FA Cup","ESP":"Copa del Rey","GER":"DFB-Pokal","FRA":"Coupe de France"}
+	cups["domestic"] = CupManager.create_cup("domestic",str(domestic_cup_names.get(league_id,"Coppa nazionale")),domestic_ids,rng)
 	var ranked: Array = world_clubs.duplicate()
 	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("rating",60))>int(b.get("rating",60)))
 	var european: Array = []
