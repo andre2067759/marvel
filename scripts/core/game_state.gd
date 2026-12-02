@@ -27,6 +27,14 @@ var inbox: Array = []
 var budget: int = 0
 var wage_budget: int = 0
 var wage_bill: int = 0
+var club_balance: int = 0
+var weekly_income: int = 0
+var weekly_expenses: int = 0
+var board_confidence: int = 78
+var facility_level: int = 2
+var stadium_capacity: int = 25000
+var ticket_price: int = 28
+var season_objective: String = "Salvezza"
 var training_focus: String = "Equilibrato"
 var formation: String = "4-3-3"
 var mentality: String = "Equilibrata"
@@ -70,6 +78,15 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	wage_bill = 0
 	for player in squad:
 		wage_bill += int(player.wage)
+	club_balance = maxi(8000000,budget*4)
+	board_confidence = 78
+	facility_level = 2
+	stadium_capacity = int(club.get("capacity",25000))
+	if stadium_capacity < 1000:
+		stadium_capacity = 25000
+	ticket_price = clampi(18+int(club.get("rating",65))/4,18,55)
+	season_objective = _objective_for_club(club)
+	_refresh_financial_projection()
 	fixtures = CompetitionManager.build_round_robin(_club_ids())
 	standings = CompetitionManager.empty_table(clubs)
 	var paired_ids: Array = []
@@ -169,6 +186,55 @@ func _apply_promotions_relegations() -> void:
 	if previous_club_league != league_id:
 		var destination_name: String = str(FootballDatabase.LEAGUES.get(league_id,{}).get("name",league_id))
 		_add_message("Nuova categoria",str(club.get("name","Il club"))+" giocherà la prossima stagione in "+destination_name+".")
+
+func _objective_for_club(team: Dictionary) -> String:
+	var rating: int = int(team.get("rating",65))
+	if rating >= 87:
+		return "Lottare per il titolo"
+	if rating >= 83:
+		return "Qualificazione Champions"
+	if rating >= 78:
+		return "Qualificazione europea"
+	if rating >= 73:
+		return "Prima metà classifica"
+	if rating >= 67:
+		return "Metà classifica"
+	return "Salvezza"
+
+func _refresh_financial_projection() -> void:
+	var reputation: int = int(club.get("rating",65))
+	var sponsor_revenue: int = 45000+reputation*4200+facility_level*9000
+	var broadcast_revenue: int = 38000+reputation*3600
+	var matchday_average: int = int(float(stadium_capacity)*0.43*float(ticket_price)/2.0)
+	weekly_income = sponsor_revenue+broadcast_revenue+matchday_average
+	weekly_expenses = wage_bill+38000+facility_level*12500
+
+func _process_finances() -> void:
+	_refresh_financial_projection()
+	var weekly_profit: int = weekly_income-weekly_expenses
+	club_balance += weekly_profit
+	if weekly_profit < 0:
+		board_confidence = maxi(0,board_confidence-1)
+	elif weekly_profit > 500000:
+		board_confidence = mini(100,board_confidence+1)
+	if club_balance < 0:
+		board_confidence = maxi(0,board_confidence-3)
+		_add_message("Allarme finanziario","La società è in rosso. Riduci i costi o realizza una cessione per riequilibrare il bilancio.")
+	elif club_balance < 2000000:
+		_add_message("Liquidità sotto controllo","La disponibilità di cassa è bassa: evita investimenti troppo onerosi.")
+
+func upgrade_facilities() -> Dictionary:
+	if facility_level >= 5:
+		return {"status":"Livello massimo","message":"Il centro sportivo ha già raggiunto il livello massimo."}
+	var cost: int = 1400000+facility_level*1250000
+	if club_balance < cost:
+		return {"status":"Fondi insufficienti","message":"Servono "+_currency(cost)+" per migliorare il centro sportivo."}
+	club_balance -= cost
+	facility_level += 1
+	board_confidence = mini(100,board_confidence+2)
+	_refresh_financial_projection()
+	_add_message("Strutture migliorate","Il centro sportivo è salito al livello "+str(facility_level)+". Crescono qualità degli allenamenti e costi di gestione.")
+	return {"status":"Upgrade completato","message":"Centro sportivo migliorato al livello "+str(facility_level)+". Investimento: "+_currency(cost)+"."}
 
 func _generate_academy_candidates() -> void:
 	academy_candidates.clear()
@@ -465,6 +531,7 @@ func simulate_entire_week() -> void:
 			fixture.played = true
 			CompetitionManager.apply_result(paired_standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
 	_simulate_scheduled_cups()
+	_process_finances()
 	week += 1
 	if week > _season_round_limit():
 		_start_new_season()
@@ -538,6 +605,14 @@ func _finish_user_match() -> void:
 	last_result = {"home":club_for_id(home_id).name,"away":club_for_id(away_id).name,"home_goals":fixture.home_goals,"away_goals":fixture.away_goals,"week":week}
 	history.append(last_result.duplicate(true))
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
+	var user_goals: int = int(current_match.get("home_goals",0)) if home_id == str(club.id) else int(current_match.get("away_goals",0))
+	var opponent_goals: int = int(current_match.get("away_goals",0)) if home_id == str(club.id) else int(current_match.get("home_goals",0))
+	if user_goals > opponent_goals:
+		board_confidence = mini(100,board_confidence+2)
+	elif user_goals == opponent_goals:
+		board_confidence = mini(100,board_confidence+1)
+	else:
+		board_confidence = maxi(0,board_confidence-3)
 	var actual_starters: Array = []
 	var user_team_squad: Array = current_match.get("home_squad",[]) if bool(current_match.get("user_is_home",true)) else current_match.get("away_squad",[])
 	for starter in user_team_squad:
@@ -559,6 +634,8 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 		if str(player.id) == player_id:
 			if not TransferMarket.can_afford(budget,offer,weekly_wage,maxi(0,wage_budget-wage_bill)):
 				return {"status":"Budget insufficiente"}
+			if offer > club_balance:
+				return {"status":"Liquidità insufficiente","message":"La società non dispone della liquidità necessaria per completare questa operazione."}
 			var negotiation: Dictionary = TransferMarket.negotiate_offer(player,offer)
 			if str(negotiation.status) == "Accettata":
 				var signed: Dictionary = player.duplicate(true)
@@ -574,7 +651,9 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 				squad.append(signed)
 				squads_by_club[str(club.id)] = squad
 				budget -= offer
+				club_balance -= offer
 				wage_bill += weekly_wage
+				_refresh_financial_projection()
 				transfer_targets.remove_at(i)
 				_add_message("Nuovo acquisto",str(signed.name)+" ha firmato per il club.")
 				negotiation["status"] = "Trasferimento concluso"
@@ -632,7 +711,11 @@ func save_dict() -> Dictionary:
 		"manager_name":manager_name,"season":season,"week":week,"club_id":club.get("id","inter"),"league_id":league_id,
 		"paired_league_id":paired_league_id,"paired_clubs":paired_clubs,"paired_fixtures":paired_fixtures,"paired_standings":paired_standings,
 		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"world_clubs":world_clubs,"cups":cups,"fixtures":fixtures,"standings":standings,
-		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
+		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,
+		"club_balance":club_balance,"weekly_income":weekly_income,"weekly_expenses":weekly_expenses,
+		"board_confidence":board_confidence,"facility_level":facility_level,
+		"stadium_capacity":stadium_capacity,"ticket_price":ticket_price,"season_objective":season_objective,
+		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"academy_candidates":academy_candidates,"inbox":inbox,"history":history
 	}
@@ -673,6 +756,15 @@ func load_dict(data: Dictionary) -> bool:
 	budget = int(data.get("budget",0))
 	wage_budget = int(data.get("wage_budget",0))
 	wage_bill = int(data.get("wage_bill",0))
+	club_balance = int(data.get("club_balance",maxi(8000000,budget*4)))
+	weekly_income = int(data.get("weekly_income",0))
+	weekly_expenses = int(data.get("weekly_expenses",wage_bill))
+	board_confidence = int(data.get("board_confidence",78))
+	facility_level = int(data.get("facility_level",2))
+	stadium_capacity = int(data.get("stadium_capacity",club.get("capacity",25000)))
+	ticket_price = int(data.get("ticket_price",28))
+	season_objective = str(data.get("season_objective",_objective_for_club(club)))
+	_refresh_financial_projection()
 	formation = str(data.get("formation","4-3-3"))
 	mentality = str(data.get("mentality","Equilibrata"))
 	play_style = str(data.get("play_style","Possesso"))
