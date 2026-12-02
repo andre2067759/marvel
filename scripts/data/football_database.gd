@@ -122,12 +122,10 @@ static func create_squad(club: Dictionary, rng: RandomNumberGenerator, external_
 			squad.append(player)
 		return squad
 	for i in range(22):
-		var player: Dictionary
-		if i < stars.size():
-			var s: Array = stars[i]
-			player = _make_player(str(club.id),i,str(s[0]),str(s[1]),int(s[2]),int(s[3]),str(s[4]),rng,true)
-		else:
-			player = _generate_depth_player(club,rng,i)
+		# Without an attested 2026/27 squad, never reuse an old star roster:
+		# generated players are safer than silently assigning real players to
+		# clubs they may have left in the current season.
+		var player: Dictionary = _generate_depth_player(club,rng,i)
 		squad.append(player)
 	return squad
 
