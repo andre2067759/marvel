@@ -269,15 +269,34 @@ func _add_goal_net_line(a: Vector3,b: Vector3) -> void:
 	node.mesh = mesh
 	add_child(node)
 
+func _formation_positions(formation: String) -> Array[Vector3]:
+	var positions: Array[Vector3] = [Vector3(-48,0,0)]
+	var lines: PackedStringArray = formation.split("-")
+	if lines.is_empty():
+		lines = ["4","3","3"]
+	var line_count: int = lines.size()
+	for line_index in range(line_count):
+		var slots: int = maxi(1,int(lines[line_index]))
+		var line_progress: float = float(line_index)/float(maxi(1,line_count-1))
+		var x_position: float = lerpf(-35.0,-6.0,line_progress)
+		for slot in range(slots):
+			var z_position: float = 0.0 if slots == 1 else lerpf(-22.0,22.0,float(slot)/float(slots-1))
+			positions.append(Vector3(x_position,0,z_position))
+	while positions.size() < 11:
+		positions.append(Vector3(-6,0,0))
+	if positions.size() > 11:
+		positions.resize(11)
+	return positions
+
 func _spawn_players() -> void:
 	var home_colour := Color.from_string(str(match_data.get("home",{}).get("primary","#1765A5")),Color("#1765A5"))
 	var away_colour := Color.from_string(str(match_data.get("away",{}).get("primary","#D33A42")),Color("#D33A42"))
-	var home_positions: Array[Vector3] = [
-		Vector3(-48,0,0),Vector3(-33,0,-22),Vector3(-37,0,-7),Vector3(-37,0,7),Vector3(-33,0,22),
-		Vector3(-20,0,-12),Vector3(-18,0,0),Vector3(-20,0,12),Vector3(-7,0,-19),Vector3(-5,0,0),Vector3(-7,0,19)
-	]
+	var home_formation: String = str(match_data.get("home_tactics",{}).get("formation","4-3-3"))
+	var away_formation: String = str(match_data.get("away_tactics",{}).get("formation","4-2-3-1"))
+	var home_positions: Array[Vector3] = _formation_positions(home_formation)
+	var away_shape: Array[Vector3] = _formation_positions(away_formation)
 	var away_positions: Array[Vector3] = []
-	for p in home_positions:
+	for p in away_shape:
 		away_positions.append(Vector3(-p.x,0,-p.z))
 	var home_data: Array = match_data.get("home_squad",[])
 	var away_data: Array = match_data.get("away_squad",[])
