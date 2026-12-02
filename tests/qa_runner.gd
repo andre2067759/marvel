@@ -45,7 +45,19 @@ func _run() -> void:
 		return
 	if not _check(state.starting_xi_ids.size() == 11,"Starting XI should contain exactly 11 players"):
 		return
-	print("[QA] Career initialization and starting XI passed.")
+	if not _check(state.academy_candidates.size() == 6,"Youth academy should generate six prospects"):
+		return
+	var first_player: Dictionary = state.squad[0]
+	var renewal: Dictionary = state.renew_contract(str(first_player.id),int(float(first_player.wage)*1.1),3)
+	if not _check(str(renewal.get("status","")) == "Rinnovo accettato","Contract renewal failed: "+str(renewal)):
+		return
+	var youth_id: String = str(state.academy_candidates[0].id)
+	var promotion: Dictionary = state.sign_youth(youth_id)
+	if not _check(str(promotion.get("status","")) == "Giovane promosso","Youth promotion failed: "+str(promotion)):
+		return
+	if not _check(state.squad.size() == 23,"Promoted youth was not added to the first-team squad"):
+		return
+	print("[QA] Career, contracts, youth academy and starting XI passed.")
 	if not _check(state.begin_match(),"Could not start the first user match"):
 		return
 	for minute in range(90):
@@ -60,6 +72,15 @@ func _run() -> void:
 	if not _check(goals <= int(state.last_result.home_goals)+int(state.last_result.away_goals),"Player goals exceed match goals"):
 		return
 	print("[QA] Live match, score, and player statistics passed.")
+	state.current_match.clear()
+	state.simulate_entire_week()
+	if not _check(state.begin_match(),"Could not start the second league fixture"):
+		return
+	if not _check(state.finish_direct_match(2,1),"Direct 3D match result was not accepted"):
+		return
+	if not _check(int(state.last_result.home_goals)+int(state.last_result.away_goals) == 3,"Direct match score was not recorded"):
+		return
+	print("[QA] Direct match result registration passed.")
 	var cup_ids: Array = ["inter","milan","juventus","napoli","roma","lazio","atalanta","bologna"]
 	var cup := CupManager.create_cup("qa_cup","QA Cup",cup_ids,state.rng)
 	var clubs_by_id: Dictionary = {}
@@ -71,5 +92,12 @@ func _run() -> void:
 	if not _check(cup.teams.size() == 4,"Knockout cup did not advance four teams"):
 		return
 	print("[QA] Knockout cup engine passed.")
-	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, lineup, match engine, player stats and cup system.")
+	var old_season: String = state.season
+	state._start_new_season()
+	if not _check(state.season != old_season and state.week == 1,"Season rollover did not reset the league"):
+		return
+	if not _check(state.cups.size() == 4,"Cup competitions were not refreshed for the new season"):
+		return
+	print("[QA] Season rollover and cup refresh passed.")
+	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, contracts, youth, lineups, match engine, direct match, cups and season rollover.")
 	quit(0)
