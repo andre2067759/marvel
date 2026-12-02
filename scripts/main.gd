@@ -692,7 +692,16 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	top.add_child(_label("GEN "+str(player.overall),20,GOLD,true))
 	box.add_child(top)
 	box.add_child(_label(str(player.name),14,TEXT,true))
-	box.add_child(_label(str(player.age)+" anni · POT "+str(player.potential),10,MUTED))
+	box.add_child(_label(str(player.age)+" anni · POT "+str(player.potential)+" · CONTRATTO "+str(player.get("contract_years",0))+" anni",10,MUTED))
+	var availability: String = "DISPONIBILE"
+	var availability_colour: Color = ACCENT
+	if int(player.get("injury_weeks",0)) > 0:
+		availability = "INFORTUNATO · "+str(player.injury_weeks)+" sett."
+		availability_colour = Color("#F18B8B")
+	elif int(player.get("suspension_weeks",0)) > 0:
+		availability = "SQUALIFICATO · "+str(player.suspension_weeks)+" sett."
+		availability_colour = GOLD
+	box.add_child(_label(availability,9,availability_colour,true))
 	var attributes: Dictionary = player.get("attributes",{})
 	var stats := GridContainer.new()
 	stats.columns = 2
@@ -706,7 +715,9 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),10,ACCENT))
 	var actions := HBoxContainer.new()
 	var player_id: String = str(player.id)
-	if game.is_starter(player_id):
+	if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
+		actions.add_child(_label("NON DISPONIBILE",10,Color("#F18B8B"),true))
+	elif game.is_starter(player_id):
 		actions.add_child(_button("TITOLARE",func(): _show_toast("Già schierato nell’undici iniziale"),true))
 	else:
 		actions.add_child(_button("SCHIERA",func(): _promote_player(player_id),true))
@@ -748,6 +759,8 @@ func _show_player_profile(player: Dictionary) -> void:
 		box.add_child(line)
 	box.add_child(HSeparator.new())
 	box.add_child(_label("FORMA "+str(player.sharpness)+"%     FITNESS "+str(player.fitness)+"%     MORALE "+str(player.morale),12,ACCENT))
+	box.add_child(_label("INFORTUNI "+str(player.get("injury_weeks",0))+" sett.  ·  SQUALIFICA "+str(player.get("suspension_weeks",0))+" sett.",11,Color("#F18B8B") if int(player.get("injury_weeks",0)) > 0 else MUTED))
+	box.add_child(_label("AMMONIZIONI "+str(player.get("yellow_cards",0))+"  ·  ESPULSIONI "+str(player.get("red_cards",0)),11,MUTED))
 	box.add_child(_label("INGAGGIO "+_money(int(player.wage))+" / settimana  ·  CONTRATTO "+str(player.get("contract_years",2))+" STAGIONI",12,MUTED))
 	var renewal_controls := HBoxContainer.new()
 	var wage_offer := SpinBox.new()
