@@ -213,6 +213,13 @@ func _run() -> void:
 	var lower_club_id: String = str(state.paired_clubs[0].get("id",""))
 	state.start_career("QA Lower Division Manager",lower_club_id)
 	_seed_promotion_tables(state.paired_standings,state.standings,str(state.club.get("id","")))
+	var confidence_before_review: int = state.board_confidence
+	var balance_before_review: int = state.club_balance
+	state._evaluate_season_objective()
+	if not _check(state.board_confidence > confidence_before_review,"Meeting the season objective did not improve board confidence"):
+		return
+	if not _check(state.club_balance > balance_before_review,"Meeting the season objective did not award the club a financial bonus"):
+		return
 	state._apply_promotions_relegations()
 	if not _check(state.league_id == "ITA","A lower-division manager winning promotion did not move to Serie A"):
 		return
@@ -263,7 +270,7 @@ func _run() -> void:
 	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
 		return
 	print("[QA] Full career save/load and financial persistence passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board, player portraits, squad filters, club finances, facilities and career save/load.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, player portraits, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
