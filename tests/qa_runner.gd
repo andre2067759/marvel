@@ -168,6 +168,20 @@ func _run() -> void:
 	if not _check(state.league_id == "ITA","A lower-division manager winning promotion did not move to Serie A"):
 		return
 	print("[QA] Promotion and relegation passed in both directions.")
+	print("[QA] Club finance and facilities...")
+	if not _check(state.weekly_income > 0 and state.weekly_expenses > 0,"Weekly financial projections were not calculated"):
+		return
+	if not _check(state.club_balance > 0,"Club started with no liquid cash"):
+		return
+	var initial_facility_level: int = state.facility_level
+	var initial_cash: int = state.club_balance
+	var upgrade: Dictionary = state.upgrade_facilities()
+	if not _check(str(upgrade.get("status","")) == "Upgrade completato","Facility upgrade failed: "+str(upgrade)):
+		return
+	if not _check(state.facility_level == initial_facility_level+1,"Facility level did not increase"):
+		return
+	if not _check(state.club_balance < initial_cash,"Facility upgrade did not deduct cash from the club"):
+		return
 	print("[QA] Saving and restoring a full career...")
 	var career_snapshot: Dictionary = state.save_dict()
 	if not _check(SaveManager.save_game(career_snapshot),"Could not write a local career save"):
@@ -188,8 +202,14 @@ func _run() -> void:
 		return
 	if not _check(restored_state.fixtures.size() == state.fixtures.size(),"Save/load lost the league calendar"):
 		return
-	print("[QA] Full career save/load passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board and career save/load.")
+	if not _check(restored_state.club_balance == state.club_balance,"Save/load lost club cash"):
+		return
+	if not _check(restored_state.facility_level == state.facility_level,"Save/load lost facility upgrades"):
+		return
+	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
+		return
+	print("[QA] Full career save/load and financial persistence passed.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board, club finances, facilities and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
