@@ -69,9 +69,8 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 
 func _generate_academy_candidates() -> void:
 	academy_candidates.clear()
-	var generated: Array = FootballDatabase.create_squad(club,rng,[])
 	for i in range(6):
-		var player: Dictionary = generated[i].duplicate(true)
+		var player: Dictionary = FootballDatabase.generate_youth_player(club,rng,i)
 		player.age = rng.randi_range(16,19)
 		player.overall = clampi(int(club.get("rating",70))-rng.randi_range(23,36),46,66)
 		player.potential = clampi(player.overall+rng.randi_range(16,30),player.overall,94)
@@ -347,8 +346,7 @@ func _start_new_season() -> void:
 				_add_message("Contratto in scadenza",str(player.name)+" ha ancora "+str(player.contract_years)+" stagione/i di contratto.")
 		while team_squad.size() < 22:
 			var team_data: Dictionary = club_lookup.get(str(team_id),club)
-			var youth_pool: Array = FootballDatabase.create_squad(team_data,rng,[])
-			var youth: Dictionary = youth_pool[0]
+			var youth: Dictionary = FootballDatabase.generate_youth_player(team_data,rng,team_squad.size())
 			youth.age = rng.randi_range(16,19)
 			youth.overall = clampi(int(team_data.get("rating",65))-rng.randi_range(22,34),48,69)
 			youth.potential = clampi(youth.overall+rng.randi_range(14,26),youth.overall,94)
