@@ -168,7 +168,28 @@ func _run() -> void:
 	if not _check(state.league_id == "ITA","A lower-division manager winning promotion did not move to Serie A"):
 		return
 	print("[QA] Promotion and relegation passed in both directions.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation and interactive tactics board.")
+	print("[QA] Saving and restoring a full career...")
+	var career_snapshot: Dictionary = state.save_dict()
+	if not _check(SaveManager.save_game(career_snapshot),"Could not write a local career save"):
+		return
+	var restored_state := GameState.new()
+	var loaded_save: Dictionary = SaveManager.load_game()
+	if not _check(not loaded_save.is_empty(),"Career save file could not be read"):
+		return
+	if not _check(restored_state.load_dict(loaded_save),"Career snapshot could not be restored"):
+		return
+	if not _check(str(restored_state.club.get("id","")) == str(state.club.get("id","")),"Save/load changed the active club"):
+		return
+	if not _check(restored_state.league_id == state.league_id,"Save/load changed the current division"):
+		return
+	if not _check(restored_state.paired_standings.size() == state.paired_standings.size(),"Save/load lost the paired division table"):
+		return
+	if not _check(restored_state.starting_xi_ids == state.starting_xi_ids,"Save/load changed the starting XI"):
+		return
+	if not _check(restored_state.fixtures.size() == state.fixtures.size(),"Save/load lost the league calendar"):
+		return
+	print("[QA] Full career save/load passed.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, interactive tactics board and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
