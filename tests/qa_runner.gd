@@ -67,8 +67,14 @@ func _run() -> void:
 	portrait.setup(state.squad[0],state.club,Vector2(92,162))
 	portrait.position = Vector2(8,8)
 	root.add_child(portrait)
+	var crest := ClubCrest.new()
+	crest.setup(state.club,82)
+	crest.position = Vector2(112,8)
+	root.add_child(crest)
 	await process_frame
 	if not _check(is_instance_valid(portrait) and portrait.custom_minimum_size == Vector2(92,162),"Procedural player portrait did not initialise"):
+		return
+	if not _check(is_instance_valid(crest) and crest.custom_minimum_size == Vector2(82,82),"Procedural club crest did not initialise"):
 		return
 	var main_script: Script = load("res://scripts/main.gd")
 	if not _check(main_script != null and main_script.can_instantiate(),"Main user interface script could not be instantiated"):
@@ -110,7 +116,27 @@ func _run() -> void:
 	test_grid.queue_free()
 	test_ui.queue_free()
 	portrait.queue_free()
-	print("[QA] Player portraits, role filters and name search passed.")
+	crest.queue_free()
+	print("[QA] Player portraits, club crests, role filters and name search passed.")
+	var bench_candidate: Dictionary = {}
+	for player in state.squad:
+		if state.is_starter(str(player.get("id",""))):
+			continue
+		var candidate_group: String = FootballDatabase.position_group(str(player.get("position","")))
+		var group_has_starter: bool = false
+		for starter in state._starting_players():
+			if FootballDatabase.position_group(str(starter.get("position",""))) == candidate_group:
+				group_has_starter = true
+				break
+		if group_has_starter:
+			bench_candidate = player
+			break
+	if not _check(not bench_candidate.is_empty(),"No same-position reserve was available to test tactical substitutions"):
+		return
+	var bench_result: String = state.set_starting_xi(str(bench_candidate.get("id","")))
+	if not _check(bench_result.contains("titolare al posto di") and state.starting_xi_ids.size() == 11,"Bench substitution did not replace a same-position starter"):
+		return
+	print("[QA] Bench-to-starting-XI substitution passed.")
 	if not _check(state.begin_match(),"Could not start the first user match"):
 		return
 	for minute in range(90):
@@ -270,7 +296,7 @@ func _run() -> void:
 	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
 		return
 	print("[QA] Full career save/load and financial persistence passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, player portraits, squad filters, club finances, facilities and career save/load.")
+	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
 func _seed_promotion_tables(top_table: Array,lower_table: Array,user_club_id: String) -> void:
