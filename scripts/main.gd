@@ -263,24 +263,89 @@ func _show_home() -> void:
 	content_box.add_child(quick)
 
 func _show_squad() -> void:
-	content_box.add_child(_section_title("PRIMA SQUADRA","Organico, caratteristiche, forma e potenziale"))
+	content_box.add_child(_section_title("PRIMA SQUADRA","Tutti i calciatori, filtri rapidi, forma e potenziale"))
 	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation",10)
 	summary.add_child(_stat_card("GIOCATORI",str(game.squad.size()),"Tesserati",ACCENT))
-	summary.add_child(_stat_card("VALORE TOTALE",_money(_squad_value()),"Valore stimato",GOLD))
-	summary.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill),"Costo settimanale",TEXT))
+	summary.add_child(_stat_card("VALORE TOTALE",_money(_squad_value()),"Valore stimato della rosa",GOLD))
+	summary.add_child(_stat_card("MEDIA GENERALE",str(_squad_average()),"Qualità complessiva",TEXT))
+	summary.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill), "Costo settimanale",Color("#91B9FF")))
 	content_box.add_child(summary)
-	var filters := HBoxContainer.new()
-	filters.add_child(_label("ROSA COMPLETA  ·  ORDINATA PER VALUTAZIONE",11,MUTED,true))
-	content_box.add_child(filters)
+
+	var filter_panel := _panel("RICERCA E FILTRI",Vector2(680,100))
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation",10)
+	var position_filter := _option(["Tutti","Portieri","Difensori","Centrocampisti","Attaccanti"],"Tutti")
+	position_filter.custom_minimum_size.x = 170
+	filter_row.add_child(_field_label("REPARTO",position_filter))
+	var search := LineEdit.new()
+	search.placeholder_text = "Cerca per nome o numero..."
+	search.custom_minimum_size = Vector2(280,42)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	filter_row.add_child(_field_label("CERCA CALCIATORE",search))
+	var sort_filter := _option(["Valutazione","Potenziale","Età crescente","Valore"],"Valutazione")
+	sort_filter.custom_minimum_size.x = 170
+	filter_row.add_child(_field_label("ORDINA PER",sort_filter))
+	filter_panel.get_child(0).add_child(filter_row)
+	content_box.add_child(filter_panel)
+
+	var count_label := _label("",10,MUTED,true)
+	content_box.add_child(count_label)
 	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",12)
-	var sorted: Array = game.squad.duplicate()
-	sorted.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.overall)>int(b.overall))
-	for player in sorted:
-		grid.add_child(_player_card(player))
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",14)
+	grid.add_theme_constant_override("v_separation",14)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_box.add_child(grid)
+	var refresh := func() -> void:
+		_refresh_squad_grid(
+			grid,count_label,
+			position_filter.get_item_text(position_filter.selected),
+			search.text,
+			sort_filter.get_item_text(sort_filter.selected)
+		)
+	position_filter.item_selected.connect(func(_i: int): refresh.call())
+	sort_filter.item_selected.connect(func(_i: int): refresh.call())
+	search.text_changed.connect(func(_value: String): refresh.call())
+	refresh.call()
+
+func _refresh_squad_grid(grid: GridContainer,count_label: Label,position_filter: String,query: String,sort_mode: String) -> void:
+	for child in grid.get_children():
+		grid.remove_child(child)
+		child.queue_free()
+	var filtered: Array = []
+	var normalized_query: String = query.strip_edges().to_lower()
+	for player in game.squad:
+		if position_filter != "Tutti" and FootballDatabase.position_group(str(player.get("position",""))) != position_filter:
+			continue
+		if not normalized_query.is_empty():
+			var searchable: String = str(player.get("name","")).to_lower()+" "+str(player.get("number",0))
+			if not searchable.contains(normalized_query):
+				continue
+		filtered.append(player)
+	filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		match sort_mode:
+			"Potenziale":
+				if int(a.get("potential",0)) != int(b.get("potential",0)):
+					return int(a.get("potential",0)) > int(b.get("potential",0))
+				return int(a.get("overall",0)) > int(b.get("overall",0))
+			"Età crescente":
+				if int(a.get("age",0)) != int(b.get("age",0)):
+					return int(a.get("age",0)) < int(b.get("age",0))
+				return int(a.get("overall",0)) > int(b.get("overall",0))
+			"Valore":
+				return int(a.get("value",0)) > int(b.get("value",0))
+			_:
+				return int(a.get("overall",0)) > int(b.get("overall",0))
+	)
+	count_label.text = str(filtered.size())+" CALCIATORI MOSTRATI SU "+str(game.squad.size())
+	if filtered.is_empty():
+		var empty := _panel("NESSUN RISULTATO",Vector2(420,100))
+		empty.get_child(0).add_child(_label("Prova a cambiare reparto o termine di ricerca.",12,MUTED))
+		grid.add_child(empty)
+		return
+	for player in filtered:
+		grid.add_child(_player_card(player))
 
 func _show_tactics() -> void:
 	content_box.add_child(_section_title("LAVAGNA TATTICA","Disegna la tua identità di gioco"))
@@ -723,24 +788,28 @@ func _stat_card(caption: String,value: String,detail: String,colour: Color) -> P
 
 func _player_card(player: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(260,210)
-	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#29394A"),12,10))
+	card.custom_minimum_size = Vector2(330,248)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel",_style(PANEL,Color("#30465C"),14,12))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",10)
+	row.add_theme_constant_override("separation",12)
 	var portrait := PlayerPortrait.new()
-	portrait.setup(player,game.club,Vector2(70,128))
+	portrait.setup(player,game.club,Vector2(92,162))
 	row.add_child(portrait)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",4)
 	var top := HBoxContainer.new()
 	top.add_child(_label(str(player.position),10,ACCENT,true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
-	top.add_child(_label("GEN "+str(player.overall),20,GOLD,true))
+	top.add_child(_label("GEN "+str(player.overall),21,GOLD,true))
 	box.add_child(top)
-	box.add_child(_label(str(player.name),14,TEXT,true))
-	box.add_child(_label(str(player.age)+" anni · POT "+str(player.potential)+" · CONTRATTO "+str(player.get("contract_years",0))+" anni",10,MUTED))
+	var name_label := _label(str(player.name),14,TEXT,true)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(name_label)
+	box.add_child(_label("#"+str(player.get("number",0))+"  ·  "+str(player.age)+" ANNI  ·  POT "+str(player.potential),10,MUTED))
 	var availability: String = "DISPONIBILE"
 	var availability_colour: Color = ACCENT
 	if int(player.get("injury_weeks",0)) > 0:
@@ -751,20 +820,26 @@ func _player_card(player: Dictionary) -> PanelContainer:
 		availability_colour = GOLD
 	box.add_child(_label(availability,9,availability_colour,true))
 	var attributes: Dictionary = player.get("attributes",{})
-	var stats := GridContainer.new()
-	stats.columns = 2
-	stats.add_child(_label("VEL  "+str(attributes.get("pace",0)),10,TEXT))
-	stats.add_child(_label("TIR  "+str(attributes.get("shooting",0)),10,TEXT))
-	stats.add_child(_label("PAS  "+str(attributes.get("passing",0)),10,TEXT))
-	stats.add_child(_label("DRI  "+str(attributes.get("dribbling",0)),10,TEXT))
-	stats.add_child(_label("DIF  "+str(attributes.get("defending",0)),10,TEXT))
-	stats.add_child(_label("FIS  "+str(attributes.get("physical",0)),10,TEXT))
-	box.add_child(stats)
-	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),10,ACCENT))
+	for category in [["VEL","pace"],["TIR","shooting"],["PAS","passing"],["DIF","defending"]]:
+		var stat_row := HBoxContainer.new()
+		stat_row.add_child(_label(str(category[0]),9,MUTED,true))
+		var bar := ProgressBar.new()
+		bar.min_value = 0
+		bar.max_value = 99
+		bar.value = int(attributes.get(str(category[1]),0))
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(54,8)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.add_theme_stylebox_override("background",_style(Color("#0B1520"),Color("#0B1520"),4,0))
+		bar.add_theme_stylebox_override("fill",_style(ACCENT if bar.value >= 70 else GOLD,ACCENT if bar.value >= 70 else GOLD,4,0))
+		stat_row.add_child(bar)
+		stat_row.add_child(_label(str(int(bar.value)),9,TEXT,true))
+		box.add_child(stat_row)
+	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),9,ACCENT))
 	var actions := HBoxContainer.new()
 	var player_id: String = str(player.id)
 	if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
-		actions.add_child(_label("NON DISPONIBILE",10,Color("#F18B8B"),true))
+		actions.add_child(_label("NON DISP.",9,Color("#F18B8B"),true))
 	elif game.is_starter(player_id):
 		actions.add_child(_button("TITOLARE",func(): _show_toast("Già schierato nell’undici iniziale"),true))
 	else:
