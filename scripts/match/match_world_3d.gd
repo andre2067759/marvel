@@ -327,6 +327,8 @@ func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,posi
 	var number_material := StandardMaterial3D.new()
 	number_material.albedo_color = Color("#FFFFFF")
 	number_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var armband_material := StandardMaterial3D.new()
+	armband_material.albedo_color = Color("#D94D59")
 
 	# Upper body, tailored kit and a consistent 3D face.
 	_add_capsule(root,Vector3(0,1.08,0),0.29,1.02,body_material)
@@ -358,7 +360,7 @@ func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,posi
 	_add_box(left_arm,Vector3(0,-0.49,-0.015),Vector3(0.17,0.035,0.21),trim_material)
 	_add_capsule(left_arm,Vector3(0,-0.56,-0.005),0.078,0.38,skin_material,Vector3(0,0,0.10))
 	if identity_seed % 5 == 0:
-		_add_box(left_arm,Vector3(0,-0.31,-0.03),Vector3(0.19,0.055,0.22),Color("#D94D59"))
+		_add_box(left_arm,Vector3(0,-0.31,-0.03),Vector3(0.19,0.055,0.22),armband_material)
 	var right_arm := Node3D.new()
 	right_arm.position = Vector3(0.31,1.43,0)
 	root.add_child(right_arm)
@@ -375,7 +377,7 @@ func _create_player(data: Dictionary,shirt_colour: Color,skin_colour: Color,posi
 	_add_box(left_leg,Vector3(0,-0.57,-0.09),Vector3(0.19,0.105,0.34),boot_material)
 	_add_box(left_leg,Vector3(0,-0.505,-0.15),Vector3(0.11,0.012,0.07),trim_material)
 	for stud in range(3):
-		_add_sphere(left_leg,Vector3(-0.055+float(stud)*0.055,-0.624,-0.18),0.012,boot_material)
+		_add_sphere(left_leg,Vector3(-0.055+float(stud)*0.055,-0.60,-0.18),0.012,boot_material)
 	var right_leg := Node3D.new()
 	right_leg.position = Vector3(0.13,0.62,0)
 	root.add_child(right_leg)
