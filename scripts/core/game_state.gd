@@ -77,14 +77,18 @@ func begin_match() -> bool:
 		return false
 	var home_id: String = str(fixture.home)
 	var away_id: String = str(fixture.away)
+	var user_tactics: Dictionary = {"formation":formation,"mentality":mentality,"style":play_style}
+	var cpu_tactics: Dictionary = {"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"}
+	var home_tactics: Dictionary = user_tactics if home_id == str(club.id) else cpu_tactics
+	var away_tactics: Dictionary = user_tactics if away_id == str(club.id) else cpu_tactics
 	current_match = MatchEngine.start_match(
 		club_for_id(home_id),club_for_id(away_id),
 		squads_by_club.get(home_id,[]),squads_by_club.get(away_id,[]),
-		{"formation":formation,"mentality":mentality,"style":play_style},
-		{"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"},
-		rng.randi()
+		home_tactics,away_tactics,rng.randi()
 	)
 	current_match["fixture_week"] = week
+	current_match["user_club_id"] = str(club.id)
+	current_match["user_is_home"] = home_id == str(club.id)
 	return true
 
 func advance_match_minute() -> Dictionary:
