@@ -308,6 +308,14 @@ def main() -> None:
             return str(path.resolve()).replace("\\", "/").replace("'", "''")
 
         con = duckdb.connect(database=":memory:")
+        club_columns = {str(row[0]) for row in con.execute(
+            f"DESCRIBE SELECT * FROM read_parquet('{sql_path(club_file)}')"
+        ).fetchall()}
+        logo_column = next(
+            (name for name in ["logo_commons_url", "logo_url", "logo_commons", "crest_url"] if name in club_columns),
+            ""
+        )
+        logo_select = f"COALESCE(c.{logo_column}, '')" if logo_column else "''"
         clubs_query = f"""
             SELECT DISTINCT
                 cs.competition,
@@ -316,7 +324,7 @@ def main() -> None:
                 COALESCE(c.city, '') AS city,
                 COALESCE(c.stadium, '') AS stadium,
                 COALESCE(c.colors_hex, '') AS colors_hex,
-                COALESCE(c.logo_commons_url, '') AS logo_commons_url
+                {logo_select} AS logo_commons_url
             FROM read_parquet('{sql_path(club_season_file)}') AS cs
             LEFT JOIN read_parquet('{sql_path(club_file)}') AS c
                 ON c.wikipedia_title = cs.club
