@@ -7,6 +7,7 @@ var shirt_colour: Color = Color("#285A8E")
 var skin_colour: Color = Color("#C88967")
 var hair_colour: Color = Color("#29252A")
 var shirt_accent: Color = Color("#F2F4F7")
+var portrait_texture: Texture2D
 
 func setup(player: Dictionary,club_data: Dictionary,portrait_size: Vector2 = Vector2(70,84)) -> void:
 	custom_minimum_size = portrait_size
@@ -14,6 +15,12 @@ func setup(player: Dictionary,club_data: Dictionary,portrait_size: Vector2 = Vec
 	player_name = str(player.get("name","Player"))
 	shirt_colour = Color.from_string(str(club_data.get("primary","#285A8E")),Color("#285A8E"))
 	shirt_accent = Color.from_string(str(club_data.get("secondary","#F2F4F7")),Color("#F2F4F7"))
+	portrait_texture = null
+	var local_portrait: String = str(player.get("portrait_path",""))
+	if not local_portrait.is_empty() and ResourceLoader.exists(local_portrait):
+		var loaded: Resource = load(local_portrait)
+		if loaded is Texture2D:
+			portrait_texture = loaded
 	var seed_value: int = absi(player_id.hash())
 	var skins: Array[Color] = [Color("#F0C8A6"),Color("#D69A78"),Color("#B87556"),Color("#8A533C"),Color("#E2B18A")]
 	var hairs: Array[Color] = [Color("#201B1A"),Color("#493128"),Color("#8A623B"),Color("#B8A07B"),Color("#252833")]
@@ -28,6 +35,10 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#1B2A3B"),true)
 	draw_rect(Rect2(Vector2(2,2),size-Vector2(4,4)),Color("#23364A"),false,1.0)
+	if portrait_texture != null:
+		draw_texture_rect(portrait_texture,Rect2(Vector2(2,2),size-Vector2(4,4)),false)
+		draw_rect(Rect2(Vector2(2,2),size-Vector2(4,4)),Color("#DDE8F2"),false,1.0)
+		return
 	var cx: float = w*0.5
 	var head_y: float = h*0.34
 	var head_r: float = minf(w*0.22,h*0.19)
