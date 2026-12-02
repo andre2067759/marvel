@@ -1,8 +1,0 @@
-{
-  "main_quests": [
-    {"id":"first_signal","title":"Un segnale dall'impossibile","branch":"Manhattan","choices":["Affida il nucleo a S.H.I.E.L.D.","Consegnalo agli Avengers","Tienilo per te"],"outcomes":["shield","avengers","self"]},
-    {"id":"fractured_realities","title":"Realtà spezzate","branch":"Asgard / Knowhere","choices":["Salva il rifugio","Insegui il traditore"],"outcomes":["refuge","pursuit"]},
-    {"id":"last_singularity","title":"L'ultima singolarità","branch":"Nexus del Vuoto","choices":["Sigilla il Nexus","Assorbi il potere","Sacrificati per il multiverso"],"outcomes":["seal","ascend","sacrifice"]}
-  ],
-  "endings": ["Custode del Multiverso","Sovrano della Frattura","Sacrificio Infinito","Equilibrio Impossibile"]
-}
