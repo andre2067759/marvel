@@ -1,6 +1,9 @@
 extends RefCounted
 class_name GameState
 
+const LEAGUE_PAIRS := {"ITA":"ITA2","ITA2":"ITA","ENG":"ENG2","ENG2":"ENG","ESP":"ESP2","ESP2":"ESP","GER":"GER2","GER2":"GER","FRA":"FRA2","FRA2":"FRA"}
+const TOP_LEAGUES := ["ITA","ENG","ESP","GER","FRA"]
+
 var manager_name: String = "Allenatore"
 var season: String = "2026/27"
 var week: int = 1
@@ -10,6 +13,10 @@ var squad: Array = []
 var starting_xi_ids: Array = []
 var squads_by_club: Dictionary = {}
 var clubs: Array = []
+var paired_league_id: String = ""
+var paired_clubs: Array = []
+var paired_fixtures: Array = []
+var paired_standings: Array = []
 var world_clubs: Array = []
 var cups: Dictionary = {}
 var fixtures: Array = []
@@ -32,12 +39,19 @@ var rng := RandomNumberGenerator.new()
 func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	rng.randomize()
 	manager_name = new_manager_name.strip_edges() if not new_manager_name.strip_edges().is_empty() else "Allenatore"
-	club = FootballDatabase.club_by_id(selected_club_id)
-	if club.is_empty():
-		club = FootballDatabase.club_by_id("inter")
-	league_id = str(club.league_id)
-	clubs = FootballDatabase.clubs_for_league(league_id)
 	world_clubs = FootballDatabase.all_clubs()
+	club = _world_club_by_id(selected_club_id)
+	if club.is_empty():
+		club = _world_club_by_id("inter")
+	if club.is_empty() and not world_clubs.is_empty():
+		club = world_clubs[0]
+	if club.is_empty():
+		push_error("Football database contains no clubs.")
+		return
+	league_id = str(club.get("league_id","ITA"))
+	clubs = _clubs_for_league(league_id)
+	paired_league_id = str(LEAGUE_PAIRS.get(league_id,""))
+	paired_clubs = _clubs_for_league(paired_league_id)
 	season = "2026/27"
 	week = 1
 	squads_by_club.clear()
@@ -51,13 +65,18 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	_generate_academy_candidates()
 	_build_cups()
 	starting_xi_ids = _pick_initial_lineup_ids(squad)
-	budget = int(club.budget)
+	budget = int(club.get("budget",25000000))
 	wage_budget = maxi(90000,int(budget/5))
 	wage_bill = 0
 	for player in squad:
 		wage_bill += int(player.wage)
 	fixtures = CompetitionManager.build_round_robin(_club_ids())
 	standings = CompetitionManager.empty_table(clubs)
+	var paired_ids: Array = []
+	for team in paired_clubs:
+		paired_ids.append(str(team.id))
+	paired_fixtures = CompetitionManager.build_round_robin(paired_ids)
+	paired_standings = CompetitionManager.empty_table(paired_clubs)
 	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
 	inbox = [
 		{"title":"Benvenuto al club","body":"La dirigenza ti affida la guida tecnica. Costruisci una squadra vincente.","date":"01/07/2026","read":false},
@@ -66,6 +85,90 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	history.clear()
 	last_result.clear()
 	current_match.clear()
+
+func _world_club_by_id(target_id: String) -> Dictionary:
+	for team in world_clubs:
+		if str(team.get("id","")) == target_id:
+			return team
+	return {}
+
+func _clubs_for_league(target_league_id: String) -> Array:
+	var result: Array = []
+	if target_league_id.is_empty():
+		return result
+	for team in world_clubs:
+		if str(team.get("league_id","")) == target_league_id:
+			result.append(team)
+	return result
+
+func _season_round_limit() -> int:
+	var active_rounds: int = maxi(0,(clubs.size()-1)*2)
+	var paired_rounds: int = maxi(0,(paired_clubs.size()-1)*2)
+	return maxi(active_rounds,paired_rounds)
+
+func _sorted_table_rows(source: Array) -> Array:
+	var result: Array = source.duplicate(true)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if int(a.get("points",0)) != int(b.get("points",0)):
+			return int(a.get("points",0)) > int(b.get("points",0))
+		if int(a.get("gd",0)) != int(b.get("gd",0)):
+			return int(a.get("gd",0)) > int(b.get("gd",0))
+		if int(a.get("gf",0)) != int(b.get("gf",0)):
+			return int(a.get("gf",0)) > int(b.get("gf",0))
+		return str(a.get("club_id","")) < str(b.get("club_id",""))
+	)
+	return result
+
+func _set_world_club_league(target_id: String,target_league_id: String) -> void:
+	for i in range(world_clubs.size()):
+		var team: Dictionary = world_clubs[i]
+		if str(team.get("id","")) == target_id:
+			team["league_id"] = target_league_id
+			world_clubs[i] = team
+			return
+
+func _apply_promotions_relegations() -> void:
+	if paired_league_id.is_empty():
+		return
+	var top_league_id: String = league_id if TOP_LEAGUES.has(league_id) else str(LEAGUE_PAIRS.get(league_id,""))
+	var lower_league_id: String = str(LEAGUE_PAIRS.get(top_league_id,""))
+	if top_league_id.is_empty() or lower_league_id.is_empty():
+		return
+	var top_table: Array = standings if league_id == top_league_id else paired_standings
+	var lower_table: Array = standings if league_id == lower_league_id else paired_standings
+	var sorted_top: Array = _sorted_table_rows(top_table)
+	var sorted_lower: Array = _sorted_table_rows(lower_table)
+	if sorted_top.size() < 4 or sorted_lower.size() < 2:
+		return
+	if int(sorted_top[0].get("played",0)) == 0 or int(sorted_lower[0].get("played",0)) == 0:
+		return
+	var relegated_rows: Array = sorted_top.slice(sorted_top.size()-2,sorted_top.size())
+	var promoted_rows: Array = sorted_lower.slice(0,2)
+	var promoted_names: Array[String] = []
+	var relegated_names: Array[String] = []
+	for row in promoted_rows:
+		var team_id: String = str(row.get("club_id",""))
+		var team_name: String = str(_world_club_by_id(team_id).get("name",team_id))
+		_set_world_club_league(team_id,top_league_id)
+		promoted_names.append(team_name)
+	for row in relegated_rows:
+		var team_id: String = str(row.get("club_id",""))
+		var team_name: String = str(_world_club_by_id(team_id).get("name",team_id))
+		_set_world_club_league(team_id,lower_league_id)
+		relegated_names.append(team_name)
+	var previous_club_league: String = league_id
+	club = _world_club_by_id(str(club.get("id","")))
+	league_id = str(club.get("league_id",league_id))
+	clubs = _clubs_for_league(league_id)
+	paired_league_id = str(LEAGUE_PAIRS.get(league_id,""))
+	paired_clubs = _clubs_for_league(paired_league_id)
+	_add_message(
+		"Promozioni e retrocessioni",
+		"Promosse in "+str(FootballDatabase.LEAGUES[top_league_id].name)+": "+", ".join(promoted_names)+". Retrocesse in "+str(FootballDatabase.LEAGUES[lower_league_id].name)+": "+", ".join(relegated_names)+"."
+	)
+	if previous_club_league != league_id:
+		var destination_name: String = str(FootballDatabase.LEAGUES.get(league_id,{}).get("name",league_id))
+		_add_message("Nuova categoria",str(club.get("name","Il club"))+" giocherà la prossima stagione in "+destination_name+".")
 
 func _generate_academy_candidates() -> void:
 	academy_candidates.clear()
@@ -108,10 +211,18 @@ func _build_cups() -> void:
 	for team in world_clubs:
 		clubs_by_id[str(team.id)] = team
 	var domestic_ids: Array = []
-	for team in clubs:
-		domestic_ids.append(str(team.id))
+	for team in clubs + paired_clubs:
+		var team_id: String = str(team.id)
+		if not domestic_ids.has(team_id):
+			domestic_ids.append(team_id)
 	cups.clear()
-	var domestic_cup_names: Dictionary = {"ITA":"Coppa Italia","ENG":"FA Cup","ESP":"Copa del Rey","GER":"DFB-Pokal","FRA":"Coupe de France"}
+	var domestic_cup_names: Dictionary = {
+		"ITA":"Coppa Italia","ITA2":"Coppa Italia",
+		"ENG":"FA Cup","ENG2":"FA Cup",
+		"ESP":"Copa del Rey","ESP2":"Copa del Rey",
+		"GER":"DFB-Pokal","GER2":"DFB-Pokal",
+		"FRA":"Coupe de France","FRA2":"Coupe de France"
+	}
 	cups["domestic"] = CupManager.create_cup("domestic",str(domestic_cup_names.get(league_id,"Coppa nazionale")),domestic_ids,rng)
 	var ranked: Array = world_clubs.duplicate()
 	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("rating",60))>int(b.get("rating",60)))
@@ -271,6 +382,9 @@ func next_fixture() -> Dictionary:
 	return {}
 
 func club_for_id(club_id: String) -> Dictionary:
+	var current: Dictionary = _world_club_by_id(club_id)
+	if not current.is_empty():
+		return current
 	return FootballDatabase.club_by_id(club_id)
 
 func begin_match() -> bool:
@@ -332,19 +446,37 @@ func simulate_entire_week() -> void:
 			fixture.away_goals = int(match_data.away_goals)
 			fixture.played = true
 			CompetitionManager.apply_result(standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
+	for fixture in paired_fixtures:
+		if int(fixture.week) == week and not bool(fixture.played):
+			var home_id: String = str(fixture.home)
+			var away_id: String = str(fixture.away)
+			var home_players: Array = _best_eleven(squads_by_club.get(home_id,[]))
+			var away_players: Array = _best_eleven(squads_by_club.get(away_id,[]))
+			var match_data: Dictionary = MatchEngine.start_match(
+				club_for_id(home_id),club_for_id(away_id),
+				home_players,away_players,
+				{"mentality":"Equilibrata","style":"Possesso"},
+				{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
+			)
+			while not bool(match_data.finished):
+				MatchEngine.advance_minute(match_data)
+			fixture.home_goals = int(match_data.home_goals)
+			fixture.away_goals = int(match_data.away_goals)
+			fixture.played = true
+			CompetitionManager.apply_result(paired_standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
 	_simulate_scheduled_cups()
 	week += 1
-	if week > int(FootballDatabase.LEAGUES[league_id].teams)*2-2:
+	if week > _season_round_limit():
 		_start_new_season()
 
 func _start_new_season() -> void:
 	var previous: String = season
+	if week > _season_round_limit():
+		_apply_promotions_relegations()
 	var year_parts: PackedStringArray = season.split("/")
 	var next_year: int = int(year_parts[0])+1
 	season = str(next_year)+"/"+str((next_year+1)%100).pad_zeros(2)
 	week = 1
-	standings = CompetitionManager.empty_table(clubs)
-	fixtures = CompetitionManager.build_round_robin(_club_ids())
 	var club_lookup: Dictionary = {}
 	for team in world_clubs:
 		club_lookup[str(team.id)] = team
@@ -376,10 +508,22 @@ func _start_new_season() -> void:
 			youth.id = str(team_id)+"_academy_"+str(rng.randi_range(100000,999999))
 			team_squad.append(youth)
 		squads_by_club[team_id] = team_squad
+	club = _world_club_by_id(str(club.get("id","")))
+	league_id = str(club.get("league_id",league_id))
+	clubs = _clubs_for_league(league_id)
+	paired_league_id = str(LEAGUE_PAIRS.get(league_id,""))
+	paired_clubs = _clubs_for_league(paired_league_id)
 	squad = squads_by_club[str(club.id)]
+	fixtures = CompetitionManager.build_round_robin(_club_ids())
+	standings = CompetitionManager.empty_table(clubs)
+	var paired_ids: Array = []
+	for team in paired_clubs:
+		paired_ids.append(str(team.id))
+	paired_fixtures = CompetitionManager.build_round_robin(paired_ids)
+	paired_standings = CompetitionManager.empty_table(paired_clubs)
 	_build_cups()
 	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
-	_add_message("Nuova stagione","La stagione "+previous+" è terminata. È iniziata "+season+". Le rose si sono aggiornate con ritiri, crescita e nuovi giovani.")
+	_add_message("Nuova stagione","La stagione "+previous+" è terminata. È iniziata "+season+". Rose, classifiche e calendari sono stati aggiornati con promozioni, retrocessioni, ritiri e crescita dei giovani.")
 
 func _finish_user_match() -> void:
 	var fixture: Dictionary = next_fixture()
@@ -486,6 +630,7 @@ func train_week() -> void:
 func save_dict() -> Dictionary:
 	return {
 		"manager_name":manager_name,"season":season,"week":week,"club_id":club.get("id","inter"),"league_id":league_id,
+		"paired_league_id":paired_league_id,"paired_clubs":paired_clubs,"paired_fixtures":paired_fixtures,"paired_standings":paired_standings,
 		"squad":squad,"starting_xi_ids":starting_xi_ids,"squads_by_club":squads_by_club,"world_clubs":world_clubs,"cups":cups,"fixtures":fixtures,"standings":standings,
 		"budget":budget,"wage_budget":wage_budget,"wage_bill":wage_bill,"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
@@ -494,21 +639,37 @@ func save_dict() -> Dictionary:
 
 func load_dict(data: Dictionary) -> bool:
 	var club_id: String = str(data.get("club_id",""))
-	club = FootballDatabase.club_by_id(club_id)
+	world_clubs = data.get("world_clubs",FootballDatabase.all_clubs())
+	club = _world_club_by_id(club_id)
+	if club.is_empty():
+		club = FootballDatabase.club_by_id(club_id)
 	if club.is_empty():
 		return false
 	manager_name = str(data.get("manager_name","Allenatore"))
 	season = str(data.get("season","2026/27"))
 	week = int(data.get("week",1))
-	league_id = str(data.get("league_id","ITA"))
-	clubs = FootballDatabase.clubs_for_league(league_id)
-	world_clubs = data.get("world_clubs",FootballDatabase.all_clubs())
+	league_id = str(data.get("league_id",club.get("league_id","ITA")))
+	club = _world_club_by_id(club_id)
+	if club.is_empty():
+		club = FootballDatabase.club_by_id(club_id)
+	league_id = str(club.get("league_id",league_id))
+	clubs = _clubs_for_league(league_id)
+	paired_league_id = str(data.get("paired_league_id",LEAGUE_PAIRS.get(league_id,"")))
+	paired_clubs = _clubs_for_league(paired_league_id)
 	cups = data.get("cups",{})
 	squad = data.get("squad",[])
 	starting_xi_ids = data.get("starting_xi_ids",_pick_initial_lineup_ids(squad))
 	squads_by_club = data.get("squads_by_club",{})
 	fixtures = data.get("fixtures",[])
 	standings = data.get("standings",[])
+	paired_fixtures = data.get("paired_fixtures",[])
+	paired_standings = data.get("paired_standings",[])
+	if paired_fixtures.is_empty() and not paired_clubs.is_empty():
+		var paired_ids: Array = []
+		for team in paired_clubs:
+			paired_ids.append(str(team.id))
+		paired_fixtures = CompetitionManager.build_round_robin(paired_ids)
+		paired_standings = CompetitionManager.empty_table(paired_clubs)
 	budget = int(data.get("budget",0))
 	wage_budget = int(data.get("wage_budget",0))
 	wage_bill = int(data.get("wage_bill",0))
