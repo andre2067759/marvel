@@ -73,26 +73,39 @@ func _run() -> void:
 	var main_script: Script = load("res://scripts/main.gd")
 	if not _check(main_script != null and main_script.can_instantiate(),"Main user interface script could not be instantiated"):
 		return
-	var test_ui: Control = main_script.new()
-	root.add_child(test_ui)
+	var test_ui: Variant = main_script.new()
 	test_ui.game = state
 	var test_grid := GridContainer.new()
 	var count_label := Label.new()
+	var expected_goalkeepers: int = 0
+	for player in state.squad:
+		if FootballDatabase.position_group(str(player.get("position",""))) == "Portieri":
+			expected_goalkeepers += 1
 	test_ui._refresh_squad_grid(test_grid,count_label,"Portieri","","Valutazione")
-	if not _check(test_grid.get_child_count() >= 3,"Goalkeeper roster filter returned too few players"):
+	if not _check(test_grid.get_child_count() == expected_goalkeepers,"Goalkeeper roster filter count mismatch"):
 		return
 	for card in test_grid.get_children():
-		var card_text: String = card.get_child(0).get_child(0).text if card.get_child_count() > 0 else ""
-		if card_text != "NESSUN RISULTATO":
-			var card_name: String = card.get_child(0).get_child(0).text
-			if not _check(not card_name.is_empty(),"Filtered player card did not render a name"):
-				return
+		var card_player_id: String = str(card.get_meta("player_id",""))
+		var matched_player: Dictionary = {}
+		for player in state.squad:
+			if str(player.get("id","")) == card_player_id:
+				matched_player = player
+				break
+		if not _check(not matched_player.is_empty() and FootballDatabase.position_group(str(matched_player.get("position",""))) == "Portieri","Goalkeeper filter returned a player from another position"):
+			return
 	var search_grid := GridContainer.new()
 	var search_count := Label.new()
 	var known_name: String = str(state.squad[0].get("name",""))
+	var expected_search_results: int = 0
+	for player in state.squad:
+		if str(player.get("name","")).to_lower().contains(known_name.to_lower()):
+			expected_search_results += 1
 	test_ui._refresh_squad_grid(search_grid,search_count,"Tutti",known_name,"Potenziale")
-	if not _check(search_grid.get_child_count() == 1,"Player name search did not return exactly one card"):
+	if not _check(search_grid.get_child_count() == expected_search_results,"Player name search returned an unexpected number of cards"):
 		return
+	for card in search_grid.get_children():
+		if not _check(str(card.get_meta("player_id","")) != "","Search result card is missing its player identity"):
+			return
 	search_grid.queue_free()
 	test_grid.queue_free()
 	test_ui.queue_free()
