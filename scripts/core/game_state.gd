@@ -85,9 +85,11 @@ func _pick_initial_lineup_ids(players: Array) -> Array:
 func _best_eleven(players: Array) -> Array:
 	var ids: Array = _pick_initial_lineup_ids(players)
 	var result: Array = []
-	for player in players:
-		if ids.has(str(player.id)):
-			result.append(player)
+	for player_id in ids:
+		for player in players:
+			if str(player.id) == str(player_id):
+				result.append(player)
+				break
 	return result
 
 func _starting_players() -> Array:
@@ -228,7 +230,8 @@ func _finish_user_match() -> void:
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
 	for player in squad:
 		var played: bool = starting_xi_ids.has(str(player.id))
-		player.fitness = maxi(45,int(player.fitness)-rng.randi_range(7,16) if played else int(player.fitness)-rng.randi_range(1,4))
+		var fatigue: int = rng.randi_range(7,16) if played else rng.randi_range(1,4)
+		player.fitness = maxi(45,int(player.fitness)-fatigue)
 		if played:
 			player.appearances = int(player.appearances)+1
 		player.morale = clampi(int(player.morale)+(3 if played and int(player.overall)>80 else 1),35,99)
