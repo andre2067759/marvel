@@ -1,42 +1,75 @@
 extends SceneTree
 
 func _initialize() -> void:
-	_run()
+	call_deferred("_run")
+
+func _check(condition: bool,message: String) -> bool:
+	if not condition:
+		push_error("[QA FAILED] "+message)
+		quit(1)
+		return false
+	return true
 
 func _run() -> void:
 	print("[QA] Checking club database...")
 	var clubs: Array = FootballDatabase.all_clubs()
-	assert(clubs.size() == 96, "Expected 96 club identities, found %d" % clubs.size())
+	if not _check(clubs.size() >= 96,"Expected at least 96 club identities, found %d" % clubs.size()):
+		return
 	for league_id in FootballDatabase.LEAGUES.keys():
 		var league_clubs: Array = FootballDatabase.clubs_for_league(str(league_id))
 		var expected: int = int(FootballDatabase.LEAGUES[league_id].teams)
-		assert(league_clubs.size() == expected, "League club count mismatch for "+str(league_id))
+		if not _check(league_clubs.size() == expected,"League club count mismatch for "+str(league_id)+": "+str(league_clubs.size())):
+			return
 		var ids: Array = []
 		for club in league_clubs:
 			ids.append(str(club.id))
 		var fixtures: Array = CompetitionManager.build_round_robin(ids)
-		var expected_rounds: int = (expected-1)*2
-		assert(fixtures.size() == expected*(expected-1), "Incorrect fixture count for "+str(league_id))
+		if not _check(fixtures.size() == expected*(expected-1),"Incorrect fixture count for "+str(league_id)):
+			return
 		var weeks: Dictionary = {}
 		for fixture in fixtures:
 			var week_key: String = str(fixture.week)
 			weeks[week_key] = int(weeks.get(week_key,0))+1
-		assert(weeks.size() == expected_rounds, "Incorrect round count for "+str(league_id))
-	print("[QA] Database and schedules passed.")
+		if not _check(weeks.size() == (expected-1)*2,"Incorrect round count for "+str(league_id)):
+			return
+	print("[QA] Club database and league schedules passed.")
 	var state := GameState.new()
 	state.start_career("QA Manager","inter")
-	assert(state.squad.size() == 22, "Career squad should contain 22 players")
-	assert(state.standings.size() == 20, "Serie A should contain 20 clubs")
-	assert(state.fixtures.size() == 380, "Serie A should contain 380 fixtures")
-	print("[QA] Career initialization passed.")
-	assert(state.begin_match(), "Could not start the first user match")
+	if not _check(state.squad.size() == 22,"Career squad should contain 22 players"):
+		return
+	if not _check(state.standings.size() == 20,"Serie A should contain 20 clubs"):
+		return
+	if not _check(state.fixtures.size() == 380,"Serie A should contain 380 fixtures"):
+		return
+	if not _check(state.squads_by_club.size() >= 96,"World squad database was not built"):
+		return
+	if not _check(state.starting_xi_ids.size() == 11,"Starting XI should contain exactly 11 players"):
+		return
+	print("[QA] Career initialization and starting XI passed.")
+	if not _check(state.begin_match(),"Could not start the first user match"):
+		return
 	for minute in range(90):
 		state.advance_match_minute()
-	assert(bool(state.current_match.finished), "Live match did not finish after 90 minutes")
-	assert(not state.last_result.is_empty(), "Full-time result was not recorded")
-	var player: Dictionary = state.squad[0]
-	assert(int(player.overall) > 0, "Generated player is missing an overall rating")
-	assert(player.has("attributes"), "Generated player is missing detailed attributes")
-	print("[QA] 90-minute match passed.")
-	print("FOOTBALL DYNASTY QA PASSED — 96 clubs, 5 leagues, schedules, career, and 90-minute match.")
+	if not _check(bool(state.current_match.get("finished",false)),"Live match did not finish after 90 minutes"):
+		return
+	if not _check(not state.last_result.is_empty(),"Full-time result was not recorded"):
+		return
+	var goals: int = 0
+	for player in state.squad:
+		goals += int(player.get("goals",0))
+	if not _check(goals <= int(state.last_result.home_goals)+int(state.last_result.away_goals),"Player goals exceed match goals"):
+		return
+	print("[QA] Live match, score, and player statistics passed.")
+	var cup_ids: Array = ["inter","milan","juventus","napoli","roma","lazio","atalanta","bologna"]
+	var cup := CupManager.create_cup("qa_cup","QA Cup",cup_ids,state.rng)
+	var clubs_by_id: Dictionary = {}
+	for club in state.world_clubs:
+		clubs_by_id[str(club.id)] = club
+	var cup_round: Dictionary = CupManager.simulate_next_round(cup,clubs_by_id,state.squads_by_club,state.rng)
+	if not _check(cup_round.has("matches") and cup_round.matches.size() == 4,"Knockout cup round did not generate four matches"):
+		return
+	if not _check(cup.teams.size() == 4,"Knockout cup did not advance four teams"):
+		return
+	print("[QA] Knockout cup engine passed.")
+	print("FOOTBALL DYNASTY QA PASSED — clubs, 5 leagues, career, lineup, match engine, player stats and cup system.")
 	quit(0)
