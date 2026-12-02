@@ -38,6 +38,14 @@ func _process(delta: float) -> void:
 	if match_finished:
 		return
 	match_clock += delta
+	if hud_score != null:
+		var displayed_minute: int = clampi(int(floor(match_clock))+1,1,90)
+		hud_score.text = "%02d'   %s   %d  -  %d   %s" % [
+			displayed_minute,
+			str(match_data.get("home",{}).get("short","HOME")),
+			home_score,away_score,
+			str(match_data.get("away",{}).get("short","AWAY"))
+		]
 	if match_clock >= 90.0:
 		match_finished = true
 		if hud_hint != null:
@@ -47,12 +55,6 @@ func _process(delta: float) -> void:
 	_update_players(delta)
 	_update_ball(delta)
 	_update_camera(delta)
-	if hud_score != null:
-		hud_score.text = "%s   %d  -  %d   %s" % [
-			str(match_data.get("home",{}).get("short","HOME")),
-			home_score,away_score,
-			str(match_data.get("away",{}).get("short","AWAY"))
-		]
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
