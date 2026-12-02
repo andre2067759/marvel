@@ -84,7 +84,7 @@ jobs:
         shell: pwsh
         run: |
           $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
-          & $godotExe --headless --path . --script res://tests/qa_runner.gd
+          & $godotExe --headless --path . --script res://tests/qa_runner.gd --quit-after 600
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Export Windows executable
