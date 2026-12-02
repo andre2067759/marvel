@@ -39,7 +39,7 @@ var rng := RandomNumberGenerator.new()
 func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	rng.randomize()
 	manager_name = new_manager_name.strip_edges() if not new_manager_name.strip_edges().is_empty() else "Allenatore"
-	world_clubs = FootballDatabase.all_clubs()
+	world_clubs = FootballDatabase.all_clubs().duplicate(true)
 	club = _world_club_by_id(selected_club_id)
 	if club.is_empty():
 		club = _world_club_by_id("inter")
