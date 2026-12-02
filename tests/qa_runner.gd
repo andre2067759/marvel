@@ -196,13 +196,17 @@ func _run() -> void:
 			return
 	pitch.set_lineup(tactical_lineup,"4-3-3",str(state.club.get("short","CLUB")),club_colour)
 	await process_frame
+	pitch.size = Vector2(700,390)
 	var formation_points: Array[Vector2] = pitch._formation_points()
 	var first_marker := Vector2(8.0+(pitch.size.x-16.0)*formation_points[0].x,8.0+(pitch.size.y-16.0)*formation_points[0].y)
 	var second_marker := Vector2(8.0+(pitch.size.x-16.0)*formation_points[1].x,8.0+(pitch.size.y-16.0)*formation_points[1].y)
 	var first_id: String = str(tactical_lineup[0].get("id",""))
 	var second_id: String = str(tactical_lineup[1].get("id",""))
-	var swapped_ids: Array = []
-	pitch.lineup_swapped.connect(func(ids: Array): swapped_ids = ids.duplicate())
+	var swap_result: Dictionary = {"ids":[]}
+	pitch.lineup_swapped.connect(func(ids: Array): swap_result["ids"] = ids.duplicate())
+	if not _check(pitch._hit_test_marker(first_marker) == 0 and pitch._hit_test_marker(second_marker) == 1,"Tactical board marker hit testing returned the wrong player positions"):
+		pitch.queue_free()
+		return
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
@@ -213,6 +217,10 @@ func _run() -> void:
 	release.pressed = false
 	release.position = second_marker
 	pitch._gui_input(release)
+	var swapped_ids: Array = swap_result.get("ids",[])
+	if not _check(pitch.lineup_players.size() == 11 and str(pitch.lineup_players[0].get("id","")) == second_id and str(pitch.lineup_players[1].get("id","")) == first_id,"Drag gesture did not exchange the two pitch players"):
+		pitch.queue_free()
+		return
 	if not _check(swapped_ids.size() == 11,"Dragging players on the pitch did not emit an updated starting XI"):
 		pitch.queue_free()
 		return
