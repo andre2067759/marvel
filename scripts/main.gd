@@ -221,11 +221,12 @@ func _show_home() -> void:
 	hero_row.add_child(_button("PREPARA LA PARTITA  →",Callable(self,"_open_match"),true))
 	content_box.add_child(_section_title("CENTRO CONTROLLO","Panoramica della società"))
 	var stats := GridContainer.new()
-	stats.columns = 4
+	stats.columns = 5
 	stats.add_child(_stat_card("VALORE ROSA",_money(_squad_value()),"Valore stimato dei giocatori",ACCENT))
 	stats.add_child(_stat_card("CALCIATORI",str(game.squad.size()),"Elementi in prima squadra",TEXT))
 	stats.add_child(_stat_card("MEDIA GENERALE",str(_squad_average()),"Valutazione complessiva",GOLD))
 	stats.add_child(_stat_card("OBIETTIVO",_league_target(),"Aspettative dirigenza",Color("#91B9FF")))
+	stats.add_child(_stat_card("FIDUCIA",str(game.board_confidence)+"%","Consiglio di amministrazione",ACCENT))
 	content_box.add_child(stats)
 	var two_col := HBoxContainer.new()
 	two_col.add_theme_constant_override("separation",14)
@@ -470,19 +471,26 @@ func _show_training() -> void:
 	content_box.add_child(grid)
 
 func _show_finances() -> void:
-	content_box.add_child(_section_title("FINANZE DEL CLUB","Bilancio, stipendi e sostenibilità"))
+	content_box.add_child(_section_title("FINANZE DEL CLUB","Bilancio, stipendi, investimenti e fiducia della dirigenza"))
 	var row := HBoxContainer.new()
 	row.add_child(_stat_card("BUDGET TRASFERIMENTI",_money(game.budget),"Disponibile",ACCENT))
-	row.add_child(_stat_card("STIPENDI SETTIMANALI",_money(game.wage_bill),"Costo attuale",GOLD))
+	row.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill),"Costo settimanale",GOLD))
 	row.add_child(_stat_card("LIMITE INGAGGI",_money(game.wage_budget),"Budget settimanale",TEXT))
+	row.add_child(_stat_card("FIDUCIA DIRIGENZA",str(game.board_confidence)+"%","Obiettivo: "+game.season_objective,Color("#91B9FF")))
 	content_box.add_child(row)
-	var panel := _panel("REPORT ECONOMICO",Vector2(620,300))
+	var flow := HBoxContainer.new()
+	flow.add_child(_stat_card("RICAVI SETTIMANALI",_money(game.weekly_income),"Sponsor, TV e botteghino",ACCENT))
+	flow.add_child(_stat_card("COSTI SETTIMANALI",_money(game.weekly_expenses),"Stipendi e strutture",GOLD))
+	flow.add_child(_stat_card("SALDO SOCIETÀ",_money(game.club_balance),"Cassa cumulativa",TEXT))
+	content_box.add_child(flow)
+	var panel := _panel("REPORT ECONOMICO",Vector2(720,300))
 	var box: VBoxContainer = panel.get_child(0)
 	box.add_child(_label("Valore stimato rosa     "+_money(_squad_value()),15,TEXT,true))
-	box.add_child(_label("Spazio salariale         "+_money(maxi(0,game.wage_budget-game.wage_bill)),13,MUTED))
-	box.add_child(_label("Club: "+str(game.club.get("name","")),13,MUTED))
-	box.add_child(_label("Stadio: "+str(game.club.get("stadium","")),13,MUTED))
-	box.add_child(_label("Il bilancio è aggiornato al completamento delle negoziazioni e dei rinnovi.",11,MUTED))
+	box.add_child(_label("Stadio: "+str(game.club.get("stadium",""))+"  ·  Capienza "+str(game.stadium_capacity),12,MUTED))
+	box.add_child(_label("Prezzo medio biglietto: "+_money(game.ticket_price),12,MUTED))
+	box.add_child(_label("Centro sportivo: livello "+str(game.facility_level)+"/5",12,MUTED))
+	box.add_child(_label("Margine salariale: "+_money(maxi(0,game.wage_budget-game.wage_bill)),12,MUTED))
+	box.add_child(_button("MIGLIORA IL CENTRO SPORTIVO",Callable(self,"_upgrade_facilities"),true))
 	content_box.add_child(panel)
 
 func _show_inbox() -> void:
@@ -559,6 +567,12 @@ func _show_match() -> void:
 	if bool(match_data.finished):
 		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
 	content_box.add_child(_match_action_box)
+
+func _upgrade_facilities() -> void:
+	var result: Dictionary = game.upgrade_facilities()
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status",""))))
+	_show_tab("Finanze")
 
 func _sign_youth(player_id: String) -> void:
 	var result: Dictionary = game.sign_youth(player_id)
@@ -886,7 +900,7 @@ func _squad_average() -> int:
 
 func _league_target() -> String:
 	var average: int = int(game.club.get("rating",70))
-	return "Titolo" if average >= 88 else "Top 4" if average >= 83 else "Metà classifica"
+	return game.season_objective
 
 func _played_fixtures() -> int:
 	var count: int = 0
