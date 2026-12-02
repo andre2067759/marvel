@@ -339,10 +339,10 @@ func _simulate_cup(cup_id: String,clubs_by_id: Dictionary) -> void:
 	var user_participating: bool = false
 	var user_result: String = ""
 	for cup_match in matches:
-		if str(cup_cup_match.home) == str(club.id) or str(cup_cup_match.away) == str(club.id):
+		if str(cup_match.home) == str(club.id) or str(cup_cup_match.away) == str(club.id):
 			user_participating = true
-			var home_name: String = str(clubs_by_id.get(str(match.home),{}).get("name",match.home))
-			var away_name: String = str(clubs_by_id.get(str(match.away),{}).get("name",match.away))
+			var home_name: String = str(clubs_by_id.get(str(cup_match.home),{}).get("name",cup_match.home))
+			var away_name: String = str(clubs_by_id.get(str(cup_match.away),{}).get("name",cup_match.away))
 			user_result = home_name+" "+str(cup_match.home_goals)+" - "+str(cup_match.away_goals)+" "+away_name
 	if user_participating:
 		_add_message(str(cup.name)+" · "+str(round_data.round_name),user_result)
