@@ -881,6 +881,7 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),9,ACCENT))
 	var actions := HBoxContainer.new()
 	var player_id: String = str(player.id)
+	card.set_meta("player_id",player_id)
 	if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
 		actions.add_child(_label("NON DISP.",9,Color("#F18B8B"),true))
 	elif game.is_starter(player_id):
