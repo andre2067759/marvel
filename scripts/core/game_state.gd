@@ -546,7 +546,7 @@ func begin_match() -> bool:
 	var opponent_id: String = away_id if home_id == str(club.id) else home_id
 	var opponent_club: Dictionary = club_for_id(opponent_id)
 	var opponent_squad: Array = _best_eleven(squads_by_club.get(opponent_id,[]))
-	var cpu_tactics: Dictionary = OpponentAI.prepare(opponent_club,opponent_squad,user_tactics,opponent_id != str(club.id),0,rng)
+	var cpu_tactics: Dictionary = OpponentAI.prepare(opponent_club,opponent_squad,user_tactics,home_id == opponent_id,0,rng)
 	var home_tactics: Dictionary = user_tactics if home_id == str(club.id) else cpu_tactics
 	var away_tactics: Dictionary = user_tactics if away_id == str(club.id) else cpu_tactics
 	var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
@@ -1007,7 +1007,7 @@ func start_transfer_negotiation(player_id: String,offer: int,weekly_wage: int,ro
 		return response
 	return {"status":"Giocatore non disponibile","message":"Il calciatore non è più sul mercato."}
 
-func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: int = -1,role: String = "") -> Dictionary:
+func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: int = -1,role: String = "",revised_offer: int = -1) -> Dictionary:
 	if not transfer_sessions.has(player_id):
 		return {"status":"Nessuna trattativa","message":"Non esiste una trattativa aperta per questo calciatore."}
 	var session: Dictionary = transfer_sessions[player_id]
@@ -1026,6 +1026,8 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 		var club_response: Dictionary = TransferNegotiations.club_response(session,player,rng)
 		transfer_sessions[player_id] = club_response.get("session",session)
 		return club_response
+	if revised_offer >= 0:
+		session["club_offer"] = revised_offer
 	if weekly_wage >= 0:
 		session["weekly_wage"] = weekly_wage
 	if not role.is_empty():
