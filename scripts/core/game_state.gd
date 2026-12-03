@@ -510,7 +510,8 @@ func begin_match() -> bool:
 	current_match["home_bench"] = _available_bench() if home_id == str(club.id) else []
 	current_match["away_bench"] = _available_bench() if away_id == str(club.id) else []
 	var selected_ids: Array = []
-	for player in home_players if home_id == str(club.id) else away_players:
+	var user_starting_players: Array = home_players if home_id == str(club.id) else away_players
+	for player in user_starting_players:
 		selected_ids.append(str(player.get("id","")))
 	current_match["players_used_ids"] = selected_ids
 	current_match["subbed_in_ids"] = []
