@@ -38,7 +38,11 @@ static func prepare(opponent: Dictionary, squad: Array, user_tactics: Dictionary
 		formation = "4-3-3" if rng.randf() < 0.6 else "3-4-3"
 	elif user_style == "Possesso":
 		formation = "4-4-2"
-	return {"formation":formation,"mentality":mentality,"style":style,"pressing":"alto" if mentality == "Pressing alto" else "medio","opponent_plan":"Adattamento a "+user_style,"strength_attack":opponent_attack,"strength_defence":opponent_defence}
+		var average_morale: float = _average_attribute(squad,"morale",65.0)
+	var average_fitness: float = _average_attribute(squad,"fitness",80.0)
+	var chemistry: int = clampi(int(round(average_morale*0.72+average_fitness*0.10+rating*0.18)),30,95)
+	var cohesion: int = clampi(int(round(52.0+(rating-65.0)*0.45+(average_morale-65.0)*0.25)),25,92)
+	return {"formation":formation,"mentality":mentality,"style":style,"pressing":"alto" if mentality == "Pressing alto" else "medio","opponent_plan":"Adattamento a "+user_style,"strength_attack":opponent_attack,"strength_defence":opponent_defence,"chemistry":chemistry,"cohesion":cohesion}
 
 static func _unit_strength(squad: Array, positions: Array) -> float:
 	var total := 0.0
@@ -48,3 +52,11 @@ static func _unit_strength(squad: Array, positions: Array) -> float:
 			total += float(player.get("overall",60))
 			count += 1
 	return total / float(maxi(1,count))
+
+static func _average_attribute(squad: Array,key: String,default_value: float) -> float:
+	if squad.is_empty():
+		return default_value
+	var total: float = 0.0
+	for player in squad:
+		total += float(player.get(key,default_value))
+	return total/float(squad.size())
