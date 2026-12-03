@@ -139,6 +139,34 @@ func _run() -> void:
 	print("[QA] Bench-to-starting-XI substitution passed.")
 	if not _check(state.begin_match(),"Could not start the first user match"):
 		return
+	var user_side: String = "home" if bool(state.current_match.get("user_is_home",true)) else "away"
+	var active_before: Array = state.current_match.get(user_side+"_squad",[])
+	var bench_before: Array = state.current_match.get(user_side+"_bench",[])
+	if not _check(active_before.size() == 11 and bench_before.size() >= 5,"A full matchday XI and five eligible substitutes should be available"):
+		return
+	for substitution_index in range(5):
+		var active_now: Array = state.current_match.get(user_side+"_squad",[])
+		var bench_now: Array = state.current_match.get(user_side+"_bench",[])
+		var outgoing_player: Dictionary = active_now[substitution_index]
+		var incoming_player: Dictionary = bench_now[0]
+		var change: Dictionary = state.make_match_substitution(str(outgoing_player.get("id","")),str(incoming_player.get("id","")))
+		if not _check(str(change.get("status","")) == "Cambio effettuato","In-match substitution failed: "+str(change)):
+			return
+	var active_after: Array = state.current_match.get(user_side+"_squad",[])
+	if not _check(active_after.size() == 11 and int(state.current_match.get("substitutions_used",0)) == 5,"Substitutions must preserve eleven players and enforce the five-change limit"):
+		return
+	if not _check(state.current_match.get("substitution_windows_used",[]).size() == 1,"Multiple changes at the same stoppage must use only one window"):
+		return
+	var rejected_change: Dictionary = state.make_match_substitution(str(active_after[0].get("id","")),str(state.current_match.get(user_side+"_bench",[])[0].get("id","")))
+	if not _check(str(rejected_change.get("status","")) == "Cambi esauriti","The match engine accepted a sixth substitution"):
+		return
+	var tactical_update: Dictionary = state.apply_match_tactics("4-2-3-1","Offensiva","Pressing alto")
+	if not _check(str(tactical_update.get("status","")) == "Tattiche aggiornate" and str(state.current_match.get(user_side+"_tactics",{}).get("formation","")) == "4-2-3-1","Live tactical instructions were not applied to the active match"):
+		return
+	var mid_match_snapshot: Dictionary = state.save_dict()
+	var resumed_match_state := GameState.new()
+	if not _check(resumed_match_state.load_dict(mid_match_snapshot) and not resumed_match_state.current_match.is_empty(),"Saving and loading during a live match did not preserve the match state"):
+		return
 	for minute in range(90):
 		state.advance_match_minute()
 	if not _check(bool(state.current_match.get("finished",false)),"Live match did not finish after 90 minutes"):
@@ -158,7 +186,19 @@ func _run() -> void:
 		goals += int(player.get("goals",0))
 	if not _check(goals <= int(state.last_result.home_goals)+int(state.last_result.away_goals),"Player goals exceed match goals"):
 		return
-	print("[QA] Live match, score, and player statistics passed.")
+	var players_with_appearances: int = 0
+	for player in state.squad:
+		if int(player.get("appearances",0)) > 0:
+			players_with_appearances += 1
+			if not _check(float(player.get("last_rating",0.0)) >= 3.0 and float(player.get("last_rating",0.0)) <= 10.0,"Player match rating is outside the 3.0–10.0 range"):
+				return
+			if not _check(float(player.get("average_rating",0.0)) > 0.0,"Season average rating was not stored"):
+				return
+	if not _check(players_with_appearances >= 16,"Initial starters and substitutes were not all credited with appearances"):
+		return
+	if not _check(state.current_match.get(user_side+"_fatigue",{}).size() >= 11,"Progressive match fatigue was not recorded"):
+		return
+	print("[QA] Live match, substitutions, tactical changes, fatigue, player ratings and save/resume passed.")
 	state.current_match.clear()
 	state.simulate_entire_week()
 	var parallel_matches_played: int = 0
