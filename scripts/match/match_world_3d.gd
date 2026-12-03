@@ -222,7 +222,62 @@ func _build_stadium() -> void:
 	_add_stand(Vector3(0,8,43),Vector3(116,16,8),Color("#1B2B3E"))
 	_add_stand(Vector3(-60,8,0),Vector3(8,16,82),Color("#253548"))
 	_add_stand(Vector3(60,8,0),Vector3(8,16,82),Color("#1B2B3E"))
+	# Continuous roof structure and illuminated fascia give the venue a broadcast-scale silhouette.
+	var roof_material := StandardMaterial3D.new()
+	roof_material.albedo_color = Color("#0D1A29")
+	roof_material.metallic = 0.62
+	roof_material.roughness = 0.34
+	_add_box(self,Vector3(0,18.1,-46.8),Vector3(122,1.0,7.0),roof_material)
+	_add_box(self,Vector3(0,18.1,46.8),Vector3(122,1.0,7.0),roof_material)
+	_add_box(self,Vector3(-63.5,18.1,0),Vector3(7.0,1.0,94.0),roof_material)
+	_add_box(self,Vector3(63.5,18.1,0),Vector3(7.0,1.0,94.0),roof_material)
+	var roof_trim := StandardMaterial3D.new()
+	roof_trim.albedo_color = Color("#6F9DB8")
+	roof_trim.emission_enabled = true
+	roof_trim.emission = Color("#316B9B")
+	roof_trim.emission_energy_multiplier = 0.65
+	_add_box(self,Vector3(0,17.35,-43.2),Vector3(116,0.22,0.22),roof_trim)
+	_add_box(self,Vector3(0,17.35,43.2),Vector3(116,0.22,0.22),roof_trim)
+	_add_box(self,Vector3(-60,17.35,0),Vector3(0.22,0.22,82),roof_trim)
+	_add_box(self,Vector3(60,17.35,0),Vector3(0.22,0.22,82),roof_trim)
+	# LED advertising ribbon around the field.
+	var led_material := StandardMaterial3D.new()
+	led_material.albedo_color = Color("#1C3446")
+	led_material.emission_enabled = true
+	led_material.emission = Color("#28A9C6")
+	led_material.emission_energy_multiplier = 1.15
+	_add_box(self,Vector3(0,1.25,-35.2),Vector3(101,0.78,0.42),led_material)
+	_add_box(self,Vector3(0,1.25,35.2),Vector3(101,0.78,0.42),led_material)
+	_add_box(self,Vector3(-51.2,1.25,0),Vector3(0.42,0.78,67),led_material)
+	_add_box(self,Vector3(51.2,1.25,0),Vector3(0.42,0.78,67),led_material)
+	# Tunnel-side dugouts and the stadium's central scoreboard.
+	var dugout_material := StandardMaterial3D.new()
+	dugout_material.albedo_color = Color("#0E1A27")
+	dugout_material.metallic = 0.18
+	_add_box(self,Vector3(-1.5,1.2,-39.2),Vector3(10,2.4,2.1),dugout_material)
+	_add_box(self,Vector3(1.5,1.2,39.2),Vector3(10,2.4,2.1),dugout_material)
+	var screen_material := StandardMaterial3D.new()
+	screen_material.albedo_color = Color("#07121F")
+	screen_material.emission_enabled = true
+	screen_material.emission = Color("#0C354D")
+	screen_material.emission_energy_multiplier = 0.8
+	_add_box(self,Vector3(0,15.2,-47.0),Vector3(22,5.0,0.8),screen_material)
+	var board_label := Label3D.new()
+	board_label.text = "FOOTBALL DYNASTY 27   ·   MATCHDAY"
+	board_label.position = Vector3(0,15.1,-46.48)
+	board_label.font_size = 56
+	board_label.pixel_size = 0.012
+	board_label.modulate = Color("#B7F36B")
+	board_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(board_label)
 	_add_crowd()
+	# Corner flags and touchline posts add pitch-side depth.
+	for x in [-52.0,52.0]:
+		for z in [-34.0,34.0]:
+			_add_box(self,Vector3(x,0.95,z),Vector3(0.07,1.9,0.07),roof_trim)
+			var flag_material := StandardMaterial3D.new()
+			flag_material.albedo_color = Color("#B7F36B") if x*z > 0 else Color("#F3F6F9")
+			_add_box(self,Vector3(x+0.22,1.62,z),Vector3(0.42,0.28,0.04),flag_material)
 	for x in [-57.0,57.0]:
 		for z in [-39.0,39.0]:
 			var tower := MeshInstance3D.new()
@@ -234,15 +289,22 @@ func _build_stadium() -> void:
 			tower.position = Vector3(x,12.5,z)
 			var metal := StandardMaterial3D.new()
 			metal.albedo_color = Color("#8796A8")
+			metal.metallic = 0.45
 			tower.material_override = metal
 			add_child(tower)
 			var lamp := SpotLight3D.new()
 			lamp.position = Vector3(x,25,z)
 			lamp.rotation_degrees = Vector3(-65,180 if x < 0 else 0,0)
-			lamp.light_energy = 3.2
-			lamp.spot_range = 75.0
+			lamp.light_energy = 4.0
+			lamp.spot_range = 82.0
 			lamp.spot_angle = 52.0
 			add_child(lamp)
+	var atmosphere_light := OmniLight3D.new()
+	atmosphere_light.position = Vector3(0,20,0)
+	atmosphere_light.light_color = Color("#9ADFFF")
+	atmosphere_light.light_energy = 0.45
+	atmosphere_light.omni_range = 110.0
+	add_child(atmosphere_light)
 
 func _add_stand(position: Vector3,dimensions: Vector3,colour: Color) -> void:
 	var stand := MeshInstance3D.new()
@@ -278,7 +340,7 @@ func _add_crowd() -> void:
 	crowd.transform_format = MultiMesh.TRANSFORM_3D
 	crowd.use_colors = true
 	crowd.mesh = sphere
-	crowd.instance_count = 760
+	crowd.instance_count = 1450
 	var palette: Array[Color] = [Color("#E8EEF4"),Color("#E4B85A"),Color("#C75E65"),Color("#477EB2"),Color("#293849"),Color("#78A58E")]
 	for i in range(crowd.instance_count):
 		var side: int = i%4
