@@ -46,6 +46,9 @@ var current_match: Dictionary = {}
 var last_result: Dictionary = {}
 var history: Array = []
 var rng := RandomNumberGenerator.new()
+var dressing_room: Dictionary = {}
+var transfer_sessions: Dictionary = {}
+var opponent_reports: Array = []
 
 func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	rng.randomize()
@@ -73,6 +76,9 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 		var external_players: Array = external_rosters.get(team_id,[])
 		squads_by_club[team_id] = FootballDatabase.create_squad(team,rng,external_players)
 	squad = squads_by_club[str(club.id)]
+	dressing_room = DressingRoom.create_state(squad)
+	transfer_sessions.clear()
+	opponent_reports.clear()
 	_generate_academy_candidates()
 	_build_cups()
 	starting_xi_ids = _pick_initial_lineup_ids(squad)
@@ -522,7 +528,10 @@ func begin_match() -> bool:
 	var home_id: String = str(fixture.home)
 	var away_id: String = str(fixture.away)
 	var user_tactics: Dictionary = {"formation":formation,"mentality":mentality,"style":play_style}
-	var cpu_tactics: Dictionary = {"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"}
+	var opponent_id: String = away_id if home_id == str(club.id) else home_id
+	var opponent_club: Dictionary = club_for_id(opponent_id)
+	var opponent_squad: Array = _best_eleven(squads_by_club.get(opponent_id,[]))
+	var cpu_tactics: Dictionary = OpponentAI.prepare(opponent_club,opponent_squad,user_tactics,opponent_id != str(club.id),0,rng)
 	var home_tactics: Dictionary = user_tactics if home_id == str(club.id) else cpu_tactics
 	var away_tactics: Dictionary = user_tactics if away_id == str(club.id) else cpu_tactics
 	var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
@@ -534,6 +543,10 @@ func begin_match() -> bool:
 	current_match["fixture_week"] = week
 	current_match["user_club_id"] = str(club.id)
 	current_match["user_is_home"] = home_id == str(club.id)
+	current_match["opponent_tactics"] = cpu_tactics.duplicate(true)
+	opponent_reports.push_front({"week":week,"club":opponent_club.get("name","Avversario"),"tactics":cpu_tactics.duplicate(true)})
+	while opponent_reports.size() > 12:
+		opponent_reports.pop_back()
 	current_match["home_bench"] = _available_bench() if home_id == str(club.id) else []
 	current_match["away_bench"] = _available_bench() if away_id == str(club.id) else []
 	var selected_ids: Array = []
@@ -1103,7 +1116,7 @@ func save_dict() -> Dictionary:
 		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"scouting_watchlist":scouting_watchlist,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
-		"current_match":current_match,"last_result":last_result
+		"current_match":current_match,"last_result":last_result"current_match":current_match,"last_result":last_result,"dressing_room":dressing_room,"transfer_sessions":transfer_sessions,"opponent_reports":opponent_reports
 	}
 
 func load_dict(data: Dictionary) -> bool:
@@ -1163,6 +1176,9 @@ func load_dict(data: Dictionary) -> bool:
 	history = data.get("history",[])
 	current_match = data.get("current_match",{})
 	last_result = data.get("last_result",{})
+	dressing_room = data.get("dressing_room",DressingRoom.create_state(squad))
+	transfer_sessions = data.get("transfer_sessions",{})
+	opponent_reports = data.get("opponent_reports",[])
 	return true
 
 func _add_message(title: String,body: String) -> void:
