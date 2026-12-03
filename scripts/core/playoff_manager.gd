@@ -22,8 +22,18 @@ static func _two_leg_tie(home_id: String, away_id: String, clubs: Dictionary, ta
 
 static func _one_leg_tie(home_id: String, away_id: String, clubs: Dictionary, table: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var match_data := _simulate_leg(home_id,away_id,clubs,table,rng)
-	var winner := home_id if int(match_data.home_goals) > int(match_data.away_goals) else away_id if int(match_data.away_goals) > int(match_data.home_goals) else _strength_winner(home_id,away_id,clubs,table,rng)
-	return {"home":home_id,"away":away_id,"home_goals":match_data.home_goals,"away_goals":match_data.away_goals,"winner":winner,"decided_by":"extra_time_and_penalties" if int(match_data.home_goals)==int(match_data.away_goals) else "90_minutes"}
+	var home_goals: int = int(match_data.home_goals)
+	var away_goals: int = int(match_data.away_goals)
+	var decided_by: String = "90_minutes"
+	if home_goals == away_goals:
+		decided_by = "extra_time"
+		for minute in range(30):
+			if rng.randf() < 0.012: home_goals += 1
+			if rng.randf() < 0.012: away_goals += 1
+		if home_goals == away_goals:
+			decided_by = "penalties"
+	var winner := home_id if home_goals > away_goals else away_id if away_goals > home_goals else _strength_winner(home_id,away_id,clubs,table,rng)
+	return {"home":home_id,"away":away_id,"home_goals":home_goals,"away_goals":away_goals,"winner":winner,"decided_by":decided_by,"regulation_home_goals":match_data.home_goals,"regulation_away_goals":match_data.away_goals}
 
 static func _simulate_leg(home_id: String, away_id: String, clubs: Dictionary, table: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var home := _rating(home_id,clubs,table)
