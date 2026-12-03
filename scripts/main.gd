@@ -814,6 +814,42 @@ func _show_dressing_room() -> void:
 	summary.add_child(_stat_card("CHIMICA",str(room.get("chemistry",58))+"/100","Fiducia tra compagni",GOLD))
 	summary.add_child(_stat_card("COESIONE",str(room.get("cohesion",55))+"/100","Intesa tattica",Color("#91B9FF")))
 	content_box.add_child(summary)
+	var leadership_panel := _panel("CAPITANO E RUOLI DELLA ROSA",Vector2(760,190))
+	var leadership_body: VBoxContainer = leadership_panel.get_child(0)
+	var captain_row := HBoxContainer.new()
+	var captain_option := OptionButton.new()
+	captain_option.custom_minimum_size = Vector2(280,42)
+	for player_index in range(game.squad.size()):
+		var captain_player: Dictionary = game.squad[player_index]
+		captain_option.add_item(str(captain_player.get("name","Calciatore"))+" · GEN "+str(captain_player.get("overall",0)))
+		captain_option.set_item_metadata(player_index,str(captain_player.get("id","")))
+		if str(captain_player.get("id","")) == str(room.get("captain_id","")): captain_option.select(player_index)
+	captain_row.add_child(_field_label("CAPITANO",captain_option))
+	captain_row.add_child(_button("NOMINA CAPITANO",func(): _appoint_captain(str(captain_option.get_item_metadata(captain_option.selected))),false))
+	leadership_body.add_child(captain_row)
+	var role_row := HBoxContainer.new()
+	var role_player := OptionButton.new()
+	role_player.custom_minimum_size = Vector2(260,42)
+	for player_index in range(game.squad.size()):
+		var role_player_data: Dictionary = game.squad[player_index]
+		role_player.add_item(str(role_player_data.get("name","Calciatore"))+" · "+str(role_player_data.get("role","Rotazione")))
+		role_player.set_item_metadata(player_index,str(role_player_data.get("id","")))
+	var role_option := _option(["Fondamentale","Importante","Promessa","Rotazione","Sporadico"],"Importante")
+	role_option.custom_minimum_size.x = 150
+	role_row.add_child(_field_label("CALCIATORE",role_player))
+	role_row.add_child(_field_label("RUOLO PROMESSO",role_option))
+	role_row.add_child(_button("CONFERMA",func(): _set_selected_squad_role(str(role_player.get_item_metadata(role_player.selected)),role_option.get_item_text(role_option.selected)),true))
+	leadership_body.add_child(role_row)
+	content_box.add_child(leadership_panel)
+	var morale_panel := _panel("ATTENZIONE ALLO SPOGLIATOIO · MORALE PIÙ BASSO",Vector2(760,190))
+	var morale_body: VBoxContainer = morale_panel.get_child(0)
+	var morale_players: Array = game.squad.duplicate()
+	morale_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("morale",65)) < int(b.get("morale",65)))
+	for player_index in range(mini(5,morale_players.size())):
+		var unhappy: Dictionary = morale_players[player_index]
+		var morale_color: Color = Color("#F18B8B") if int(unhappy.get("morale",65)) < 45 else GOLD if int(unhappy.get("morale",65)) < 60 else ACCENT
+		morale_body.add_child(_label(str(unhappy.get("name","Calciatore"))+"  ·  "+str(unhappy.get("role","Rotazione"))+"  ·  MORALE "+str(unhappy.get("morale",65))+"/100",11,morale_color))
+	content_box.add_child(morale_panel)
 	var talk_panel := _panel("DISCORSO ALLA SQUADRA",Vector2(760,150))
 	var talk_body: VBoxContainer = talk_panel.get_child(0)
 	talk_body.add_child(_label("Scegli il tono del discorso: gli effetti sul morale dipendono anche dai risultati e dai ruoli.",11,MUTED))
@@ -839,6 +875,17 @@ func _show_dressing_room() -> void:
 	if game.opponent_reports.is_empty(): scouting_box.add_child(_label("I report tattici compariranno dopo aver preparato le partite.",11,MUTED))
 	content_box.add_child(scouting_panel)
 
+func _appoint_captain(player_id: String) -> void:
+	var result: Dictionary = game.appoint_captain(player_id)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status","Capitano aggiornato"))))
+	_show_tab("Spogliatoio")
+
+func _set_selected_squad_role(player_id: String,new_role: String) -> void:
+	var result: Dictionary = game.set_player_squad_role(player_id,new_role)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status","Ruolo aggiornato"))))
+	_show_tab("Spogliatoio")
 func _team_talk(tone: String) -> void:
 	var result: Dictionary = game.give_team_talk(tone)
 	_show_toast(str(result.get("status","Spogliatoio"))+" · "+str(result.get("message","")))
