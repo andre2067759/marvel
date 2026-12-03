@@ -1,6 +1,7 @@
 extends Node3D
 
-signal goal_scored(team_id: String, home_score: int, away_score: int)
+signal goal_scored(team_id: String, home_score: int, away_score: int, minute: int)
+signal tactics_adapted(team_key: String, minute: int, message: String)
 signal match_completed(home_score: int, away_score: int)
 
 var match_data: Dictionary = {}
@@ -759,14 +760,14 @@ func _update_ball(delta: float) -> void:
 		if hud_hint != null:
 			hud_hint.text = "GOAL!  ·  PALLONE AL CENTRO  ·  WASD MOVIMENTO  ·  SPACE TIRO"
 		_trigger_goal_cinematic(1.0)
-		goal_scored.emit(str(match_data.get("home",{}).get("id","home")),home_score,away_score)
+		goal_scored.emit(str(match_data.get("home",{}).get("id","home")),home_score,away_score,int(match_clock))
 		_reset_ball()
 	elif ball_node.position.x < -PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
 		away_score += 1
 		if hud_hint != null:
 			hud_hint.text = "GOAL OSPITE!  ·  PALLONE AL CENTRO"
 		_trigger_goal_cinematic(-1.0)
-		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score)
+		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score,int(match_clock))
 		_reset_ball()
 
 func _trigger_goal_cinematic(side: float) -> void:
@@ -822,6 +823,7 @@ func _adapt_3d_opponents() -> void:
 			continue
 		match_data[team_key+"_tactics"] = tactics
 		_apply_3d_formation(team_key,str(tactics.get("formation","4-2-3-1")))
+		tactics_adapted.emit(team_key,minute,tactical_message)
 		if hud_hint != null:
 			hud_hint.text = "CAMBIO TATTICO  ·  "+tactical_message
 
