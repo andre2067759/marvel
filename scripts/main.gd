@@ -138,7 +138,7 @@ func _build_shell() -> void:
 	side_column.add_child(club_info)
 	side_column.add_child(_spacer(12))
 	side_column.add_child(_label("GESTIONE",10,MUTED,true))
-	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Statistiche","Allenamento","Finanze","Posta"]:
+	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Statistiche","Spogliatoio","Allenamento","Finanze","Posta"]:
 		side_column.add_child(_nav_button(item))
 	side_column.add_child(_spacer(1))
 	side_column.add_child(_label("MATCHDAY",10,MUTED,true))
@@ -193,6 +193,7 @@ func _show_tab(tab: String) -> void:
 		"Giovanili": _show_youth_academy()
 		"Competizioni": _show_competitions()
 		"Statistiche": _show_statistics()
+		"Spogliatoio": _show_dressing_room()
 		"Allenamento": _show_training()
 		"Finanze": _show_finances()
 		"Posta": _show_inbox()
@@ -780,6 +781,43 @@ func _show_finances() -> void:
 	box.add_child(_button("MIGLIORA IL CENTRO SPORTIVO",Callable(self,"_upgrade_facilities"),true))
 	content_box.add_child(panel)
 
+func _show_dressing_room() -> void:
+	content_box.add_child(_section_title("SPOGLIATOIO","Equilibrio del gruppo, morale e leadership"))
+	var room: Dictionary = game.dressing_room
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("UMORE",str(room.get("mood",65))+"/100","Clima generale",ACCENT))
+	summary.add_child(_stat_card("CHIMICA",str(room.get("chemistry",58))+"/100","Fiducia tra compagni",GOLD))
+	summary.add_child(_stat_card("COESIONE",str(room.get("cohesion",55))+"/100","Intesa tattica",Color("#91B9FF")))
+	content_box.add_child(summary)
+	var talk_panel := _panel("DISCORSO ALLA SQUADRA",Vector2(760,150))
+	var talk_body: VBoxContainer = talk_panel.get_child(0)
+	talk_body.add_child(_label("Scegli il tono del discorso: gli effetti sul morale dipendono anche dai risultati e dai ruoli.",11,MUTED))
+	var talk_row := HBoxContainer.new()
+	for tone in ["Motivazionale","Calmo","Esigente","Duro"]:
+		talk_row.add_child(_button(tone,Callable(self,"_team_talk").bind(tone),tone == "Motivazionale"))
+	talk_body.add_child(talk_row)
+	content_box.add_child(talk_panel)
+	var mood_panel := _panel("ULTIMO CLIMA DI SQUADRA",Vector2(760,110))
+	mood_panel.get_child(0).add_child(_label(str(room.get("last_event","Nessun evento registrato.")),13,TEXT))
+	content_box.add_child(mood_panel)
+	var history_panel := _panel("DIARIO DELLO SPOGLIATOIO",Vector2(760,260))
+	var history_box: VBoxContainer = history_panel.get_child(0)
+	for event in room.get("events",[]):
+		history_box.add_child(_label("SETTIMANA "+str(event.get("week",0))+"  ·  "+str(event.get("text","")),11,MUTED))
+	if room.get("events",[]).is_empty(): history_box.add_child(_label("Gli eventi appariranno dopo le prime partite.",11,MUTED))
+	content_box.add_child(history_panel)
+	var scouting_panel := _panel("ULTIMO REPORT AVVERSARI",Vector2(760,180))
+	var scouting_box: VBoxContainer = scouting_panel.get_child(0)
+	for report in game.opponent_reports.slice(0,5):
+		var tactics: Dictionary = report.get("tactics",{})
+		scouting_box.add_child(_label("G"+str(report.get("week",0))+"  ·  "+str(report.get("club","Avversario"))+"  ·  "+str(tactics.get("formation",""))+" / "+str(tactics.get("mentality",""))+" / "+str(tactics.get("style","")),11,MUTED))
+	if game.opponent_reports.is_empty(): scouting_box.add_child(_label("I report tattici compariranno dopo aver preparato le partite.",11,MUTED))
+	content_box.add_child(scouting_panel)
+
+func _team_talk(tone: String) -> void:
+	var result: Dictionary = game.give_team_talk(tone)
+	_show_result(str(result.get("status","Spogliatoio")),str(result.get("message","")))
+	_show_tab("Spogliatoio")
 func _show_statistics() -> void:
 	content_box.add_child(_section_title("STATISTICHE E RECORD","Rendimento della prima squadra e archivio delle ultime partite"))
 	var club_row: Dictionary = {}
