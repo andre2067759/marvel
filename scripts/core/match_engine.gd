@@ -41,6 +41,13 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 		away_fatigue[away_player_id] = minf(90.0,float(away_fatigue.get(away_player_id,0.0))+0.16)
 	match_state["home_fatigue"] = home_fatigue
 	match_state["away_fatigue"] = away_fatigue
+
+	var home_ai_event: Dictionary = _adapt_cpu_tactics(match_state,"home",minute)
+	var away_ai_event: Dictionary = _adapt_cpu_tactics(match_state,"away",minute)
+	if not home_ai_event.is_empty():
+		match_state.events.append(home_ai_event)
+	if not away_ai_event.is_empty():
+		match_state.events.append(away_ai_event)
 	var home_strength: float = team_strength(match_state.home_squad,home_fatigue)+3.0+_tactic_bonus(match_state.home_tactics)
 	var away_strength: float = team_strength(match_state.away_squad,away_fatigue)+_tactic_bonus(match_state.away_tactics)
 	var chance: float = rng.randf()
@@ -251,7 +258,59 @@ static func _tactic_bonus(tactics: Dictionary) -> float:
 			bonus += 0.8
 		"Possesso":
 			bonus += 0.35
+	var chemistry: float = float(tactics.get("chemistry",50))
+	var cohesion: float = float(tactics.get("cohesion",50))
+	bonus += (chemistry-50.0)*0.018
+	bonus += (cohesion-50.0)*0.012
 	return bonus
+
+static func _adapt_cpu_tactics(match_state: Dictionary,team_key: String,minute: int) -> Dictionary:
+	if not [30,45,60,75].has(minute):
+		return {}
+	var user_club_id: String = str(match_state.get("user_club_id",""))
+	var own_club: Dictionary = match_state.get(team_key,{})
+	if not user_club_id.is_empty() and str(own_club.get("id","")) == user_club_id:
+		return {}
+	var checkpoints: Array = match_state.get("ai_checkpoints",[])
+	var checkpoint: String = team_key+"_"+str(minute)
+	if checkpoints.has(checkpoint):
+		return {}
+	checkpoints.append(checkpoint)
+	match_state["ai_checkpoints"] = checkpoints
+	var other_key: String = "away" if team_key == "home" else "home"
+	var own_goals: int = int(match_state.get(team_key+"_goals",0))
+	var other_goals: int = int(match_state.get(other_key+"_goals",0))
+	var own_possession: int = int(match_state.get("home_possession",50))
+	if team_key == "away":
+		own_possession = 100-own_possession
+	var tactics: Dictionary = match_state.get(team_key+"_tactics",{}).duplicate(true)
+	var old_mentality: String = str(tactics.get("mentality","Equilibrata"))
+	var old_style: String = str(tactics.get("style","Possesso"))
+	var old_formation: String = str(tactics.get("formation","4-2-3-1"))
+	var explanation: String = ""
+	if own_goals < other_goals and minute >= 45:
+		tactics["mentality"] = "Offensiva" if minute >= 60 else "Equilibrata"
+		tactics["style"] = "Pressing alto" if minute >= 60 else "Ampiezza"
+		if minute >= 60:
+			tactics["formation"] = "4-3-3"
+		explanation = "L'allenatore avversario aumenta il peso offensivo per cercare il pareggio."
+	elif own_goals > other_goals and minute >= 60:
+		tactics["mentality"] = "Difensiva"
+		tactics["style"] = "Contropiede"
+		tactics["formation"] = "4-1-4-1"
+		explanation = "L'avversario protegge il vantaggio e prepara ripartenze."
+	elif minute >= 45 and own_possession < 39:
+		tactics["style"] = "Transizioni rapide"
+		tactics["formation"] = "3-5-2" if old_formation != "3-5-2" else "4-2-3-1"
+		explanation = "La squadra avversaria cerca di superare il pressing con transizioni rapide."
+	elif minute >= 60 and own_goals == other_goals and own_possession > 60:
+		tactics["style"] = "Ampiezza"
+		tactics["mentality"] = "Offensiva"
+		explanation = "L'avversario allarga il gioco per trovare spazio contro il blocco difensivo."
+	if explanation.is_empty():
+		return {}
+	match_state[team_key+"_tactics"] = tactics
+	return {"minute":minute,"type":"ai_tactical_adaptation","team":team_key,"old_formation":old_formation,"new_formation":str(tactics.get("formation",old_formation)),"old_mentality":old_mentality,"new_mentality":str(tactics.get("mentality",old_mentality)),"old_style":old_style,"new_style":str(tactics.get("style",old_style)),"text":"LETTURA TATTICA AVVERSARIA: "+explanation}
 
 static func _neutral_comment(rng: RandomNumberGenerator) -> String:
 	var comments: Array[String] = ["Grande recupero a centrocampo, il pubblico si accende.","Fase di studio: le squadre cercano spazi tra le linee.","Cross dalla fascia, la difesa allontana di testa.","Contrasto duro ma regolare. Si continua a giocare.","Bellissima combinazione nello stretto, manca l'ultimo passaggio.","La pressione aumenta: entrambe le panchine sono in piedi."]
