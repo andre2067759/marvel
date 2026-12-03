@@ -1008,6 +1008,16 @@ func _show_match() -> void:
 			content_box.add_child(_button("SIMULA IL RESTO DELLA GIORNATA",Callable(self,"_finish_week"),true))
 			return
 	var match_data: Dictionary = game.current_match
+	var opponent_tactics: Dictionary = match_data.get("opponent_tactics",{})
+	var opponent_panel := _panel("DOSSIER TATTICO AVVERSARIO",Vector2(760,94))
+	var opponent_body: VBoxContainer = opponent_panel.get_child(0)
+	var opponent_summary := HBoxContainer.new()
+	opponent_summary.add_child(_stat_card("MODULO",str(opponent_tactics.get("formation","4-2-3-1")),"Assetto iniziale",ACCENT))
+	opponent_summary.add_child(_stat_card("MENTALITA",str(opponent_tactics.get("mentality","Equilibrata")),"Approccio",GOLD))
+	opponent_summary.add_child(_stat_card("STILE",str(opponent_tactics.get("style","Possesso")),"Piano partita",Color("#91B9FF")))
+	opponent_summary.add_child(_stat_card("CHIMICA",str(opponent_tactics.get("chemistry",50)),"Spogliatoio avversario",TEXT))
+	opponent_body.add_child(opponent_summary)
+	content_box.add_child(opponent_panel)
 	if bool(match_data.get("finished",false)):
 		var finished_panel := _panel("RISULTATO FINALE",Vector2(600,180))
 		var result: Dictionary = game.last_result
