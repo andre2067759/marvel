@@ -6,7 +6,14 @@ static func create_state(squad: Array) -> Dictionary:
 	for player in squad:
 		if int(player.get("overall",0)) >= 82:
 			leaders.append(str(player.get("id","")))
-	return {"chemistry":58,"mood":68,"cohesion":55,"leaders":leaders,"last_event":"La squadra si sta conoscendo","events":[]}
+	var captain_id: String = ""
+	var best_leadership: int = -1
+	for player in squad:
+		var leadership: int = int(player.get("overall",60))+int(player.get("morale",65))/4
+		if leadership > best_leadership:
+			best_leadership = leadership
+			captain_id = str(player.get("id",""))
+	return {"chemistry":58,"mood":68,"cohesion":55,"leaders":leaders,"captain_id":captain_id,"last_event":"La squadra si sta conoscendo","events":[]}
 
 static func weekly_update(squad: Array, starters: Array, result: Dictionary, training_focus: String, state: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var wins := 0
@@ -26,7 +33,9 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 			starter_count += 1
 			morale += 1
 		elif str(player.get("role","")) in ["Fondamentale","Importante"] and int(player.get("appearances",0)) < 3:
-			morale -= 2
+			morale -= 4
+		elif str(player.get("role","")) == "Promessa" and int(player.get("age",25)) < 22 and not is_starter:
+			morale -= 1
 		if wins > 0: morale += 3
 		elif losses > 0: morale -= 3
 		if training_focus == "Recupero":
@@ -36,8 +45,10 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 	average_morale /= float(maxi(1,squad.size()))
 	var chemistry := int(state.get("chemistry",58))
 	var cohesion := int(state.get("cohesion",55))
+	var captain_id: String = str(state.get("captain_id",""))
+	var captain_played: bool = starters.has(captain_id) and not captain_id.is_empty()
 	chemistry = clampi(chemistry + (2 if wins > 0 else -2 if losses > 0 else 0) + (1 if average_morale >= 75 else -1 if average_morale < 48 else 0),20,100)
-	cohesion = clampi(cohesion + (1 if starter_count >= 10 else 0) + (1 if training_focus == "Tattica" else 0),20,100)
+	cohesion = clampi(cohesion + (1 if starter_count >= 10 else 0) + (1 if training_focus == "Tattica" else 0) + (2 if captain_played else -2),20,100)
 	var mood := clampi(int(round(average_morale*0.65+chemistry*0.35)),20,100)
 	var event := "Lo spogliatoio è sereno e il gruppo lavora con fiducia."
 	if losses > 0 and average_morale < 58:
@@ -46,6 +57,13 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 		event = "La vittoria rafforza il gruppo: cresce la fiducia reciproca."
 	elif cohesion < 48:
 		event = "La squadra fatica a trovare automatismi. Il lavoro tattico può aiutare."
+	elif not captain_played:
+		event = "Il capitano non ha guidato la squadra in campo: il gruppo perde un riferimento."
+	else:
+		for player in squad:
+			if str(player.get("role","")) in ["Fondamentale","Importante"] and int(player.get("morale",65)) < 42:
+				event = str(player.get("name","Un titolare"))+" è scontento del minutaggio: la situazione richiede attenzione."
+				break
 	state["chemistry"] = chemistry
 	state["cohesion"] = cohesion
 	state["mood"] = mood
