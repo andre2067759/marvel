@@ -542,7 +542,7 @@ func begin_match() -> bool:
 		return false
 	var home_id: String = str(fixture.home)
 	var away_id: String = str(fixture.away)
-	var user_tactics: Dictionary = {"formation":formation,"mentality":mentality,"style":play_style}
+	var user_tactics: Dictionary = {"formation":formation,"mentality":mentality,"style":play_style,"chemistry":int(dressing_room.get("chemistry",58)),"cohesion":int(dressing_room.get("cohesion",55))}
 	var opponent_id: String = away_id if home_id == str(club.id) else home_id
 	var opponent_club: Dictionary = club_for_id(opponent_id)
 	var opponent_squad: Array = _best_eleven(squads_by_club.get(opponent_id,[]))
@@ -686,11 +686,13 @@ func simulate_entire_week() -> void:
 			var away_id: String = str(fixture.away)
 			var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
 			var away_players: Array = _starting_players() if away_id == str(club.id) else _best_eleven(squads_by_club.get(away_id,[]))
+			var home_base: Dictionary = {"mentality":"Equilibrata","style":"Possesso"}
+			var away_base: Dictionary = {"mentality":"Equilibrata","style":"Contropiede"}
+			var home_tactics: Dictionary = OpponentAI.prepare(club_for_id(home_id),home_players,away_base,true,rng.randi_range(-2,2),rng)
+			var away_tactics: Dictionary = OpponentAI.prepare(club_for_id(away_id),away_players,home_tactics,false,rng.randi_range(-2,2),rng)
 			var match_data: Dictionary = MatchEngine.start_match(
 				club_for_id(home_id),club_for_id(away_id),
-				home_players,away_players,
-				{"mentality":"Equilibrata","style":"Possesso"},
-				{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
+				home_players,away_players,home_tactics,away_tactics,rng.randi()
 			)
 			while not bool(match_data.finished):
 				MatchEngine.advance_minute(match_data)
@@ -704,11 +706,13 @@ func simulate_entire_week() -> void:
 			var away_id: String = str(fixture.away)
 			var home_players: Array = _best_eleven(squads_by_club.get(home_id,[]))
 			var away_players: Array = _best_eleven(squads_by_club.get(away_id,[]))
+			var home_base: Dictionary = {"mentality":"Equilibrata","style":"Possesso"}
+			var away_base: Dictionary = {"mentality":"Equilibrata","style":"Contropiede"}
+			var home_tactics: Dictionary = OpponentAI.prepare(club_for_id(home_id),home_players,away_base,true,rng.randi_range(-2,2),rng)
+			var away_tactics: Dictionary = OpponentAI.prepare(club_for_id(away_id),away_players,home_tactics,false,rng.randi_range(-2,2),rng)
 			var match_data: Dictionary = MatchEngine.start_match(
 				club_for_id(home_id),club_for_id(away_id),
-				home_players,away_players,
-				{"mentality":"Equilibrata","style":"Possesso"},
-				{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
+				home_players,away_players,home_tactics,away_tactics,rng.randi()
 			)
 			while not bool(match_data.finished):
 				MatchEngine.advance_minute(match_data)
@@ -988,6 +992,26 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 		return negotiation
 	return {"status":"Giocatore non disponibile"}
 
+func appoint_captain(player_id: String) -> Dictionary:
+	for player in squad:
+		if str(player.get("id","")) == player_id:
+			dressing_room["captain_id"] = player_id
+			dressing_room["last_event"] = str(player.get("name","Il capitano"))+" è stato nominato capitano della squadra."
+			_add_message("Nuovo capitano",str(dressing_room["last_event"]))
+			return {"status":"Capitano nominato","message":str(dressing_room["last_event"])}
+	return {"status":"Calciatore non trovato","message":"Il calciatore selezionato non è nella rosa."}
+
+func set_player_squad_role(player_id: String,new_role: String) -> Dictionary:
+	var valid_roles: Array[String] = ["Fondamentale","Importante","Promessa","Rotazione","Sporadico"]
+	if not valid_roles.has(new_role):
+		return {"status":"Ruolo non valido","message":"Il ruolo promesso non è disponibile."}
+	for player in squad:
+		if str(player.get("id","")) == player_id:
+			player["role"] = new_role
+			player["morale"] = clampi(int(player.get("morale",65))+2,20,100)
+			_add_message("Ruolo in rosa aggiornato",str(player.get("name","Il calciatore"))+" ha ricevuto il ruolo: "+new_role+".")
+			return {"status":"Ruolo aggiornato","message":"Ruolo concordato con "+str(player.get("name","Il calciatore"))+"."}
+	return {"status":"Calciatore non trovato","message":"Il calciatore non è nella rosa."}
 func give_team_talk(tone: String) -> Dictionary:
 	var result: Dictionary = DressingRoom.team_talk(squad,tone,dressing_room)
 	if str(result.get("status","")) == "Discorso tenuto":
