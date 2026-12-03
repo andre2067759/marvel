@@ -1077,6 +1077,8 @@ func give_team_talk(tone: String) -> Dictionary:
 	return result
 
 func start_transfer_negotiation(player_id: String,offer: int,weekly_wage: int,role: String,years: int = 3,signing_bonus: int = 0,appearance_bonus: int = 0) -> Dictionary:
+	if squad.size() >= 30:
+		return {"status":"Rosa completa","message":"La prima squadra ha raggiunto il limite di 30 calciatori."}
 	for player in transfer_targets:
 		if str(player.get("id","")) != player_id:
 			continue
@@ -1126,6 +1128,8 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 	var response: Dictionary = TransferNegotiations.player_response(session,player,rng)
 	session = response.get("session",session)
 	if str(session.get("status","")) == "accettata":
+		if squad.size() >= 30:
+			return {"status":"Rosa completa","message":"La rosa ha raggiunto il limite massimo durante la trattativa."}
 		var signed: Dictionary = player.duplicate(true)
 		var seller_id: String = str(player.get("seller_club_id",""))
 		var seller_squad: Array = squads_by_club.get(seller_id,[])
