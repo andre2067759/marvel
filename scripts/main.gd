@@ -1233,7 +1233,6 @@ func _on_3d_tactics_adapted(team_key: String,minute: int,message: String) -> voi
 	var tactical_events: Array = game.current_match.get("events",[])
 	tactical_events.append({"minute":minute,"type":"ai_tactical_adaptation","team":team_key,"text":message})
 	game.current_match["events"] = tactical_events
-	var team_data: Dictionary = game.current_match.get(team_key,{})
 	if _match_log != null:
 		_match_log.append_text("[color=#91B9FF]%02d'  ANALISI TATTICA  ·  %s[/color]\n" % [minute,message])
 
