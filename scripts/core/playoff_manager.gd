@@ -15,10 +15,18 @@ static func run_promotion_playoff(sorted_table: Array, clubs_by_id: Dictionary, 
 static func _two_leg_tie(home_id: String, away_id: String, clubs: Dictionary, table: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var first := _simulate_leg(home_id,away_id,clubs,table,rng)
 	var second := _simulate_leg(away_id,home_id,clubs,table,rng)
-	var home_total := int(first.home_goals)+int(second.away_goals)
-	var away_total := int(first.away_goals)+int(second.home_goals)
+	var home_total: int = int(first.home_goals)+int(second.away_goals)
+	var away_total: int = int(first.away_goals)+int(second.home_goals)
+	var decided_by: String = "aggregate"
+	if home_total == away_total:
+		decided_by = "extra_time"
+		for minute in range(30):
+			if rng.randf() < 0.012: home_total += 1
+			if rng.randf() < 0.012: away_total += 1
+		if home_total == away_total:
+			decided_by = "penalties"
 	var winner := home_id if home_total > away_total else away_id if away_total > home_total else _strength_winner(home_id,away_id,clubs,table,rng)
-	return {"home":home_id,"away":away_id,"home_aggregate":home_total,"away_aggregate":away_total,"winner":winner,"legs":[first,second],"decided_by":"aggregate"}
+	return {"home":home_id,"away":away_id,"home_aggregate":home_total,"away_aggregate":away_total,"winner":winner,"legs":[first,second],"decided_by":decided_by}
 
 static func _one_leg_tie(home_id: String, away_id: String, clubs: Dictionary, table: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var match_data := _simulate_leg(home_id,away_id,clubs,table,rng)
