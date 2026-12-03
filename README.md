@@ -17,7 +17,11 @@ Football Dynasty 27 is a Windows PC football game designed as a hybrid of deep c
 - Real player names, positions, nationalities and shirt numbers where the 2026/27 source provides them; generated players fill missing roster slots so every club has a playable squad.
 - Parallel simulation of the paired first and second division, with automatic promotion and relegation at the end of the season.
 - League calendars, live standings, matchweeks, season rollover and cross-division competition tables.
-- Live minute-by-minute manager match simulation with scorers, match events, score and player statistics.
+- Live minute-by-minute manager match simulation with scorers, assists, shot quality, saves, set pieces, fouls, bookings and dismissals.
+- Full matchday bench: up to five substitutions across three stoppage windows, with substitutions reflected in the playing XI and player appearance records.
+- Live tactical changes during matches: formation, mentality and playing style immediately affect the simulation.
+- Progressive player fatigue, match form and post-match ratings; season appearances, goals, assists and average ratings are tracked per player.
+- Mid-match career saving and restoration, including the active score, match minute, events, line-up, substitutions and tactical instructions.
 - Controllable 3D match mode with procedural stadium, crowd, pitch, goals, ball, low-poly footballers, player switching, sprinting, passing and shooting.
 - Procedural running cycles, individual player appearance variation and club-colour kits in the 3D match view.
 - 3D match results are recorded in the career's official league table at full time.
