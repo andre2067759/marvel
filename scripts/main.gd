@@ -1322,7 +1322,11 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	var name_label := _label(str(player.name),14,TEXT,true)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_label)
+	var player_personality: String = str(player.get("personality","Professionista"))
+	var player_role: String = str(player.get("role","Rotazione"))
+	var is_captain: bool = str(player.get("id","")) == str(game.dressing_room.get("captain_id",""))
 	box.add_child(_label("#"+str(player.get("number",0))+"  ·  "+str(player.age)+" ANNI  ·  POT "+str(player.potential),10,MUTED))
+	box.add_child(_label(player_personality.to_upper()+"  ·  "+player_role.to_upper()+("  ·  CAPITANO" if is_captain else ""),9,GOLD if is_captain else MUTED,true))
 	var availability: String = "DISPONIBILE"
 	var availability_colour: Color = ACCENT
 	if int(player.get("injury_weeks",0)) > 0:
@@ -1376,6 +1380,10 @@ func _show_player_profile(player: Dictionary) -> void:
 	box.add_child(_label(str(player.name),24,TEXT,true))
 	box.add_child(_label(str(player.position)+"   ·   "+str(player.age)+" ANNI   ·   "+str(player.country),12,MUTED))
 	box.add_child(_label("GEN "+str(player.overall)+"     POT "+str(player.potential)+"     VALORE "+_money(int(player.value)),14,GOLD,true))
+	box.add_child(_label("PERSONALITA: "+str(player.get("personality","Professionista"))+"   ·   RUOLO: "+str(player.get("role","Rotazione")),11,ACCENT))
+	box.add_child(_label("CONTRATTO: "+str(player.get("contract_years",0))+" anni   ·   INGAGGIO: "+_money(int(player.get("wage",0)))+"/sett.",11,TEXT))
+	if int(player.get("signing_bonus",0)) > 0 or int(player.get("appearance_bonus",0)) > 0:
+		box.add_child(_label("BONUS FIRMA: "+_money(int(player.get("signing_bonus",0)))+"   ·   BONUS PRESENZA: "+_money(int(player.get("appearance_bonus",0))),10,GOLD))
 	box.add_child(HSeparator.new())
 	var attributes: Dictionary = player.get("attributes",{})
 	var categories := [
