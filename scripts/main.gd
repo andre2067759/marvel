@@ -816,7 +816,7 @@ func _show_dressing_room() -> void:
 
 func _team_talk(tone: String) -> void:
 	var result: Dictionary = game.give_team_talk(tone)
-	_show_result(str(result.get("status","Spogliatoio")),str(result.get("message","")))
+	_show_toast(str(result.get("status","Spogliatoio"))+" · "+str(result.get("message","")))
 	_show_tab("Spogliatoio")
 func _show_statistics() -> void:
 	content_box.add_child(_section_title("STATISTICHE E RECORD","Rendimento della prima squadra e archivio delle ultime partite"))
