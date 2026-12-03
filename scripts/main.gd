@@ -11,6 +11,7 @@ const GOLD := Color("#E6C16D")
 var game := GameState.new()
 var current_tab: String = "Home"
 var _nav_buttons: Array[Button] = []
+var _kickoff_confirmed: bool = false
 var content_box: VBoxContainer
 var title_label: Label
 var subtitle_label: Label
@@ -1208,6 +1209,119 @@ func _show_inbox() -> void:
 		box.add_child(body)
 		content_box.add_child(panel)
 
+func _show_match_preview() -> void:
+	var match_data: Dictionary = game.current_match
+	var user_is_home: bool = bool(match_data.get("user_is_home",true))
+	var user_key: String = "home" if user_is_home else "away"
+	var rival_key: String = "away" if user_is_home else "home"
+	var user_team: Dictionary = match_data.get(user_key,{})
+	var rival_team: Dictionary = match_data.get(rival_key,{})
+	var rival_squad: Array = match_data.get(rival_key+"_squad",[])
+	var rival_tactics: Dictionary = match_data.get("opponent_tactics",{})
+	var hero := Control.new()
+	hero.custom_minimum_size = Vector2(0,230)
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var art := TextureRect.new()
+	if ResourceLoader.exists("res://user_assets/fd27_stadium_hero.svg"):
+		art.texture = load("res://user_assets/fd27_stadium_hero.svg") as Texture2D
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(art)
+	var shade := ColorRect.new()
+	shade.color = Color(0.01,0.035,0.06,0.58)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(shade)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left",28)
+	margin.add_theme_constant_override("margin_right",28)
+	margin.add_theme_constant_override("margin_top",18)
+	margin.add_theme_constant_override("margin_bottom",18)
+	hero.add_child(margin)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",24)
+	margin.add_child(row)
+	var home_column := VBoxContainer.new()
+	home_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	home_column.add_child(_crest(match_data.get("home",{}),70))
+	home_column.add_child(_label(str(match_data.get("home",{}).get("name","CASA")).to_upper(),13,TEXT,true))
+	row.add_child(home_column)
+	var centre := VBoxContainer.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.alignment = BoxContainer.ALIGNMENT_CENTER
+	centre.add_child(_label("MATCHDAY  /  GIORNATA "+str(game.week),10,ACCENT,true))
+	var vs := _label("VS",39,TEXT,true)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	centre.add_child(vs)
+	var venue_text := "IN CASA" if user_is_home else "IN TRASFERTA"
+	var venue_label := _label(venue_text+"  ·  "+str(game.season),10,MUTED,true)
+	venue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	centre.add_child(venue_label)
+	row.add_child(centre)
+	var away_column := VBoxContainer.new()
+	away_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	away_column.add_child(_crest(match_data.get("away",{}),70))
+	away_column.add_child(_label(str(match_data.get("away",{}).get("name","OSPITI")).to_upper(),13,TEXT,true))
+	row.add_child(away_column)
+	content_box.add_child(hero)
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation",10)
+	summary.add_child(_stat_card("SQUAD RATING",str(_starting_xi_average()),"Il tuo undici",ACCENT))
+	summary.add_child(_stat_card("FORMAZIONE",game.formation,"Modulo selezionato",GOLD))
+	summary.add_child(_stat_card("AVVERSARIO",str(rival_tactics.get("formation","4-2-3-1")),"Modulo previsto",Color("#8FCBFF")))
+	summary.add_child(_stat_card("MENTALITÀ CPU",str(rival_tactics.get("mentality","Equilibrata")),"Piano gara",TEXT))
+	content_box.add_child(summary)
+	var setup_row := HBoxContainer.new()
+	setup_row.add_theme_constant_override("separation",14)
+	var pitch_panel := _panel("TEAM SETUP  /  FORMAZIONE TITOLARE",Vector2(760,350))
+	pitch_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pitch := FootballPitch.new()
+	pitch.custom_minimum_size = Vector2(800,300)
+	pitch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pitch.set_lineup(game._starting_players(),game.formation,str(game.club.get("short","CLUB")),Color.from_string(str(game.club.get("primary","#20A56B")),Color("#20A56B")))
+	pitch.lineup_swapped.connect(func(player_ids: Array):
+		game.starting_xi_ids = player_ids.duplicate()
+		SaveManager.save_game(game.save_dict())
+		_show_toast("Undici titolare aggiornato.")
+	)
+	pitch_panel.get_child(0).add_child(pitch)
+	setup_row.add_child(pitch_panel)
+	var rival_panel := _panel("SCOUTING REPORT  /  AVVERSARIO",Vector2(340,350))
+	rival_panel.custom_minimum_size.x = 340
+	var rival_box: VBoxContainer = rival_panel.get_child(0)
+	rival_box.add_child(_label(str(rival_team.get("name","Avversario")).to_upper(),16,TEXT,true))
+	rival_box.add_child(_label("MODULO  "+str(rival_tactics.get("formation","4-2-3-1")),12,ACCENT,true))
+	rival_box.add_child(_label("MENTALITÀ  "+str(rival_tactics.get("mentality","Equilibrata")),11,GOLD,true))
+	rival_box.add_child(_label("STILE  "+str(rival_tactics.get("style","Possesso")),11,TEXT))
+	rival_box.add_child(_label("CHIMICA  "+str(rival_tactics.get("chemistry",50))+"%",10,MUTED))
+	rival_box.add_child(HSeparator.new())
+	rival_box.add_child(_label("ULTIMI 5 RISULTATI",9,MUTED,true))
+	rival_box.add_child(_label("Analisi generata in base a forma, qualità della rosa e tattiche osservate.",10,MUTED))
+	if not rival_squad.is_empty():
+		rival_box.add_child(HSeparator.new())
+		rival_box.add_child(_label("GIOCATORI CHIAVE",9,MUTED,true))
+		var key_players: Array = rival_squad.duplicate()
+		key_players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("overall",0)) > int(b.get("overall",0)))
+		for i in range(mini(3,key_players.size())):
+			var key_player: Dictionary = key_players[i]
+			rival_box.add_child(_label(str(key_player.get("position",""))+"  ·  "+str(key_player.get("name","Calciatore"))+"  ·  GEN "+str(key_player.get("overall",0)),10,TEXT))
+	setup_row.add_child(rival_panel)
+	content_box.add_child(setup_row)
+	var action_row := HBoxContainer.new()
+	action_row.add_child(_button("MODIFICA TATTICHE",Callable(self,"_go_tactics"),false))
+	var kickoff := _button("CALCIO D'INIZIO  →",Callable(self,"_launch_kickoff"),true)
+	kickoff.custom_minimum_size.y = 56
+	action_row.add_child(kickoff)
+	content_box.add_child(action_row)
+
+func _launch_kickoff() -> void:
+	_kickoff_confirmed = true
+	_show_tab("Partita")
+
 func _show_match() -> void:
 	_match_score = null
 	_match_clock_label = null
@@ -1223,6 +1337,9 @@ func _show_match() -> void:
 			content_box.add_child(empty_panel)
 			return
 	var match_data: Dictionary = game.current_match
+	if not bool(match_data.get("finished",false)) and not _kickoff_confirmed:
+		_show_match_preview()
+		return
 	if bool(match_data.get("finished",false)):
 		var finished := PanelContainer.new()
 		finished.add_theme_stylebox_override("panel",_style(Color("#142337"),Color("#526C81"),16,24))
@@ -1524,6 +1641,7 @@ func _match_statistics_text(match_data: Dictionary) -> String:
 func _finish_week() -> void:
 	game.simulate_entire_week()
 	game.current_match.clear()
+	_kickoff_confirmed = false
 	game.train_week()
 	_save_career()
 	_build_shell()
