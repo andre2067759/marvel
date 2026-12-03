@@ -38,6 +38,17 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 			morale -= 1
 		if wins > 0: morale += 3
 		elif losses > 0: morale -= 3
+		match str(player.get("personality","Professionista")):
+			"Leader":
+				if is_starter: morale += 1
+			"Carismatico":
+				if is_starter and wins > 0: morale += 1
+			"Ambizioso":
+				if wins > 0 and is_starter: morale += 1
+			"Impulsivo":
+				if losses > 0: morale -= 1
+			"Riservato":
+				if losses > 0 and not is_starter: morale -= 1
 		if training_focus == "Recupero":
 			morale += 1
 		player["morale"] = clampi(morale,25,100)
@@ -47,8 +58,13 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 	var cohesion := int(state.get("cohesion",55))
 	var captain_id: String = str(state.get("captain_id",""))
 	var captain_played: bool = starters.has(captain_id) and not captain_id.is_empty()
+	var captain_personality: String = "Professionista"
+	for squad_member in squad:
+		if str(squad_member.get("id","")) == captain_id:
+			captain_personality = str(squad_member.get("personality","Professionista"))
+			break
 	chemistry = clampi(chemistry + (2 if wins > 0 else -2 if losses > 0 else 0) + (1 if average_morale >= 75 else -1 if average_morale < 48 else 0),20,100)
-	cohesion = clampi(cohesion + (1 if starter_count >= 10 else 0) + (1 if training_focus == "Tattica" else 0) + (2 if captain_played else -2),20,100)
+	cohesion = clampi(cohesion + (1 if starter_count >= 10 else 0) + (1 if training_focus == "Tattica" else 0) + (2 if captain_played else -2) + (1 if captain_played and captain_personality in ["Leader","Carismatico"] else 0),20,100)
 	var mood := clampi(int(round(average_morale*0.65+chemistry*0.35)),20,100)
 	var event := "Lo spogliatoio è sereno e il gruppo lavora con fiducia."
 	if losses > 0 and average_morale < 58:
