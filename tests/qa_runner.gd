@@ -425,7 +425,7 @@ func _run() -> void:
 	print("[QA] Automatic promotion and relegation in both career tiers...")
 	_seed_promotion_tables(state.standings,state.paired_standings,str(state.club.get("id","")))
 	var expected_promoted: Array = state._sorted_table_rows(state.paired_standings).slice(0,2)
-	var expected_relegated: Array = state._sorted_table_rows(state.standings).slice(state.standings.size()-2,state.standings.size())
+	var expected_relegated: Array = state._sorted_table_rows(state.standings).slice(state.standings.size()-3,state.standings.size())
 	state._apply_promotions_relegations()
 	for row in expected_promoted:
 		var promoted_club: Dictionary = state._world_club_by_id(str(row.get("club_id","")))
@@ -436,6 +436,11 @@ func _run() -> void:
 		if not _check(str(relegated_club.get("league_id","")) == "ITA2","Bottom Serie A club was not relegated to Serie B"):
 			return
 	if not _check(state.league_id == "ITA","The top-flight manager changed division unexpectedly"):
+		return
+	if not _check(not state.last_playoff.is_empty() and state.last_playoff.get("matches",[]).size() == 3,"Promotion playoff report was not stored in the career"):
+		return
+	var stored_playoff_winner: String = str(state.last_playoff.get("winner",""))
+	if not _check(str(state._world_club_by_id(stored_playoff_winner).get("league_id","")) == "ITA","Playoff winner was not promoted to the top division"):
 		return
 	var lower_league_clubs: Array = FootballDatabase.clubs_for_league("ITA2")
 	if not _check(not lower_league_clubs.is_empty(),"No base Serie B clubs were available for the promotion scenario"):
