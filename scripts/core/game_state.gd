@@ -932,6 +932,14 @@ func _finish_user_match() -> void:
 			player["fitness"] = mini(100,int(player.get("fitness",80))+rng.randi_range(1,4))
 			player["morale"] = clampi(int(player.get("morale",65))+1,35,100)
 
+	var appearance_bonus_paid: int = 0
+	for player in squad:
+		if actual_ids.has(str(player.get("id",""))):
+			appearance_bonus_paid += int(player.get("appearance_bonus",0))
+	if appearance_bonus_paid > 0:
+		club_balance -= appearance_bonus_paid
+		_add_message("Bonus presenze liquidati","La società ha pagato "+_currency(appearance_bonus_paid)+" di bonus legati alle presenze della partita.")
+
 func is_scouting_player(player_id: String) -> bool:
 	return scouting_watchlist.has(player_id)
 
