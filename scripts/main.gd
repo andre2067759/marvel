@@ -138,7 +138,7 @@ func _build_shell() -> void:
 	side_column.add_child(club_info)
 	side_column.add_child(_spacer(12))
 	side_column.add_child(_label("GESTIONE",10,MUTED,true))
-	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Allenamento","Finanze","Posta"]:
+	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Statistiche","Allenamento","Finanze","Posta"]:
 		side_column.add_child(_nav_button(item))
 	side_column.add_child(_spacer(1))
 	side_column.add_child(_label("MATCHDAY",10,MUTED,true))
@@ -192,6 +192,7 @@ func _show_tab(tab: String) -> void:
 		"Mercato": _show_market()
 		"Giovanili": _show_youth_academy()
 		"Competizioni": _show_competitions()
+		"Statistiche": _show_statistics()
 		"Allenamento": _show_training()
 		"Finanze": _show_finances()
 		"Posta": _show_inbox()
@@ -636,6 +637,73 @@ func _show_finances() -> void:
 	box.add_child(_label("Margine salariale: "+_money(maxi(0,game.wage_budget-game.wage_bill)),12,MUTED))
 	box.add_child(_button("MIGLIORA IL CENTRO SPORTIVO",Callable(self,"_upgrade_facilities"),true))
 	content_box.add_child(panel)
+
+func _show_statistics() -> void:
+	content_box.add_child(_section_title("STATISTICHE E RECORD","Rendimento della prima squadra e archivio delle ultime partite"))
+	var club_row: Dictionary = {}
+	for row in game.standings:
+		if str(row.get("club_id","")) == str(game.club.get("id","")):
+			club_row = row
+			break
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("GOL FATTI",str(club_row.get("gf",0)),"Campionato",ACCENT))
+	summary.add_child(_stat_card("GOL SUBITI",str(club_row.get("ga",0)),"Campionato",Color("#F18B8B")))
+	summary.add_child(_stat_card("DIFFERENZA RETI",_signed(int(club_row.get("gd",0))),"Campionato",GOLD))
+	summary.add_child(_stat_card("PUNTI",str(club_row.get("points",0)),"Classifica",TEXT))
+	summary.add_child(_stat_card("PRESENZE",str(_total_squad_appearances()),"Prima squadra",Color("#91B9FF")))
+	content_box.add_child(summary)
+	content_box.add_child(_section_title("CLASSIFICHE INDIVIDUALI","Leader della rosa per gol, assist e rendimento medio"))
+	var boards := GridContainer.new()
+	boards.columns = 2
+	boards.add_theme_constant_override("h_separation",12)
+	boards.add_theme_constant_override("v_separation",12)
+	boards.add_child(_player_leaderboard_panel("MARCATORI","goals","GOL"))
+	boards.add_child(_player_leaderboard_panel("ASSIST-MEN","assists","ASSIST"))
+	boards.add_child(_player_leaderboard_panel("MIGLIOR MEDIA VOTO","average_rating","MEDIA"))
+	boards.add_child(_player_leaderboard_panel("PRESENZE","appearances","PG"))
+	content_box.add_child(boards)
+	var history_panel := _panel("ULTIMI RISULTATI",Vector2(760,300))
+	var history_box: VBoxContainer = history_panel.get_child(0)
+	if game.history.is_empty():
+		history_box.add_child(_label("Non hai ancora disputato partite ufficiali. I risultati compariranno qui dopo il fischio finale.",11,MUTED))
+	else:
+		var first_index: int = maxi(0,game.history.size()-10)
+		for index in range(game.history.size()-1,first_index-1,-1):
+			var result: Dictionary = game.history[index]
+			var score: String = str(result.get("home_goals",0))+" - "+str(result.get("away_goals",0))
+			var line := HBoxContainer.new()
+			line.add_child(_cell("G"+str(result.get("week",0)),48,true,GOLD))
+			line.add_child(_cell(str(result.get("home","Casa")),230,true))
+			line.add_child(_cell(score,80,true,ACCENT))
+			line.add_child(_cell(str(result.get("away","Trasferta")),230,true))
+			history_box.add_child(line)
+	content_box.add_child(history_panel)
+
+func _player_leaderboard_panel(title_text: String,statistic: String,value_label: String) -> PanelContainer:
+	var panel := _panel(title_text,Vector2(360,290))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var body: VBoxContainer = panel.get_child(0)
+	var players: Array = game.player_leaderboard(statistic,8,1)
+	if players.is_empty():
+		body.add_child(_label("Dati non ancora disponibili.",10,MUTED))
+		return panel
+	for index in range(players.size()):
+		var player: Dictionary = players[index]
+		var line := HBoxContainer.new()
+		line.add_child(_cell(str(index+1),28,true,GOLD))
+		var name_label := _cell(str(player.get("name","Calciatore")),190,true)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+		var value: String = str(snappedf(float(player.get(statistic,0.0)),0.01)) if statistic == "average_rating" else str(player.get(statistic,0))
+		line.add_child(_cell(value+" "+value_label,76,true,ACCENT))
+		body.add_child(line)
+	return panel
+
+func _total_squad_appearances() -> int:
+	var total: int = 0
+	for player in game.squad:
+		total += int(player.get("appearances",0))
+	return total
 
 func _show_inbox() -> void:
 	content_box.add_child(_section_title("CENTRO NOTIFICHE","Comunicazioni della dirigenza e aggiornamenti"))
