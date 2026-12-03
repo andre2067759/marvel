@@ -198,6 +198,47 @@ func _run() -> void:
 		return
 	if not _check(state.current_match.get(user_side+"_fatigue",{}).size() >= 11,"Progressive match fatigue was not recorded"):
 		return
+	var first_probe: Dictionary = state.squad[0]
+	var second_probe: Dictionary = state.squad[1]
+	var original_first_goals: int = int(first_probe.get("goals",0))
+	var original_second_goals: int = int(second_probe.get("goals",0))
+	var original_first_assists: int = int(first_probe.get("assists",0))
+	var original_second_assists: int = int(second_probe.get("assists",0))
+	var original_first_rating: float = float(first_probe.get("average_rating",0.0))
+	var original_second_rating: float = float(second_probe.get("average_rating",0.0))
+	first_probe["goals"] = 2
+	second_probe["goals"] = 8
+	first_probe["assists"] = 7
+	second_probe["assists"] = 1
+	first_probe["average_rating"] = 6.4
+	second_probe["average_rating"] = 8.7
+	var goal_leaders: Array = state.player_leaderboard("goals",10,1)
+	var assist_leaders: Array = state.player_leaderboard("assists",10,1)
+	var rating_leaders: Array = state.player_leaderboard("average_rating",10,1)
+	if not _check(not goal_leaders.is_empty() and str(goal_leaders[0].get("id","")) == str(second_probe.get("id","")),"Top scorer leaderboard sorting failed"):
+		return
+	if not _check(not assist_leaders.is_empty() and str(assist_leaders[0].get("id","")) == str(first_probe.get("id","")),"Assist leaderboard sorting failed"):
+		return
+	if not _check(not rating_leaders.is_empty() and str(rating_leaders[0].get("id","")) == str(second_probe.get("id","")),"Average rating leaderboard sorting failed"):
+		return
+	if not _check(state.player_leaderboard("invalid_stat",10,0).is_empty(),"Unsupported leaderboard statistic should return no rows"):
+		return
+	first_probe["goals"] = original_first_goals
+	second_probe["goals"] = original_second_goals
+	first_probe["assists"] = original_first_assists
+	second_probe["assists"] = original_second_assists
+	first_probe["average_rating"] = original_first_rating
+	second_probe["average_rating"] = original_second_rating
+	var stats_script: Script = load("res://scripts/main.gd")
+	var stats_ui: Variant = stats_script.new()
+	stats_ui.game = state
+	stats_ui.content_box = VBoxContainer.new()
+	root.add_child(stats_ui)
+	stats_ui._show_statistics()
+	if not _check(stats_ui.content_box.get_child_count() >= 4,"Statistics and history screen did not create its panels"):
+		return
+	stats_ui.queue_free()
+	print("[QA] Player leaderboards and statistics screen passed.")
 	print("[QA] Live match, substitutions, tactical changes, fatigue, player ratings and save/resume passed.")
 	state.current_match.clear()
 	state.simulate_entire_week()
