@@ -49,6 +49,7 @@ var rng := RandomNumberGenerator.new()
 var dressing_room: Dictionary = {}
 var transfer_sessions: Dictionary = {}
 var opponent_reports: Array = []
+var last_playoff: Dictionary = {}
 
 func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	rng.randomize()
@@ -79,6 +80,7 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	dressing_room = DressingRoom.create_state(squad)
 	transfer_sessions.clear()
 	opponent_reports.clear()
+	last_playoff.clear()
 	_generate_academy_candidates()
 	_build_cups()
 	starting_xi_ids = _pick_initial_lineup_ids(squad)
@@ -175,6 +177,7 @@ func _apply_promotions_relegations() -> void:
 	for world_team in world_clubs:
 		clubs_by_id[str(world_team.get("id",""))] = world_team
 	var playoff: Dictionary = PlayoffManager.run_promotion_playoff(sorted_lower,clubs_by_id,rng)
+	last_playoff = playoff.duplicate(true)
 	var playoff_winner: String = str(playoff.get("winner",""))
 	if not playoff_winner.is_empty():
 		var already_promoted := false
@@ -203,7 +206,14 @@ func _apply_promotions_relegations() -> void:
 	paired_clubs = _clubs_for_league(paired_league_id)
 	if not playoff_winner.is_empty():
 		var playoff_club_name: String = str(_world_club_by_id(playoff_winner).get("name",playoff_winner))
-		_add_message("Playoff promozione",playoff_club_name+" conquista la terza promozione dopo le semifinali e la finale playoff.")
+		var playoff_lines: Array[String] = []
+		for playoff_match in playoff.get("matches",[]):
+			var playoff_home: String = str(clubs_by_id.get(str(playoff_match.get("home","")),{}).get("name","Casa"))
+			var playoff_away: String = str(clubs_by_id.get(str(playoff_match.get("away","")),{}).get("name","Trasferta"))
+			var score_line: String = str(playoff_match.get("home_goals",playoff_match.get("home_aggregate",0)))+" - "+str(playoff_match.get("away_goals",playoff_match.get("away_aggregate",0)))
+			playoff_lines.append(playoff_home+" "+score_line+" "+playoff_away)
+		var playoff_summary: String = " ".join(PackedStringArray(playoff_lines))
+		_add_message("Playoff promozione",playoff_club_name+" conquista la terza promozione. "+playoff_summary)
 	_add_message(
 		"Promozioni e retrocessioni",
 		"Promosse in "+str(FootballDatabase.LEAGUES[top_league_id].name)+": "+", ".join(PackedStringArray(promoted_names))+". Retrocesse in "+str(FootballDatabase.LEAGUES[lower_league_id].name)+": "+", ".join(PackedStringArray(relegated_names))+"."
@@ -1274,7 +1284,7 @@ func save_dict() -> Dictionary:
 		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"scouting_watchlist":scouting_watchlist,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
-		"current_match":current_match,"last_result":last_result,"dressing_room":dressing_room,"transfer_sessions":transfer_sessions,"opponent_reports":opponent_reports
+		"current_match":current_match,"last_result":last_result,"dressing_room":dressing_room,"transfer_sessions":transfer_sessions,"opponent_reports":opponent_reports,"last_playoff":last_playoff
 	}
 
 func load_dict(data: Dictionary) -> bool:
@@ -1337,6 +1347,7 @@ func load_dict(data: Dictionary) -> bool:
 	dressing_room = data.get("dressing_room",DressingRoom.create_state(squad))
 	transfer_sessions = data.get("transfer_sessions",{})
 	opponent_reports = data.get("opponent_reports",[])
+	last_playoff = data.get("last_playoff",{})
 	return true
 
 func _add_message(title: String,body: String) -> void:
