@@ -25,6 +25,9 @@ const PITCH_WIDTH := 68.0
 
 func _ready() -> void:
 	_rng.randomize()
+	match_clock = float(match_data.get("minute",0))
+	home_score = int(match_data.get("home_goals",0))
+	away_score = int(match_data.get("away_goals",0))
 	_build_environment()
 	_build_pitch()
 	_build_stadium()
