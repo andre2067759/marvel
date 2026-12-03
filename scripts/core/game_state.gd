@@ -1211,7 +1211,7 @@ func save_dict() -> Dictionary:
 		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
 		"transfer_targets":transfer_targets,"scouting_watchlist":scouting_watchlist,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
-		"current_match":current_match,"last_result":last_result"current_match":current_match,"last_result":last_result,"dressing_room":dressing_room,"transfer_sessions":transfer_sessions,"opponent_reports":opponent_reports
+		"current_match":current_match,"last_result":last_result,"dressing_room":dressing_room,"transfer_sessions":transfer_sessions,"opponent_reports":opponent_reports
 	}
 
 func load_dict(data: Dictionary) -> bool:
