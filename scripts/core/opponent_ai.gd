@@ -38,7 +38,7 @@ static func prepare(opponent: Dictionary, squad: Array, user_tactics: Dictionary
 		formation = "4-3-3" if rng.randf() < 0.6 else "3-4-3"
 	elif user_style == "Possesso":
 		formation = "4-4-2"
-		var average_morale: float = _average_attribute(squad,"morale",65.0)
+	var average_morale: float = _average_attribute(squad,"morale",65.0)
 	var average_fitness: float = _average_attribute(squad,"fitness",80.0)
 	var chemistry: int = clampi(int(round(average_morale*0.72+average_fitness*0.10+rating*0.18)),30,95)
 	var cohesion: int = clampi(int(round(52.0+(rating-65.0)*0.45+(average_morale-65.0)*0.25)),25,92)
