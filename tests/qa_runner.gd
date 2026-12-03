@@ -206,6 +206,10 @@ func _run() -> void:
 	var original_second_assists: int = int(second_probe.get("assists",0))
 	var original_first_rating: float = float(first_probe.get("average_rating",0.0))
 	var original_second_rating: float = float(second_probe.get("average_rating",0.0))
+	var original_first_appearances: int = int(first_probe.get("appearances",0))
+	var original_second_appearances: int = int(second_probe.get("appearances",0))
+	first_probe["appearances"] = maxi(1,original_first_appearances)
+	second_probe["appearances"] = maxi(1,original_second_appearances)
 	first_probe["goals"] = 2
 	second_probe["goals"] = 8
 	first_probe["assists"] = 7
@@ -229,10 +233,13 @@ func _run() -> void:
 	second_probe["assists"] = original_second_assists
 	first_probe["average_rating"] = original_first_rating
 	second_probe["average_rating"] = original_second_rating
+	first_probe["appearances"] = original_first_appearances
+	second_probe["appearances"] = original_second_appearances
 	var stats_script: Script = load("res://scripts/main.gd")
 	var stats_ui: Variant = stats_script.new()
 	stats_ui.game = state
 	stats_ui.content_box = VBoxContainer.new()
+	stats_ui.add_child(stats_ui.content_box)
 	root.add_child(stats_ui)
 	stats_ui._show_statistics()
 	if not _check(stats_ui.content_box.get_child_count() >= 4,"Statistics and history screen did not create its panels"):
