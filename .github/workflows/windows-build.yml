@@ -101,6 +101,21 @@ jobs:
             throw "Gameplay QA did not reach its final success marker."
           }
 
+      - name: Smoke test every rebuilt career screen
+        shell: pwsh
+        run: |
+          $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
+          $uiOutput = (& $godotExe --headless --path . --script res://tests/ui_smoke_runner.gd --quit-after 300 2>&1 | Out-String)
+          $uiExit = $LASTEXITCODE
+          Write-Output $uiOutput
+          if ($uiExit -ne 0) { exit $uiExit }
+          if ($uiOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:|UI SMOKE FAILED") {
+            throw "The rebuilt career UI encountered a runtime error."
+          }
+          if ($uiOutput -notmatch "FOOTBALL DYNASTY UI SMOKE PASSED") {
+            throw "The UI smoke test did not reach its final success marker."
+          }
+
       - name: Export Windows executable and verify project data
         shell: pwsh
         run: |
