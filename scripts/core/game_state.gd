@@ -850,47 +850,51 @@ func _finish_user_match() -> void:
 func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
 	for i in range(transfer_targets.size()):
 		var player: Dictionary = transfer_targets[i]
-		if str(player.id) == player_id:
-			if not TransferMarket.can_afford(budget,offer,weekly_wage,maxi(0,wage_budget-wage_bill)):
-				return {"status":"Budget insufficiente"}
-			if offer > club_balance:
-				return {"status":"Liquidità insufficiente","message":"La società non dispone della liquidità necessaria per completare questa operazione."}
-			var negotiation: Dictionary = TransferMarket.negotiate_offer(player,offer)
-		if str(negotiation.status) == "Controproposta":
-				var counter: int = int(negotiation.get("counter_offer",player.get("asking_price",player.get("value",0))))
-				player["asking_price"] = counter
-				transfer_targets[i] = player
-				negotiation["message"] = "La società venditrice chiede "+_currency(counter)+". Puoi ripresentare l'offerta."
-				return negotiation
-			if str(negotiation.status) == "Da valutare":
-				var counter: int = maxi(offer+1,int(float(player.get("asking_price",player.get("value",0)))*0.96))
-				player["asking_price"] = counter
-				transfer_targets[i] = player
-				negotiation["status"] = "Controproposta"
-				negotiation["counter_offer"] = counter
-				negotiation["message"] = "Il club non accetta la cifra, ma propone un accordo a "+_currency(counter)+"."
-				return negotiation
-			if str(negotiation.status) == "Accettata":
-				var signed: Dictionary = player.duplicate(true)
-				var seller_id: String = str(player.get("seller_club_id",""))
-				if squads_by_club.has(seller_id):
-					var seller_squad: Array = squads_by_club[seller_id]
-					for seller_index in range(seller_squad.size()-1,-1,-1):
-						if str(seller_squad[seller_index].id) == player_id:
-							seller_squad.remove_at(seller_index)
-							break
-				signed["wage"] = weekly_wage
-				signed["role"] = "Nuovo acquisto"
-				squad.append(signed)
-				squads_by_club[str(club.id)] = squad
-				budget -= offer
-				club_balance -= offer
-				wage_bill += weekly_wage
-				_refresh_financial_projection()
-				transfer_targets.remove_at(i)
-				_add_message("Nuovo acquisto",str(signed.name)+" ha firmato per il club.")
-				negotiation["status"] = "Trasferimento concluso"
+		if str(player.get("id","")) != player_id:
+			continue
+		if not TransferMarket.can_afford(budget,offer,weekly_wage,maxi(0,wage_budget-wage_bill)):
+			return {"status":"Budget insufficiente"}
+		if offer > club_balance:
+			return {"status":"Liquidità insufficiente","message":"La società non dispone della liquidità necessaria per completare questa operazione."}
+		var negotiation: Dictionary = TransferMarket.negotiate_offer(player,offer)
+		if str(negotiation.get("status","")) == "Controproposta":
+			var counter: int = int(negotiation.get("counter_offer",player.get("asking_price",player.get("value",0))))
+			player["asking_price"] = counter
+			transfer_targets[i] = player
+			negotiation["message"] = "La società venditrice chiede "+_currency(counter)+". Puoi ripresentare l'offerta."
 			return negotiation
+		if str(negotiation.get("status","")) == "Da valutare":
+			var counter: int = maxi(offer+1,int(float(player.get("asking_price",player.get("value",0)))*0.96))
+			player["asking_price"] = counter
+			transfer_targets[i] = player
+			negotiation["status"] = "Controproposta"
+			negotiation["counter_offer"] = counter
+			negotiation["message"] = "Il club non accetta la cifra, ma propone un accordo a "+_currency(counter)+"."
+			return negotiation
+		if str(negotiation.get("status","")) == "Accettata":
+			var signed: Dictionary = player.duplicate(true)
+			var seller_id: String = str(player.get("seller_club_id",""))
+			if squads_by_club.has(seller_id):
+				var seller_squad: Array = squads_by_club[seller_id]
+				for seller_index in range(seller_squad.size()-1,-1,-1):
+					if str(seller_squad[seller_index].get("id","")) == player_id:
+						seller_squad.remove_at(seller_index)
+						break
+				squads_by_club[seller_id] = seller_squad
+			signed["wage"] = weekly_wage
+			signed["role"] = "Nuovo acquisto"
+			squad.append(signed)
+			squads_by_club[str(club.id)] = squad
+			budget -= offer
+			club_balance -= offer
+			wage_bill += weekly_wage
+			_refresh_financial_projection()
+			transfer_targets.remove_at(i)
+			_add_message("Nuovo acquisto",str(signed.get("name","Il giocatore"))+" ha firmato per il club.")
+			negotiation["status"] = "Trasferimento concluso"
+			negotiation["message"] = str(signed.get("name","Il giocatore"))+" è ufficialmente un nuovo calciatore del club."
+			return negotiation
+		return negotiation
 	return {"status":"Giocatore non disponibile"}
 
 func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictionary:
