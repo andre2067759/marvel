@@ -62,15 +62,15 @@ jobs:
             Invoke-WebRequest -Uri "https://downloads.godotengine.org/?version=4.4.1&flavor=stable&slug=win64.exe.zip" -OutFile godot.zip
             Expand-Archive godot.zip -DestinationPath godot
           }
-          if (-not (Test-Path "templates-extracted\templates")) {
+          if (-not (Test-Path "templates-extracted\\templates")) {
             Invoke-WebRequest -Uri "https://downloads.godotengine.org/?version=4.4.1&flavor=stable&slug=export_templates.tpz" -OutFile templates.zip
             Expand-Archive templates.zip -DestinationPath templates-extracted
           }
-          $templateRoot = "templates-extracted\templates"
+          $templateRoot = "templates-extracted\\templates"
           if (-not (Test-Path $templateRoot)) { throw "Godot export templates were not extracted." }
-          $installPath = "$env:APPDATA\Godot\export_templates\4.4.1.stable"
+          $installPath = "$env:APPDATA\\Godot\\export_templates\\4.4.1.stable"
           New-Item -ItemType Directory -Force $installPath | Out-Null
-          Copy-Item "$templateRoot\*" $installPath -Recurse -Force
+          Copy-Item "$templateRoot\\*" $installPath -Recurse -Force
           $godotExe = Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1
           if ($null -eq $godotExe) { throw "Godot executable not found after extraction." }
 
@@ -101,24 +101,31 @@ jobs:
             throw "Gameplay QA did not reach its final success marker."
           }
 
-      - name: Export Windows executable and reject script errors
+      - name: Export Windows executable and verify project data
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
           $godotExe = (Get-ChildItem "godot" -Filter "Godot*.exe" | Select-Object -First 1).FullName
-          $exportOutput = (& $godotExe --headless --path . --export-release "Windows Desktop" "build\FOOTBALL_DYNASTY.exe" 2>&1 | Out-String)
+          $exportOutput = (& $godotExe --headless --path . --export-release "Windows Desktop" "build\\FOOTBALL_DYNASTY.exe" 2>&1 | Out-String)
           $exportExit = $LASTEXITCODE
           Write-Output $exportOutput
           if ($exportExit -ne 0) { exit $exportExit }
           if ($exportOutput -match "(?i)SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|Compile Error:") {
             throw "Windows export encountered script compilation errors."
           }
-          if (-not (Test-Path "build\FOOTBALL_DYNASTY.exe")) { throw "Windows export did not create an executable." }
+          if (-not (Test-Path "build\\FOOTBALL_DYNASTY.exe")) { throw "Windows export did not create an executable." }
+          $pckFiles = @(Get-ChildItem "build" -Filter "*.pck" -File)
+          if ($pckFiles.Count -eq 0) { throw "Windows export is missing its .pck project data file. Refusing to publish an incomplete game." }
+          foreach ($pck in $pckFiles) {
+            if ($pck.Length -le 0) { throw "The project data file $($pck.Name) is empty." }
+            Write-Host "Verified project data: $($pck.Name) ($($pck.Length) bytes)"
+          }
+          Get-ChildItem "build" -File | Select-Object Name, Length | Format-Table -AutoSize
 
-      - name: Upload Windows build
+      - name: Upload complete Windows game (EXE + PCK)
         uses: actions/upload-artifact@v4
         with:
           name: FOOTBALL-DYNASTY-Windows
-          path: build/FOOTBALL_DYNASTY.exe
+          path: build/
           if-no-files-found: error
           retention-days: 30
