@@ -472,7 +472,23 @@ func club_for_id(club_id: String) -> Dictionary:
 		return current
 	return FootballDatabase.club_by_id(club_id)
 
+func _available_bench() -> Array:
+	var result: Array = []
+	for player in squad:
+		var player_id: String = str(player.get("id",""))
+		if starting_xi_ids.has(player_id):
+			continue
+		if int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0:
+			continue
+		result.append(player)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		return int(a.get("overall",60)) > int(b.get("overall",60))
+	)
+	return result
+
 func begin_match() -> bool:
+	if not current_match.is_empty() and not bool(current_match.get("finished",false)):
+		return true
 	var fixture: Dictionary = next_fixture()
 	if fixture.is_empty():
 		return false
@@ -491,7 +507,102 @@ func begin_match() -> bool:
 	current_match["fixture_week"] = week
 	current_match["user_club_id"] = str(club.id)
 	current_match["user_is_home"] = home_id == str(club.id)
+	current_match["home_bench"] = _available_bench() if home_id == str(club.id) else []
+	current_match["away_bench"] = _available_bench() if away_id == str(club.id) else []
+	var selected_ids: Array = []
+	for player in home_players if home_id == str(club.id) else away_players:
+		selected_ids.append(str(player.get("id","")))
+	current_match["players_used_ids"] = selected_ids
+	current_match["subbed_in_ids"] = []
+	current_match["substitutions"] = []
+	current_match["substitutions_used"] = 0
+	current_match["substitution_windows_used"] = []
 	return true
+
+func make_match_substitution(outgoing_id: String,incoming_id: String) -> Dictionary:
+	if current_match.is_empty() or bool(current_match.get("finished",false)):
+		return {"status":"Partita non disponibile","message":"Non puoi effettuare cambi fuori da una partita in corso."}
+	if int(current_match.get("substitutions_used",0)) >= 5:
+		return {"status":"Cambi esauriti","message":"Hai già utilizzato tutti e cinque i cambi disponibili."}
+	var team_key: String = "home" if bool(current_match.get("user_is_home",true)) else "away"
+	var active: Array = current_match.get(team_key+"_squad",[])
+	var bench: Array = current_match.get(team_key+"_bench",[])
+	var outgoing_index: int = -1
+	var incoming_index: int = -1
+	var outgoing: Dictionary = {}
+	var incoming: Dictionary = {}
+	for i in range(active.size()):
+		if str(active[i].get("id","")) == outgoing_id:
+			outgoing_index = i
+			outgoing = active[i]
+			break
+	for i in range(bench.size()):
+		if str(bench[i].get("id","")) == incoming_id:
+			incoming_index = i
+			incoming = bench[i]
+			break
+	if outgoing_index < 0:
+		return {"status":"Titolare non trovato","message":"Il calciatore da sostituire non è più in campo."}
+	if incoming_index < 0:
+		return {"status":"Riserva non disponibile","message":"Il calciatore scelto non è nella panchina disponibile."}
+	if int(incoming.get("injury_weeks",0)) > 0 or int(incoming.get("suspension_weeks",0)) > 0:
+		return {"status":"Giocatore indisponibile","message":"La riserva scelta non è disponibile per la partita."}
+	var minute: int = int(current_match.get("minute",0))
+	var window_key: String = "primo_tempo" if minute <= 45 else "inizio_ripresa" if minute <= 60 else "finale"
+	var windows: Array = current_match.get("substitution_windows_used",[])
+	if not windows.has(window_key) and windows.size() >= 3:
+		return {"status":"Finestre esaurite","message":"Hai già utilizzato tutte e tre le finestre per effettuare sostituzioni."}
+	active[outgoing_index] = incoming
+	bench.remove_at(incoming_index)
+	current_match[team_key+"_squad"] = active
+	current_match[team_key+"_bench"] = bench
+	current_match["substitutions_used"] = int(current_match.get("substitutions_used",0))+1
+	if not windows.has(window_key):
+		windows.append(window_key)
+	current_match["substitution_windows_used"] = windows
+	var used_ids: Array = current_match.get("players_used_ids",[])
+	if not used_ids.has(incoming_id):
+		used_ids.append(incoming_id)
+	current_match["players_used_ids"] = used_ids
+	var subbed_ids: Array = current_match.get("subbed_in_ids",[])
+	subbed_ids.append(incoming_id)
+	current_match["subbed_in_ids"] = subbed_ids
+	var event: Dictionary = {
+		"minute":minute,"type":"substitution","team":team_key,
+		"player_out":str(outgoing.get("name","")),"player_in":str(incoming.get("name","")),
+		"player_out_id":outgoing_id,"player_in_id":incoming_id,
+		"text":"CAMBIO "+str(minute)+"': "+str(incoming.get("name",""))+" prende il posto di "+str(outgoing.get("name",""))+"."
+	}
+	current_match["events"].append(event)
+	var substitutions: Array = current_match.get("substitutions",[])
+	substitutions.append(event.duplicate(true))
+	current_match["substitutions"] = substitutions
+	return {
+		"status":"Cambio effettuato",
+		"message":str(incoming.get("name",""))+" entra al posto di "+str(outgoing.get("name",""))+".",
+		"team_key":team_key,"outgoing_index":outgoing_index,
+		"incoming_player":incoming,"substitutions_used":int(current_match.substitutions_used)
+	}
+
+func apply_match_tactics(new_formation: String,new_mentality: String,new_style: String) -> Dictionary:
+	if current_match.is_empty() or bool(current_match.get("finished",false)):
+		return {"status":"Partita non disponibile","message":"Le istruzioni tattiche si possono cambiare solo durante una partita."}
+	var valid_formations: Array[String] = ["4-3-3","4-2-3-1","3-5-2","3-4-3","4-4-2","4-1-4-1"]
+	var valid_mentalities: Array[String] = ["Difensiva","Equilibrata","Offensiva"]
+	var valid_styles: Array[String] = ["Possesso","Pressing alto","Contropiede","Ampiezza","Transizioni rapide"]
+	if not valid_formations.has(new_formation) or not valid_mentalities.has(new_mentality) or not valid_styles.has(new_style):
+		return {"status":"Istruzioni non valide","message":"Una o più istruzioni tattiche non sono riconosciute."}
+	var team_key: String = "home" if bool(current_match.get("user_is_home",true)) else "away"
+	current_match[team_key+"_tactics"] = {"formation":new_formation,"mentality":new_mentality,"style":new_style}
+	formation = new_formation
+	mentality = new_mentality
+	play_style = new_style
+	var event: Dictionary = {
+		"minute":int(current_match.get("minute",0)),"type":"tactical_change","team":team_key,
+		"text":"CAMBIO TATTICO: "+new_formation+" · "+new_mentality+" · "+new_style+"."
+	}
+	current_match["events"].append(event)
+	return {"status":"Tattiche aggiornate","message":event.text}
 
 func finish_direct_match(home_goals: int,away_goals: int) -> bool:
 	if current_match.is_empty() or bool(current_match.get("finished",false)):
@@ -667,31 +778,73 @@ func _finish_user_match() -> void:
 	fixture.away_goals = int(current_match.away_goals)
 	fixture.played = true
 	CompetitionManager.apply_result(standings,home_id,away_id,int(fixture.home_goals),int(fixture.away_goals))
-	last_result = {"home":club_for_id(home_id).name,"away":club_for_id(away_id).name,"home_goals":fixture.home_goals,"away_goals":fixture.away_goals,"week":week}
+	last_result = {
+		"home":club_for_id(home_id).name,"away":club_for_id(away_id).name,
+		"home_goals":fixture.home_goals,"away_goals":fixture.away_goals,"week":week
+	}
 	history.append(last_result.duplicate(true))
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
-	var user_goals: int = int(current_match.get("home_goals",0)) if home_id == str(club.id) else int(current_match.get("away_goals",0))
-	var opponent_goals: int = int(current_match.get("away_goals",0)) if home_id == str(club.id) else int(current_match.get("home_goals",0))
+	var user_is_home: bool = bool(current_match.get("user_is_home",true))
+	var user_key: String = "home" if user_is_home else "away"
+	var opponent_key: String = "away" if user_is_home else "home"
+	var user_goals: int = int(current_match.get(user_key+"_goals",0))
+	var opponent_goals: int = int(current_match.get(opponent_key+"_goals",0))
 	if user_goals > opponent_goals:
 		board_confidence = mini(100,board_confidence+2)
 	elif user_goals == opponent_goals:
 		board_confidence = mini(100,board_confidence+1)
 	else:
 		board_confidence = maxi(0,board_confidence-3)
-	var actual_starters: Array = []
-	var user_team_squad: Array = current_match.get("home_squad",[]) if bool(current_match.get("user_is_home",true)) else current_match.get("away_squad",[])
-	for starter in user_team_squad:
-		actual_starters.append(str(starter.get("id","")))
+	var actual_ids: Array = current_match.get("players_used_ids",[])
+	if actual_ids.is_empty():
+		var active_players: Array = current_match.get(user_key+"_squad",[])
+		for active_player in active_players:
+			actual_ids.append(str(active_player.get("id","")))
+	var subbed_in_ids: Array = current_match.get("subbed_in_ids",[])
+	var match_events: Array = current_match.get("events",[])
 	for player in squad:
-		var played: bool = actual_starters.has(str(player.id))
-		var fatigue: int = rng.randi_range(7,16) if played else rng.randi_range(1,4)
-		player.fitness = maxi(45,int(player.fitness)-fatigue)
+		var player_id: String = str(player.get("id",""))
+		var played: bool = actual_ids.has(player_id)
 		if played:
-			player.appearances = int(player.appearances)+1
-			if int(player.get("injury_weeks",0)) <= 0 and rng.randf() < 0.025:
-				player.injury_weeks = rng.randi_range(1,4)
-				_add_message("Infortunio",str(player.name)+" ha riportato un infortunio. Rientro previsto tra "+str(player.injury_weeks)+" settimane.")
-		player.morale = clampi(int(player.morale)+(3 if played and int(player.overall)>80 else 1),35,99)
+			var rating: float = 6.0
+			if user_goals > opponent_goals:
+				rating += 0.25
+			elif user_goals < opponent_goals:
+				rating -= 0.25
+			for event in match_events:
+				if str(event.get("scorer_id","")) == player_id:
+					rating += 0.9
+				if str(event.get("assist_id","")) == player_id:
+					rating += 0.45
+				if str(event.get("player_id","")) == player_id:
+					if str(event.get("type","")) == "yellow_card":
+						rating -= 0.35
+					elif str(event.get("type","")) == "red_card":
+						rating -= 1.6
+			if str(player.get("position","")) == "POR" and int(current_match.get(user_key+"_saves",0)) >= 4:
+				rating += minf(0.8,float(current_match.get(user_key+"_saves",0))*0.12)
+			if opponent_goals == 0 and str(player.get("position","")) in ["POR","DC","TD","TS"]:
+				rating += 0.25
+			rating = clampf(rating,3.0,10.0)
+			var previous_appearances: int = int(player.get("appearances",0))
+			var previous_total: float = float(player.get("rating_total",float(player.get("average_rating",0.0))*float(previous_appearances)))
+			player["appearances"] = previous_appearances+1
+			player["matches_played"] = previous_appearances+1
+			player["last_rating"] = snappedf(rating,0.1)
+			player["rating_total"] = previous_total+rating
+			player["average_rating"] = snappedf((previous_total+rating)/float(previous_appearances+1),0.01)
+			var fatigue: int = rng.randi_range(5,9) if subbed_in_ids.has(player_id) else rng.randi_range(8,16)
+			player["fitness"] = maxi(38,int(player.get("fitness",80))-fatigue)
+			if int(player.get("injury_weeks",0)) <= 0 and rng.randf() < 0.015+float(100-int(player.get("fitness",80)))*0.0005:
+				player["injury_weeks"] = rng.randi_range(1,4)
+				_add_message("Infortunio",str(player.get("name","Un calciatore"))+" ha riportato un infortunio. Rientro previsto tra "+str(player.injury_weeks)+" settimane.")
+			if rating >= 7.0:
+				player["morale"] = clampi(int(player.get("morale",65))+3,35,100)
+			elif rating < 5.5:
+				player["morale"] = clampi(int(player.get("morale",65))-3,35,100)
+		else:
+			player["fitness"] = mini(100,int(player.get("fitness",80))+rng.randi_range(1,4))
+			player["morale"] = clampi(int(player.get("morale",65))+1,35,100)
 
 func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
 	for i in range(transfer_targets.size()):
@@ -702,6 +855,20 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 			if offer > club_balance:
 				return {"status":"Liquidità insufficiente","message":"La società non dispone della liquidità necessaria per completare questa operazione."}
 			var negotiation: Dictionary = TransferMarket.negotiate_offer(player,offer)
+		if str(negotiation.status) == "Controproposta":
+				var counter: int = int(negotiation.get("counter_offer",player.get("asking_price",player.get("value",0))))
+				player["asking_price"] = counter
+				transfer_targets[i] = player
+				negotiation["message"] = "La società venditrice chiede "+_currency(counter)+". Puoi ripresentare l'offerta."
+				return negotiation
+			if str(negotiation.status) == "Da valutare":
+				var counter: int = maxi(offer+1,int(float(player.get("asking_price",player.get("value",0)))*0.96))
+				player["asking_price"] = counter
+				transfer_targets[i] = player
+				negotiation["status"] = "Controproposta"
+				negotiation["counter_offer"] = counter
+				negotiation["message"] = "Il club non accetta la cifra, ma propone un accordo a "+_currency(counter)+"."
+				return negotiation
 			if str(negotiation.status) == "Accettata":
 				var signed: Dictionary = player.duplicate(true)
 				var seller_id: String = str(player.get("seller_club_id",""))
@@ -783,7 +950,8 @@ func save_dict() -> Dictionary:
 		"stadium_capacity":stadium_capacity,"ticket_price":ticket_price,"season_objective":season_objective,
 		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
-		"transfer_targets":transfer_targets,"academy_candidates":academy_candidates,"inbox":inbox,"history":history
+		"transfer_targets":transfer_targets,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
+		"current_match":current_match,"last_result":last_result
 	}
 
 func load_dict(data: Dictionary) -> bool:
@@ -839,6 +1007,8 @@ func load_dict(data: Dictionary) -> bool:
 	academy_candidates = data.get("academy_candidates",[])
 	inbox = data.get("inbox",[])
 	history = data.get("history",[])
+	current_match = data.get("current_match",{})
+	last_result = data.get("last_result",{})
 	return true
 
 func _add_message(title: String,body: String) -> void:
