@@ -518,7 +518,7 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	var player_id: String = str(player.get("id",""))
 	var is_watched: bool = game.is_scouting_player(player_id)
 	var seller: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
-	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,245))
+	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,285))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body: VBoxContainer = card.get_child(0)
 	body.add_child(_label(str(seller.get("name","Club"))+"  ·  "+str(player.get("age",0))+" anni  ·  "+str(player.get("country","")),10,MUTED))
@@ -559,10 +559,12 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	var terms_row := HBoxContainer.new()
 	terms_row.add_child(_field_label("ANNI",contract_years))
 	terms_row.add_child(_field_label("BONUS FIRMA",signing_bonus))
-	terms_row.add_child(_field_label("BONUS PRESENZA",appearance_bonus))
+	var appearance_row := HBoxContainer.new()
+	appearance_row.add_child(_field_label("BONUS PER PRESENZA",appearance_bonus))
 	body.add_child(controls)
 	body.add_child(_field_label("RUOLO PROMESSO",role))
 	body.add_child(terms_row)
+	body.add_child(appearance_row)
 	var has_session: bool = game.transfer_sessions.has(player_id)
 	if has_session:
 		var session: Dictionary = game.transfer_sessions[player_id]
@@ -574,10 +576,15 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 		for role_index in range(role.item_count):
 			if role.get_item_text(role_index) == str(session.get("role","Importante")):
 				role.select(role_index)
-		var stage_text: String = "CLUB VENDITORE" if str(session.get("stage","")) == "club" else "TRATTATIVA CON IL CALCIATORE"
+		var is_seller_stage: bool = str(session.get("stage","")) == "club"
+		offer.editable = is_seller_stage
+		var stage_text: String = "CLUB VENDITORE" if is_seller_stage else "TRATTATIVA CON IL CALCIATORE"
 		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
+		if not is_seller_stage:
+			body.add_child(_label("PREZZO DEL TRASFERIMENTO CONCORDATO: "+_money(int(session.get("club_offer",0))),10,ACCENT))
 		var session_actions := HBoxContainer.new()
-		session_actions.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
+		var action_caption: String = "RILANCIA CON IL CLUB" if is_seller_stage else "RILANCIA CON IL GIOCATORE"
+		session_actions.add_child(_button(action_caption,func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
 		session_actions.add_child(_button("INTERROMPI",func(): _cancel_negotiation(player_id),false))
 		body.add_child(session_actions)
 	else:
