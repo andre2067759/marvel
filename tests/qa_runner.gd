@@ -61,6 +61,36 @@ func _run() -> void:
 		return
 	if not _check(state.squad.size() == 23,"Promoted youth was not added to the first-team squad"):
 		return
+	var trainee: Dictionary = state.squad[2]
+	var trainee_id: String = str(trainee.get("id",""))
+	var trainee_fitness_before: int = int(trainee.get("fitness",80))
+	var trainee_sharpness_before: int = int(trainee.get("sharpness",70))
+	var trainee_morale_before: int = int(trainee.get("morale",65))
+	state.change_training_focus("Tecnica")
+	if not _check(int(trainee.get("fitness",80)) == trainee_fitness_before and int(trainee.get("sharpness",70)) == trainee_sharpness_before and int(trainee.get("morale",65)) == trainee_morale_before,"Selecting a weekly training plan granted an immediate stat boost"):
+		return
+	var trainee_attributes: Dictionary = trainee.get("attributes",{})
+	var pace_before: int = int(trainee_attributes.get("pace",60))
+	trainee_attributes["pace"] = mini(90,pace_before)
+	pace_before = int(trainee_attributes["pace"])
+	trainee["attributes"] = trainee_attributes
+	trainee["age"] = 20
+	trainee["potential"] = maxi(int(trainee.get("potential",0)),int(trainee.get("overall",60))+12)
+	trainee["injury_weeks"] = 0
+	trainee["suspension_weeks"] = 0
+	trainee["development_progress"] = 99.0
+	var individual_plan: Dictionary = state.set_player_development_focus(trainee_id,"Velocità")
+	if not _check(str(individual_plan.get("status","")) == "Piano aggiornato","Could not assign an individual player development plan"):
+		return
+	var invalid_keeper_plan: Dictionary = state.set_player_development_focus(trainee_id,"Portiere")
+	if not _check(str(invalid_keeper_plan.get("status","")) == "Ruolo incompatibile","A non-goalkeeper accepted specialist goalkeeper training"):
+		return
+	state.train_week()
+	if not _check(int(trainee.get("attributes",{}).get("pace",0)) == pace_before+1,"Weekly individual training did not improve the assigned attribute"):
+		return
+	if not _check(str(trainee.get("development_focus","")) == "Velocità","Individual development plan was not stored on the player"):
+		return
+	print("[QA] Weekly and individual player development plans passed.")
 	print("[QA] Career, contracts, youth academy and starting XI passed.")
 	print("[QA] Procedural player portraits and squad filters...")
 	var portrait := PlayerPortrait.new()
@@ -410,6 +440,13 @@ func _run() -> void:
 	if not _check(restored_state.fixtures.size() == state.fixtures.size(),"Save/load lost the league calendar"):
 		return
 	if not _check(restored_state.club_balance == state.club_balance,"Save/load lost club cash"):
+		return
+	var restored_trainee: Dictionary = {}
+	for restored_player in restored_state.squad:
+		if str(restored_player.get("id","")) == trainee_id:
+			restored_trainee = restored_player
+			break
+	if not _check(str(restored_trainee.get("development_focus","")) == "Velocità" and float(restored_trainee.get("development_progress",0.0)) < 100.0,"Career save/load lost the player's individual training plan or progress"):
 		return
 	if not _check(restored_state.facility_level == state.facility_level,"Save/load lost facility upgrades"):
 		return
