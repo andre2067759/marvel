@@ -62,7 +62,7 @@ static func team_talk(squad: Array, tone: String, state: Dictionary) -> Dictiona
 		"Motivazionale": change = 5
 		"Calmo": change = 2
 		"Esigente": change = 1
-		" duro": change = -2
+		"Duro": change = -2
 		_: return {"status":"Discorso non valido","message":"Scegli un tono disponibile."}
 	for player in squad:
 		var morale := int(player.get("morale",65))
