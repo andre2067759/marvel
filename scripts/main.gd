@@ -538,13 +538,36 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	wage.value = int(player.get("wage",1000))
 	wage.custom_minimum_size.x = 118
 	controls.add_child(wage)
-	controls.add_child(_button("OFFRI",func(): _make_offer(player_id,int(offer.value),int(wage.value)),true))
+	var role := _option(["Fondamentale","Importante","Promessa","Turnover","Sporadico"],"Importante")
+	role.custom_minimum_size.x = 145
 	body.add_child(controls)
+	body.add_child(_field_label("RUOLO PROMESSO",role))
+	var has_session: bool = game.transfer_sessions.has(player_id)
+	if has_session:
+		var session: Dictionary = game.transfer_sessions[player_id]
+		var stage_text: String = "CLUB VENDITORE" if str(session.get("stage","")) == "club" else "TRATTATIVA CON IL CALCIATORE"
+		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
+		body.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected)),true))
+	else:
+		body.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected)),true))
 	var watch_button := _button("★ OSSERVATO" if is_watched else "OSSERVA",func(): _toggle_scouting_target(player_id),false)
 	watch_button.custom_minimum_size.x = 140
 	body.add_child(watch_button)
 	return card
 
+func _start_negotiation(player_id: String,offer: int,wage: int,role: String) -> void:
+	var result: Dictionary = game.start_transfer_negotiation(player_id,offer,wage,role)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("status","Trattativa"))+" · "+str(result.get("message","")))
+	_show_tab("Mercato")
+
+func _respond_negotiation(player_id: String,offer: int,wage: int,role: String) -> void:
+	var session: Dictionary = game.transfer_sessions.get(player_id,{})
+	var is_club_stage: bool = str(session.get("stage","")) == "club"
+	var result: Dictionary = game.respond_transfer_negotiation(player_id,true,wage,role,offer if is_club_stage else -1)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("status","Trattativa"))+" · "+str(result.get("message","")))
+	_show_tab("Mercato")
 func _toggle_scouting_target(player_id: String) -> void:
 	var result: Dictionary = game.toggle_scouting_watch(player_id)
 	SaveManager.save_game(game.save_dict())
