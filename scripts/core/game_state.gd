@@ -1038,19 +1038,20 @@ func give_team_talk(tone: String) -> Dictionary:
 		_add_message("Discorso alla squadra",str(result.get("message","")))
 	return result
 
-func start_transfer_negotiation(player_id: String,offer: int,weekly_wage: int,role: String) -> Dictionary:
+func start_transfer_negotiation(player_id: String,offer: int,weekly_wage: int,role: String,years: int = 3,signing_bonus: int = 0,appearance_bonus: int = 0) -> Dictionary:
 	for player in transfer_targets:
 		if str(player.get("id","")) != player_id:
 			continue
-		if not TransferMarket.can_afford(budget,offer,weekly_wage,maxi(0,wage_budget-wage_bill)) or offer > club_balance:
-			return {"status":"Budget insufficiente","message":"Controlla budget trasferimenti, liquidità e monte ingaggi."}
-		var session: Dictionary = TransferNegotiations.open_session(player,offer,weekly_wage,role)
+		var total_offer: int = offer+maxi(0,signing_bonus)
+		if not TransferMarket.can_afford(budget,total_offer,weekly_wage,maxi(0,wage_budget-wage_bill)) or total_offer > club_balance:
+			return {"status":"Budget insufficiente","message":"La cifra complessiva, inclusi i bonus, supera budget o liquidità disponibili."}
+		var session: Dictionary = TransferNegotiations.open_session(player,offer,weekly_wage,role,years,signing_bonus,appearance_bonus)
 		var response: Dictionary = TransferNegotiations.club_response(session,player,rng)
 		transfer_sessions[player_id] = response.get("session",session)
 		return response
 	return {"status":"Giocatore non disponibile","message":"Il calciatore non è più sul mercato."}
 
-func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: int = -1,role: String = "",revised_offer: int = -1) -> Dictionary:
+func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: int = -1,role: String = "",revised_offer: int = -1,contract_years: int = -1,signing_bonus: int = -1,appearance_bonus: int = -1) -> Dictionary:
 	if not transfer_sessions.has(player_id):
 		return {"status":"Nessuna trattativa","message":"Non esiste una trattativa aperta per questo calciatore."}
 	var session: Dictionary = transfer_sessions[player_id]
@@ -1067,16 +1068,23 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 		return {"status":"Giocatore non disponibile","message":"Il calciatore non è più disponibile."}
 	if revised_offer >= 0:
 		session["club_offer"] = revised_offer
-	if str(session.get("stage","")) == "club":
-		var club_response: Dictionary = TransferNegotiations.club_response(session,player,rng)
-		transfer_sessions[player_id] = club_response.get("session",session)
-		return club_response
 	if weekly_wage >= 0:
 		session["weekly_wage"] = weekly_wage
 	if not role.is_empty():
 		session["role"] = role
-	if not TransferMarket.can_afford(budget,int(session.get("club_offer",0)),int(session.get("weekly_wage",0)),maxi(0,wage_budget-wage_bill)):
-		return {"status":"Budget insufficiente","message":"La proposta supera i limiti finanziari."}
+	if contract_years > 0:
+		session["contract_years"] = clampi(contract_years,1,5)
+	if signing_bonus >= 0:
+		session["signing_bonus"] = signing_bonus
+	if appearance_bonus >= 0:
+		session["appearance_bonus"] = appearance_bonus
+	if str(session.get("stage","")) == "club":
+		var club_response: Dictionary = TransferNegotiations.club_response(session,player,rng)
+		transfer_sessions[player_id] = club_response.get("session",session)
+		return club_response
+	var total_offer: int = int(session.get("club_offer",0))+int(session.get("signing_bonus",0))
+	if not TransferMarket.can_afford(budget,total_offer,int(session.get("weekly_wage",0)),maxi(0,wage_budget-wage_bill)) or total_offer > club_balance:
+		return {"status":"Budget insufficiente","message":"La cifra complessiva, inclusi i bonus, supera budget o liquidità disponibili."}
 	var response: Dictionary = TransferNegotiations.player_response(session,player,rng)
 	session = response.get("session",session)
 	if str(session.get("status","")) == "accettata":
@@ -1089,13 +1097,16 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 				break
 		squads_by_club[seller_id] = seller_squad
 		var fee: int = int(session.get("club_offer",0))
+		var signing_cost: int = int(session.get("signing_bonus",0))
 		signed["wage"] = int(session.get("weekly_wage",0))
 		signed["role"] = str(session.get("role","Importante"))
-		signed["contract_years"] = 4
+		signed["contract_years"] = clampi(int(session.get("contract_years",3)),1,5)
+		signed["signing_bonus"] = signing_cost
+		signed["appearance_bonus"] = int(session.get("appearance_bonus",0))
 		squad.append(signed)
 		squads_by_club[str(club.id)] = squad
-		budget -= fee
-		club_balance -= fee
+		budget -= fee+signing_cost
+		club_balance -= fee+signing_cost
 		wage_bill += int(signed["wage"])
 		transfer_targets.erase(player)
 		scouting_watchlist.erase(player_id)
