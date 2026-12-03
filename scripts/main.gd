@@ -1212,9 +1212,7 @@ func _show_inbox() -> void:
 func _show_match_preview() -> void:
 	var match_data: Dictionary = game.current_match
 	var user_is_home: bool = bool(match_data.get("user_is_home",true))
-	var user_key: String = "home" if user_is_home else "away"
 	var rival_key: String = "away" if user_is_home else "home"
-	var user_team: Dictionary = match_data.get(user_key,{})
 	var rival_team: Dictionary = match_data.get(rival_key,{})
 	var rival_squad: Array = match_data.get(rival_key+"_squad",[])
 	var rival_tactics: Dictionary = match_data.get("opponent_tactics",{})
