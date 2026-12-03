@@ -23,6 +23,7 @@ Football Dynasty 27 is a Windows PC football game designed as a hybrid of deep c
 - Progressive player fatigue, match form and post-match ratings; season appearances, goals, assists and average ratings are tracked per player.
 - Mid-match career saving and restoration, including the active score, match minute, events, line-up, substitutions and tactical instructions.
 - Dedicated team statistics and records screen with scorers, assists, average match ratings, appearances, league goal difference and recent results archive.
+- Transfer-market scouting watchlist: save up to 24 targets, filter by position, search player/club/nationality, sort by rating, potential, asking price or age, and restore the shortlist with the career save.
 - Weekly squad training programmes and persistent individual player development plans for pace, finishing, playmaking, dribbling, defending, physical attributes and goalkeeping.
 - Attribute progression and gradual overall growth are influenced by player age, potential headroom and training-centre level; choosing a programme no longer grants instant repeatable stat boosts.
 - Controllable 3D match mode with procedural stadium, crowd, pitch, goals, ball, low-poly footballers, player switching, sprinting, passing and shooting.
