@@ -165,12 +165,24 @@ func _apply_promotions_relegations() -> void:
 	var lower_table: Array = standings if league_id == lower_league_id else paired_standings
 	var sorted_top: Array = _sorted_table_rows(top_table)
 	var sorted_lower: Array = _sorted_table_rows(lower_table)
-	if sorted_top.size() < 4 or sorted_lower.size() < 2:
+	if sorted_top.size() < 4 or sorted_lower.size() < 6:
 		return
 	if int(sorted_top[0].get("played",0)) == 0 or int(sorted_lower[0].get("played",0)) == 0:
 		return
-	var relegated_rows: Array = sorted_top.slice(sorted_top.size()-2,sorted_top.size())
+	var relegated_rows: Array = sorted_top.slice(sorted_top.size()-3,sorted_top.size())
 	var promoted_rows: Array = sorted_lower.slice(0,2)
+	var clubs_by_id: Dictionary = {}
+	for world_team in world_clubs:
+		clubs_by_id[str(world_team.get("id",""))] = world_team
+	var playoff: Dictionary = PlayoffManager.run_promotion_playoff(sorted_lower,clubs_by_id,rng)
+	var playoff_winner: String = str(playoff.get("winner",""))
+	if not playoff_winner.is_empty():
+		var already_promoted := false
+		for promoted_row in promoted_rows:
+			if str(promoted_row.get("club_id","")) == playoff_winner:
+				already_promoted = true
+		if not already_promoted:
+			promoted_rows.append({"club_id":playoff_winner})
 	var promoted_names: Array[String] = []
 	var relegated_names: Array[String] = []
 	for row in promoted_rows:
@@ -189,6 +201,9 @@ func _apply_promotions_relegations() -> void:
 	clubs = _clubs_for_league(league_id)
 	paired_league_id = str(LEAGUE_PAIRS.get(league_id,""))
 	paired_clubs = _clubs_for_league(paired_league_id)
+	if not playoff_winner.is_empty():
+		var playoff_club_name: String = str(_world_club_by_id(playoff_winner).get("name",playoff_winner))
+		_add_message("Playoff promozione",playoff_club_name+" conquista la terza promozione dopo le semifinali e la finale playoff.")
 	_add_message(
 		"Promozioni e retrocessioni",
 		"Promosse in "+str(FootballDatabase.LEAGUES[top_league_id].name)+": "+", ".join(PackedStringArray(promoted_names))+". Retrocesse in "+str(FootballDatabase.LEAGUES[lower_league_id].name)+": "+", ".join(PackedStringArray(relegated_names))+"."
