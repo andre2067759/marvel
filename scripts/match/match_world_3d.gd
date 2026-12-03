@@ -47,11 +47,19 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if match_finished:
 		return
-	match_clock += delta
 	if intro_timer > 0.0:
 		intro_timer = maxf(0.0,intro_timer-delta)
-		if intro_timer <= 0.0 and hud_hint != null and cinematic_timer <= 0.0:
+		if camera_node != null:
+			var intro_progress: float = 1.0-intro_timer/3.6
+			camera_node.position.x = sin(intro_progress*PI)*12.0
+			camera_node.position.y = lerpf(78.0,58.0,intro_progress)
+			camera_node.position.z = lerpf(100.0,77.0,intro_progress)
+			camera_node.look_at(Vector3(0,0,0),Vector3.UP)
+			camera_node.fov = lerpf(64.0,49.0,intro_progress)
+		if intro_timer <= 0.0 and hud_hint != null:
 			hud_hint.text = controls_hint
+		return
+	match_clock += delta
 	if cinematic_timer > 0.0:
 		cinematic_timer = maxf(0.0,cinematic_timer-delta)
 		if camera_node != null:
@@ -758,8 +766,12 @@ func _reset_ball() -> void:
 func _update_camera(delta: float) -> void:
 	if ball_node == null or camera_node == null:
 		return
-	var desired := Vector3(clampf(ball_node.position.x*0.18,-8.0,8.0),58.0,77.0)
-	camera_node.position = camera_node.position.lerp(desired,clampf(delta*0.35,0.0,1.0))
+	var is_goal_cinematic: bool = cinematic_timer > 0.0
+	var target_height: float = 49.0 if is_goal_cinematic else 58.0
+	var target_depth: float = 64.0 if is_goal_cinematic else 77.0
+	var target_x: float = clampf(ball_node.position.x*0.24,-11.0,11.0) if is_goal_cinematic else clampf(ball_node.position.x*0.18,-8.0,8.0)
+	var desired := Vector3(target_x,target_height,target_depth)
+	camera_node.position = camera_node.position.lerp(desired,clampf(delta*(1.15 if is_goal_cinematic else 0.35),0.0,1.0))
 	camera_node.look_at(Vector3(ball_node.position.x*0.12,0,0),Vector3.UP)
 
 func _input(event: InputEvent) -> void:
