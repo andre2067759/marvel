@@ -91,7 +91,7 @@ static func _resolve_shot(match_state: Dictionary,home_attacking: bool,rng: Rand
 			var assister: Dictionary = _select_assister(attacking_squad,str(scorer.get("id","")),rng)
 			if not assister.is_empty():
 				assister["assists"] = int(assister.get("assists",0))+1
-			return {"minute":int(match_state.minute),"type":"goal","team":attack_key,"scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",attacking_club.get("name",""))),"assist_id":str(assister.get("id","")),"assist":str(assister.get("name","")),"text":"GOOOL! "+str(scorer.get("name",attacking_club.get("name","")))+" segna per "+str(attacking_club.get("name",""))+(" su assist di "+str(assister.get("name","")) if not assister.is_empty() else "")+"!"
+			return {"minute":int(match_state.minute),"type":"goal","team":attack_key,"scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",attacking_club.get("name",""))),"assist_id":str(assister.get("id","")),"assist":str(assister.get("name","")),"text":"GOOOL! "+str(scorer.get("name",attacking_club.get("name","")))+" segna per "+str(attacking_club.get("name",""))+(" su assist di "+str(assister.get("name","")) if not assister.is_empty() else "")+"!"}
 		match_state[defend_key+"_saves"] = int(match_state.get(defend_key+"_saves",0))+1
 		if rng.randf() < 0.27:
 			match_state[attack_key+"_corners"] = int(match_state.get(attack_key+"_corners",0))+1
