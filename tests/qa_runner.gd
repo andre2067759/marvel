@@ -487,6 +487,38 @@ func _run() -> void:
 	if not _check(restored_state.weekly_income == state.weekly_income and restored_state.weekly_expenses == state.weekly_expenses,"Save/load lost financial projections"):
 		return
 	print("[QA] Full career save/load and financial persistence passed.")
+	print("[QA] Adaptive opponent tactical AI...")
+	var ai_rng := RandomNumberGenerator.new()
+	ai_rng.seed = 12345
+	var ai_squad: Array = state._best_eleven(state.squads_by_club.get("milan",[]))
+	var ai_plan: Dictionary = OpponentAI.prepare(state.club_for_id("milan"),ai_squad,{"style":"Possesso","mentality":"Offensiva"},false,2,ai_rng)
+	if not _check(["4-2-3-1","4-3-3","4-4-2","3-5-2","4-1-4-1","3-4-3"].has(str(ai_plan.get("formation",""))),"Opponent AI returned an invalid formation"): return
+	if not _check(str(ai_plan.get("style","")) == "Contropiede" and str(ai_plan.get("mentality","")) == "Difensiva","Opponent AI did not adapt to manager tactics"): return
+	print("[QA] Dressing room morale, chemistry and team talks...")
+	var room: Dictionary = DressingRoom.create_state(state.squad)
+	room = DressingRoom.weekly_update(state.squad,state.starting_xi_ids,{"user_goals":2,"opponent_goals":0,"week":1},"Tattica",room,ai_rng)
+	if not _check(int(room.get("chemistry",0)) > 58 and int(room.get("mood",0)) > 0,"Dressing room did not react to a win"): return
+	var talk: Dictionary = DressingRoom.team_talk(state.squad,"Motivazionale",room)
+	if not _check(str(talk.get("status","")) == "Discorso tenuto","Team talk did not apply"): return
+	print("[QA] Two-stage transfer negotiation...")
+	var negotiation_player: Dictionary = state.transfer_targets[0].duplicate(true)
+	var session: Dictionary = TransferNegotiations.open_session(negotiation_player,int(negotiation_player.get("asking_price",1000000)),int(negotiation_player.get("wage",1000))*2,"Importante")
+	var club_reply: Dictionary = TransferNegotiations.club_response(session,negotiation_player,ai_rng)
+	if not _check(str(club_reply.get("status","")) == "Accordo tra club","Transfer negotiation club stage failed"): return
+	session = club_reply.get("session",session)
+	var player_reply: Dictionary = TransferNegotiations.player_response(session,negotiation_player,ai_rng)
+	if not _check(["Accettata","Richiesta del giocatore"].has(str(player_reply.get("status",""))),"Transfer negotiation player stage failed"): return
+	print("[QA] Promotion playoff bracket...")
+	var playoff_table: Array = []
+	var playoff_clubs: Dictionary = {}
+	for i in range(8):
+		var playoff_id: String = "playoff_"+str(i)
+		playoff_table.append({"club_id":playoff_id,"points":100-i,"played":38})
+		playoff_clubs[playoff_id] = {"id":playoff_id,"name":"Playoff "+str(i),"rating":65+i}
+	var playoff: Dictionary = PlayoffManager.run_promotion_playoff(playoff_table,playoff_clubs,ai_rng)
+	if not _check(not str(playoff.get("winner","")).is_empty() and playoff.get("matches",[]).size() == 3,"Promotion playoff bracket did not resolve a winner"): return
+	if not _check(playoff.get("participants",[]).size() == 4,"Promotion playoff did not include positions 3 to 6"): return
+	print("[QA] New opponent AI, dressing room, transfer negotiation and playoff systems passed.")
 	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, 3D formations, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
