@@ -28,7 +28,7 @@ static func prepare(opponent: Dictionary, squad: Array, user_tactics: Dictionary
 		mentality = "Offensiva"
 	elif rating <= 65 and not is_home:
 		mentality = "Difensiva"
-	elif recent_form >= 3:
+	elif recent_form >= 2:
 		mentality = "Offensiva"
 	else:
 		mentality = "Equilibrata"
