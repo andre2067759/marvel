@@ -877,7 +877,12 @@ func _finish_user_match() -> void:
 	_add_message("Risultato partita",str(last_result.home)+" "+str(last_result.home_goals)+" - "+str(last_result.away_goals)+" "+str(last_result.away))
 	var room_user_goals: int = int(last_result.home_goals) if bool(current_match.get("user_is_home",true)) else int(last_result.away_goals)
 	var room_opponent_goals: int = int(last_result.away_goals) if bool(current_match.get("user_is_home",true)) else int(last_result.home_goals)
-	dressing_room = DressingRoom.weekly_update(squad,current_match.get("players_used_ids",[]),{"user_goals":room_user_goals,"opponent_goals":room_opponent_goals,"week":week},training_focus,dressing_room,rng)
+	var room_players_used: Array = current_match.get("players_used_ids",[])
+	if room_players_used.is_empty():
+		var room_team_key: String = "home" if bool(current_match.get("user_is_home",true)) else "away"
+		for active_player in current_match.get(room_team_key+"_squad",[]):
+			room_players_used.append(str(active_player.get("id","")))
+	dressing_room = DressingRoom.weekly_update(squad,room_players_used,{"user_goals":room_user_goals,"opponent_goals":room_opponent_goals,"week":week},training_focus,dressing_room,rng)
 	_add_message("Spogliatoio",str(dressing_room.get("last_event","")))
 
 	var user_is_home: bool = bool(current_match.get("user_is_home",true))
