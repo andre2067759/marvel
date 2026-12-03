@@ -1317,6 +1317,16 @@ func _show_match_preview() -> void:
 	content_box.add_child(action_row)
 
 func _launch_kickoff() -> void:
+	var user_key: String = "home" if bool(game.current_match.get("user_is_home",true)) else "away"
+	game.current_match[user_key+"_squad"] = game._starting_players()
+	game.current_match[user_key+"_tactics"] = {
+		"formation":game.formation,
+		"mentality":game.mentality,
+		"style":game.play_style,
+		"chemistry":int(game.dressing_room.get("chemistry",58)),
+		"cohesion":int(game.dressing_room.get("cohesion",55))
+	}
+	SaveManager.save_game(game.save_dict())
 	_kickoff_confirmed = true
 	_show_tab("Partita")
 
