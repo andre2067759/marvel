@@ -466,6 +466,29 @@ func next_fixture() -> Dictionary:
 				return fixture
 	return {}
 
+func player_leaderboard(statistic: String,limit: int = 10,minimum_appearances: int = 1) -> Array:
+	var allowed: Array[String] = ["goals","assists","average_rating","appearances"]
+	if not allowed.has(statistic) or limit <= 0:
+		return []
+	var candidates: Array = []
+	for player in squad:
+		var appearances: int = int(player.get("appearances",0))
+		if appearances < maxi(0,minimum_appearances):
+			continue
+		if statistic == "average_rating" and appearances <= 0:
+			continue
+		candidates.append(player.duplicate(true))
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var a_value: float = float(a.get(statistic,0.0))
+		var b_value: float = float(b.get(statistic,0.0))
+		if not is_equal_approx(a_value,b_value):
+			return a_value > b_value
+		if int(a.get("appearances",0)) != int(b.get("appearances",0)):
+			return int(a.get("appearances",0)) > int(b.get("appearances",0))
+		return str(a.get("name","")) < str(b.get("name",""))
+	)
+	return candidates.slice(0,mini(limit,candidates.size()))
+
 func club_for_id(club_id: String) -> Dictionary:
 	var current: Dictionary = _world_club_by_id(club_id)
 	if not current.is_empty():
