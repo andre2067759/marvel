@@ -502,7 +502,8 @@ func _run() -> void:
 	if not _check(str(talk.get("status","")) == "Discorso tenuto","Team talk did not apply"): return
 	print("[QA] Two-stage transfer negotiation...")
 	var negotiation_player: Dictionary = state.transfer_targets[0].duplicate(true)
-	var session: Dictionary = TransferNegotiations.open_session(negotiation_player,int(negotiation_player.get("asking_price",1000000)),int(negotiation_player.get("wage",1000))*2,"Importante")
+	var session: Dictionary = TransferNegotiations.open_session(negotiation_player,int(negotiation_player.get("asking_price",1000000)),int(negotiation_player.get("wage",1000))*2,"Importante",4,250000,5000)
+	if not _check(int(session.get("contract_years",0)) == 4 and int(session.get("signing_bonus",0)) == 250000 and int(session.get("appearance_bonus",0)) == 5000,"Transfer session did not store contract terms and bonuses"): return
 	var club_reply: Dictionary = TransferNegotiations.club_response(session,negotiation_player,ai_rng)
 	if not _check(str(club_reply.get("status","")) == "Accordo tra club","Transfer negotiation club stage failed"): return
 	session = club_reply.get("session",session)
