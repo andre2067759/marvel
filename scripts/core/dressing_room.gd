@@ -82,13 +82,49 @@ static func team_talk(squad: Array, tone: String, state: Dictionary) -> Dictiona
 		"Esigente": change = 1
 		"Duro": change = -2
 		_: return {"status":"Discorso non valido","message":"Scegli un tono disponibile."}
+	var total_change: int = 0
+	var captain_id: String = str(state.get("captain_id",""))
+	var average_morale: float = 0.0
 	for player in squad:
-		var morale := int(player.get("morale",65))
-		if tone == "Esigente" and int(player.get("overall",60)) >= 80:
-			morale += 2
-		else:
-			morale += change
-		player["morale"] = clampi(morale,20,100)
-	state["mood"] = clampi(int(state.get("mood",60))+change,20,100)
-	state["last_event"] = "Discorso "+tone.to_lower()+": il gruppo ha reagito."
-	return {"status":"Discorso tenuto","message":str(state["last_event"])}
+		var morale: int = int(player.get("morale",65))
+		var personality: String = str(player.get("personality","Professionista"))
+		var individual_change: int = change
+		match tone:
+			"Motivazionale":
+				if personality in ["Ambizioso","Carismatico"]: individual_change += 2
+				elif personality == "Leader": individual_change += 1
+			"Calmo":
+				if personality in ["Riservato","Professionista"]: individual_change += 1
+			"Esigente":
+				if personality in ["Ambizioso","Leader"]: individual_change += 2
+				elif personality == "Impulsivo": individual_change -= 1
+			"Duro":
+				if personality in ["Impulsivo","Riservato"]: individual_change -= 2
+				elif personality == "Leader" and morale >= 70: individual_change += 1
+		if str(player.get("id","")) == captain_id and tone == "Duro" and morale < 60:
+			individual_change -= 1
+		player["morale"] = clampi(morale+individual_change,20,100)
+		total_change += individual_change
+		average_morale += float(player["morale"])
+	average_morale /= float(maxi(1,squad.size()))
+	var average_change: float = float(total_change)/float(maxi(1,squad.size()))
+	var mood: int = clampi(int(round(average_morale*0.65+float(state.get("chemistry",58))*0.35)),20,100)
+	var chemistry: int = int(state.get("chemistry",58))
+	var cohesion: int = int(state.get("cohesion",55))
+	if tone == "Motivazionale": chemistry += 2
+	elif tone == "Calmo": chemistry += 1
+	elif tone == "Esigente": cohesion += 2
+	elif tone == "Duro":
+		if int(state.get("mood",60)) < 55: chemistry -= 3
+		else: cohesion += 1
+	state["mood"] = mood
+	state["chemistry"] = clampi(chemistry,20,100)
+	state["cohesion"] = clampi(cohesion,20,100)
+	var reaction: String = "Il gruppo ha reagito in modo composto."
+	if tone == "Motivazionale": reaction = "Il discorso accende ambizione e fiducia nei giocatori piu' ricettivi."
+	elif tone == "Calmo": reaction = "Il tono rassicurante riduce la tensione e stabilizza il gruppo."
+	elif tone == "Esigente": reaction = "I leader e i giocatori ambiziosi apprezzano la richiesta di responsabilita."
+	elif tone == "Duro" and mood < 55: reaction = "Il discorso duro divide lo spogliatoio: serviranno risultati per ricucire."
+	elif tone == "Duro": reaction = "Il gruppo piu' esperto reagisce alla richiesta di carattere."
+	state["last_event"] = "Discorso "+tone.to_lower()+": "+reaction
+	return {"status":"Discorso tenuto","message":str(state["last_event"]),"morale_change":snappedf(average_change,0.1),"mood":mood,"chemistry":state["chemistry"],"cohesion":state["cohesion"]}
