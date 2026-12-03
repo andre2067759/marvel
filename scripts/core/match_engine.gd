@@ -44,10 +44,13 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 
 	var home_ai_event: Dictionary = _adapt_cpu_tactics(match_state,"home",minute)
 	var away_ai_event: Dictionary = _adapt_cpu_tactics(match_state,"away",minute)
+	var tactical_summaries: Array[String] = []
 	if not home_ai_event.is_empty():
 		match_state.events.append(home_ai_event)
+		tactical_summaries.append(str(home_ai_event.get("text","")))
 	if not away_ai_event.is_empty():
 		match_state.events.append(away_ai_event)
+		tactical_summaries.append(str(away_ai_event.get("text","")))
 	var home_strength: float = team_strength(match_state.home_squad,home_fatigue)+3.0+_tactic_bonus(match_state.home_tactics)
 	var away_strength: float = team_strength(match_state.away_squad,away_fatigue)+_tactic_bonus(match_state.away_tactics)
 	var chance: float = rng.randf()
@@ -70,6 +73,12 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 		event = {"minute":minute,"type":"fulltime","text":"FISCHIO FINALE. La partita è terminata."}
 	if not event.is_empty():
 		match_state.events.append(event)
+	if not tactical_summaries.is_empty():
+		var tactical_text: String = " ".join(PackedStringArray(tactical_summaries))
+		if event.is_empty():
+			event = {"minute":minute,"type":"ai_tactical_adaptation","text":tactical_text}
+		else:
+			event["text"] = str(event.get("text",""))+"  ·  "+tactical_text
 	match_state.home_possession = clampi(int(round(50.0+(home_strength-away_strength)*0.65+rng.randf_range(-6.0,6.0))),25,75)
 	match_state.rng_state = rng.state
 	if minute >= 90:
