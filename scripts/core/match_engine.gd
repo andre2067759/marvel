@@ -1,23 +1,27 @@
 extends RefCounted
 class_name MatchEngine
 
-static func team_strength(squad: Array) -> float:
+static func team_strength(squad: Array,fatigue_map: Dictionary = {}) -> float:
 	if squad.is_empty():
 		return 60.0
-	var ratings: Array[int] = []
+	var ratings: Array[float] = []
 	for player in squad:
-		ratings.append(int(player.get("overall",60)))
+		var rating: float = float(player.get("overall",60))
+		rating += (float(player.get("fitness",75))-75.0)*0.055
+		rating += (float(player.get("morale",70))-70.0)*0.025
+		rating -= float(fatigue_map.get(str(player.get("id","")),0.0))*0.20
+		ratings.append(rating)
 	ratings.sort()
-	var total: float = 0.0
 	var starters: int = mini(11,ratings.size())
+	var total: float = 0.0
 	for i in range(ratings.size()-starters,ratings.size()):
-		total += float(ratings[i])
+		total += ratings[i]
 	return total / float(starters)
 
 static func start_match(home_club: Dictionary, away_club: Dictionary, home_squad: Array, away_squad: Array, home_tactics: Dictionary, away_tactics: Dictionary, seed_value: int = 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value if seed_value != 0 else int(Time.get_unix_time_from_system())
-	return {"home":home_club.duplicate(true),"away":away_club.duplicate(true),"home_squad":home_squad,"away_squad":away_squad,"home_tactics":home_tactics.duplicate(true),"away_tactics":away_tactics.duplicate(true),"minute":0,"home_goals":0,"away_goals":0,"home_shots":0,"away_shots":0,"home_shots_on_target":0,"away_shots_on_target":0,"home_saves":0,"away_saves":0,"home_corners":0,"away_corners":0,"home_fouls":0,"away_fouls":0,"home_yellows":0,"away_yellows":0,"home_reds":0,"away_reds":0,"home_possession":50,"events":[],"finished":false,"rng_seed":rng.seed,"rng_state":rng.state}
+	return {"home":home_club.duplicate(true),"away":away_club.duplicate(true),"home_squad":home_squad,"away_squad":away_squad,"home_tactics":home_tactics.duplicate(true),"away_tactics":away_tactics.duplicate(true),"minute":0,"home_goals":0,"away_goals":0,"home_shots":0,"away_shots":0,"home_shots_on_target":0,"away_shots_on_target":0,"home_saves":0,"away_saves":0,"home_corners":0,"away_corners":0,"home_fouls":0,"away_fouls":0,"home_yellows":0,"away_yellows":0,"home_reds":0,"away_reds":0,"home_possession":50,"home_fatigue":{},"away_fatigue":{},"events":[],"finished":false,"rng_seed":rng.seed,"rng_state":rng.state}
 
 static func advance_minute(match_state: Dictionary) -> Dictionary:
 	if bool(match_state.get("finished",false)):
@@ -27,8 +31,18 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 	rng.state = int(match_state.get("rng_state",0))
 	var minute: int = int(match_state.minute)+1
 	match_state.minute = minute
-	var home_strength: float = team_strength(match_state.home_squad)+3.0+_tactic_bonus(match_state.home_tactics)
-	var away_strength: float = team_strength(match_state.away_squad)+_tactic_bonus(match_state.away_tactics)
+	var home_fatigue: Dictionary = match_state.get("home_fatigue",{})
+	var away_fatigue: Dictionary = match_state.get("away_fatigue",{})
+	for player in match_state.home_squad:
+		var home_player_id: String = str(player.get("id",""))
+		home_fatigue[home_player_id] = minf(90.0,float(home_fatigue.get(home_player_id,0.0))+0.16)
+	for player in match_state.away_squad:
+		var away_player_id: String = str(player.get("id",""))
+		away_fatigue[away_player_id] = minf(90.0,float(away_fatigue.get(away_player_id,0.0))+0.16)
+	match_state["home_fatigue"] = home_fatigue
+	match_state["away_fatigue"] = away_fatigue
+	var home_strength: float = team_strength(match_state.home_squad,home_fatigue)+3.0+_tactic_bonus(match_state.home_tactics)
+	var away_strength: float = team_strength(match_state.away_squad,away_fatigue)+_tactic_bonus(match_state.away_tactics)
 	var chance: float = rng.randf()
 	var home_probability: float = clampf(0.095+(home_strength-away_strength)*0.003,0.035,0.18)
 	var away_probability: float = clampf(0.085+(away_strength-home_strength)*0.003,0.03,0.17)
@@ -74,7 +88,10 @@ static func _resolve_shot(match_state: Dictionary,home_attacking: bool,rng: Rand
 			var scorer: Dictionary = _select_scorer(attacking_squad,rng)
 			if not scorer.is_empty():
 				scorer["goals"] = int(scorer.get("goals",0))+1
-			return {"minute":int(match_state.minute),"type":"goal","team":attack_key,"scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",attacking_club.get("name",""))),"text":"GOOOL! "+str(scorer.get("name",attacking_club.get("name","")))+" segna per "+str(attacking_club.get("name",""))+"!"}
+			var assister: Dictionary = _select_assister(attacking_squad,str(scorer.get("id","")),rng)
+			if not assister.is_empty():
+				assister["assists"] = int(assister.get("assists",0))+1
+			return {"minute":int(match_state.minute),"type":"goal","team":attack_key,"scorer_id":str(scorer.get("id","")),"scorer":str(scorer.get("name",attacking_club.get("name",""))),"assist_id":str(assister.get("id","")),"assist":str(assister.get("name","")),"text":"GOOOL! "+str(scorer.get("name",attacking_club.get("name","")))+" segna per "+str(attacking_club.get("name",""))+(" su assist di "+str(assister.get("name","")) if not assister.is_empty() else "")+"!"
 		match_state[defend_key+"_saves"] = int(match_state.get(defend_key+"_saves",0))+1
 		if rng.randf() < 0.27:
 			match_state[attack_key+"_corners"] = int(match_state.get(attack_key+"_corners",0))+1
@@ -101,6 +118,31 @@ static func _attacking_quality(squad: Array) -> float:
 	for i in range(values.size()-count,values.size()):
 		total += float(values[i])
 	return total/float(maxi(1,count))
+
+static func _select_assister(squad: Array,scorer_id: String,rng: RandomNumberGenerator) -> Dictionary:
+	var candidates: Array = []
+	var weights: Array[float] = []
+	var total_weight: float = 0.0
+	for player in squad:
+		var player_id: String = str(player.get("id",""))
+		if player_id == scorer_id:
+			continue
+		var position: String = str(player.get("position",""))
+		var attributes: Dictionary = player.get("attributes",{})
+		var weight: float = 1.0+float(attributes.get("passing",player.get("overall",60)))*0.04
+		if position in ["CC","CDC","AD","AS"]:
+			weight *= 1.45
+		candidates.append(player)
+		weights.append(weight)
+		total_weight += weight
+	if candidates.is_empty() or rng.randf() > 0.72:
+		return {}
+	var roll: float = rng.randf()*total_weight
+	for i in range(candidates.size()):
+		roll -= weights[i]
+		if roll <= 0.0:
+			return candidates[i]
+	return candidates.back()
 
 static func _keeper_quality(squad: Array) -> float:
 	for player in squad:
@@ -132,7 +174,10 @@ static func _resolve_card(match_state: Dictionary,rng: RandomNumberGenerator) ->
 		booked["red_cards"] = int(booked.get("red_cards",0))+1
 		booked["suspension_weeks"] = maxi(2,int(booked.get("suspension_weeks",0))+2)
 		match_state[team_key+"_reds"] = int(match_state.get(team_key+"_reds",0))+1
-		return {"minute":int(match_state.minute),"type":"red_card","team":team_key,"player":str(booked.get("name","")),"text":"CARTELLINO ROSSO! "+str(booked.get("name",""))+" lascia il campo: "+str(card_team.get("name",""))+" resta in dieci."}
+		var active_squad: Array = match_state.get(team_key+"_squad",[])
+		active_squad.erase(booked)
+		match_state[team_key+"_squad"] = active_squad
+		return {"minute":int(match_state.minute),"type":"red_card","team":team_key,"player_id":str(booked.get("id","")),"player":str(booked.get("name","")),"text":"CARTELLINO ROSSO! "+str(booked.get("name",""))+" lascia il campo: "+str(card_team.get("name",""))+" resta in dieci."}
 	booked["yellow_cards"] = int(booked.get("yellow_cards",0))+1
 	match_state[team_key+"_yellows"] = int(match_state.get(team_key+"_yellows",0))+1
 	var suspended: bool = int(booked.get("yellow_cards",0)) >= 5
@@ -142,7 +187,7 @@ static func _resolve_card(match_state: Dictionary,rng: RandomNumberGenerator) ->
 	var text: String = "AMMONIZIONE: "+str(booked.get("name",""))+" ("+str(card_team.get("name",""))+")."
 	if suspended:
 		text += " Scatterà una giornata di squalifica."
-	return {"minute":int(match_state.minute),"type":"yellow_card","team":team_key,"player":str(booked.get("name","")),"text":text}
+	return {"minute":int(match_state.minute),"type":"yellow_card","team":team_key,"player_id":str(booked.get("id","")),"player":str(booked.get("name","")),"text":text}
 
 static func _select_carded_player(squad: Array,rng: RandomNumberGenerator) -> Dictionary:
 	var candidates: Array = []
@@ -191,14 +236,21 @@ static func _tactic_bonus(tactics: Dictionary) -> float:
 	var bonus: float = 0.0
 	var mentality: String = str(tactics.get("mentality","Equilibrata"))
 	if mentality == "Offensiva":
-		bonus += 2.0
+		bonus += 1.7
 	elif mentality == "Difensiva":
-		bonus -= 1.0
+		bonus -= 0.9
 	var style: String = str(tactics.get("style","Possesso"))
-	if style == "Pressing alto":
-		bonus += 1.0
-	elif style == "Contropiede":
-		bonus += 0.5
+	match style:
+		"Pressing alto":
+			bonus += 1.1
+		"Contropiede":
+			bonus += 0.65
+		"Ampiezza":
+			bonus += 0.45
+		"Transizioni rapide":
+			bonus += 0.8
+		"Possesso":
+			bonus += 0.35
 	return bonus
 
 static func _neutral_comment(rng: RandomNumberGenerator) -> String:
