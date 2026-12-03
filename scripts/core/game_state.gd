@@ -847,6 +847,21 @@ func _start_new_season() -> void:
 	paired_league_id = str(LEAGUE_PAIRS.get(league_id,""))
 	paired_clubs = _clubs_for_league(paired_league_id)
 	squad = squads_by_club[str(club.id)]
+	var current_captain_id: String = str(dressing_room.get("captain_id",""))
+	var captain_still_registered: bool = false
+	for squad_player in squad:
+		if str(squad_player.get("id","")) == current_captain_id:
+			captain_still_registered = true
+			break
+	if not captain_still_registered and not squad.is_empty():
+		var leadership_defaults: Dictionary = DressingRoom.create_state(squad)
+		dressing_room["captain_id"] = str(leadership_defaults.get("captain_id",""))
+		var new_captain_name: String = "un nuovo leader"
+		for squad_player in squad:
+			if str(squad_player.get("id","")) == str(dressing_room.get("captain_id","")):
+				new_captain_name = str(squad_player.get("name","un nuovo leader"))
+				break
+		_add_message("Nuovo capitano",new_captain_name+" assume la fascia dopo i cambiamenti della rosa.")
 	fixtures = CompetitionManager.build_round_robin(_club_ids())
 	standings = CompetitionManager.empty_table(clubs)
 	var paired_ids: Array = []
