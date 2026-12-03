@@ -519,6 +519,27 @@ func _run() -> void:
 	if not _check(not str(playoff.get("winner","")).is_empty() and playoff.get("matches",[]).size() == 3,"Promotion playoff bracket did not resolve a winner"): return
 	if not _check(playoff.get("participants",[]).size() == 4,"Promotion playoff did not include positions 3 to 6"): return
 	print("[QA] New opponent AI, dressing room, transfer negotiation and playoff systems passed.")
+	print("[QA] Adaptive in-match opponent decision and manager immunity...")
+	var tactical_probe: Dictionary = MatchEngine.start_match({"id":"qa_user","name":"User","rating":70},{"id":"qa_cpu","name":"CPU","rating":72},state._starting_players(),state._best_eleven(state.squads_by_club.get("milan",[])),{"formation":"4-3-3","mentality":"Equilibrata","style":"Possesso"},{"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"},98765)
+	tactical_probe["user_club_id"] = "qa_user"
+	tactical_probe["home_goals"] = 1
+	var user_tactics_before: Dictionary = tactical_probe.home_tactics.duplicate(true)
+	var ai_change: Dictionary = MatchEngine._adapt_cpu_tactics(tactical_probe,"away",60)
+	if not _check(str(ai_change.get("type","")) == "ai_tactical_adaptation","CPU opponent did not adapt its tactics when trailing"): return
+	if not _check(str(tactical_probe.away_tactics.get("mentality","")) == "Offensiva" and str(tactical_probe.away_tactics.get("style","")) == "Pressing alto","Trailing CPU did not switch to attacking tactics"): return
+	if not _check(tactical_probe.home_tactics == user_tactics_before,"Opponent AI modified the human manager tactical instructions"): return
+	if not _check(MatchEngine._tactic_bonus({"chemistry":90,"cohesion":90}) > MatchEngine._tactic_bonus({"chemistry":50,"cohesion":50}),"Dressing-room chemistry does not affect match strength"): return
+	print("[QA] Captain appointment and squad role promises...")
+	var captain_candidate: Dictionary = state.squad[0]
+	var captain_change: Dictionary = state.appoint_captain(str(captain_candidate.get("id","")))
+	if not _check(str(captain_change.get("status","")) == "Capitano nominato" and str(state.dressing_room.get("captain_id","")) == str(captain_candidate.get("id","")),"Captain appointment did not update squad leadership"): return
+	var role_change: Dictionary = state.set_player_squad_role(str(captain_candidate.get("id","")),"Fondamentale")
+	if not _check(str(role_change.get("status","")) == "Ruolo aggiornato" and str(captain_candidate.get("role","")) == "Fondamentale","Squad role promise did not update player role"): return
+	var leadership_snapshot: Dictionary = state.save_dict()
+	var leadership_restore := GameState.new()
+	if not _check(leadership_restore.load_dict(leadership_snapshot) and str(leadership_restore.dressing_room.get("captain_id","")) == str(captain_candidate.get("id","")),"Captain appointment was not saved"): return
+	if not _check(str(leadership_restore.squad[0].get("role","")) == "Fondamentale","Squad role promise was not saved"): return
+	print("[QA] Adaptive match AI, captaincy, role promises and chemistry passed.")
 	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, 3D formations, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
