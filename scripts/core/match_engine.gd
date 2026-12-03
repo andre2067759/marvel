@@ -63,7 +63,7 @@ static func advance_minute(match_state: Dictionary) -> Dictionary:
 	elif chance > 0.93:
 		event = _resolve_card(match_state,rng)
 	elif chance > 0.78:
-		event = {"minute":minute,"type":"moment","text":_neutral_comment(rng)}
+		event = {"minute":minute,"type":"moment","text":_tactical_comment(match_state,rng)}
 	if minute == 45:
 		event = {"minute":minute,"type":"break","text":"INTERVALLO. Le squadre rientrano negli spogliatoi."}
 	if minute == 90:
@@ -312,6 +312,20 @@ static func _adapt_cpu_tactics(match_state: Dictionary,team_key: String,minute: 
 	match_state[team_key+"_tactics"] = tactics
 	return {"minute":minute,"type":"ai_tactical_adaptation","team":team_key,"old_formation":old_formation,"new_formation":str(tactics.get("formation",old_formation)),"old_mentality":old_mentality,"new_mentality":str(tactics.get("mentality",old_mentality)),"old_style":old_style,"new_style":str(tactics.get("style",old_style)),"text":"LETTURA TATTICA AVVERSARIA: "+explanation}
 
-static func _neutral_comment(rng: RandomNumberGenerator) -> String:
-	var comments: Array[String] = ["Grande recupero a centrocampo, il pubblico si accende.","Fase di studio: le squadre cercano spazi tra le linee.","Cross dalla fascia, la difesa allontana di testa.","Contrasto duro ma regolare. Si continua a giocare.","Bellissima combinazione nello stretto, manca l'ultimo passaggio.","La pressione aumenta: entrambe le panchine sono in piedi."]
+static func _tactical_comment(match_state: Dictionary,rng: RandomNumberGenerator) -> String:
+	var team_key: String = "home" if rng.randf() < float(match_state.get("home_possession",50))/100.0 else "away"
+	var club: Dictionary = match_state.get(team_key,{})
+	var club_name: String = str(club.get("name","La squadra"))
+	var tactics: Dictionary = match_state.get(team_key+"_tactics",{})
+	var style: String = str(tactics.get("style","Possesso"))
+	var comments: Array[String] = []
+	match style:
+		"Pressing alto":
+			comments = [club_name+" aggredisce subito il portatore e riconquista palla nella meta campo avversaria.","La pressione di "+club_name+" costringe la difesa a un rinvio impreciso.",club_name+" accorcia le distanze e chiude le linee di passaggio."]
+		"Contropiede","Transizioni rapide":
+			comments = [club_name+" riparte con pochi tocchi e attacca lo spazio alle spalle della difesa.","Transizione veloce di "+club_name+": la squadra avversaria deve rincorrere.",club_name+" ribalta il fronte e prova a sorprendere la retroguardia."]
+		"Ampiezza":
+			comments = [club_name+" allarga il gioco sulle corsie e cerca il cross.","Cambio di campo preciso: "+club_name+" prova a creare superiorita laterale.","Gli esterni di "+club_name+" attaccano la profondita."]
+		_:
+			comments = [club_name+" mantiene il possesso e cerca un varco tra le linee.","Grande recupero a centrocampo, il pubblico si accende.","Fase di studio: le squadre cercano spazi tra le linee.","Bellissima combinazione nello stretto, manca il passaggio finale."]
 	return comments[rng.randi_range(0,comments.size()-1)]
