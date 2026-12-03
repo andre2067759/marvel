@@ -794,7 +794,6 @@ func _adapt_3d_opponents() -> void:
 		var team_club: Dictionary = match_data.get(team_key,{})
 		if str(team_club.get("id","")) == user_club_id:
 			continue
-		var other_key: String = "away" if team_key == "home" else "home"
 		var own_goals: int = home_score if team_key == "home" else away_score
 		var rival_goals: int = away_score if team_key == "home" else home_score
 		var tactics: Dictionary = match_data.get(team_key+"_tactics",{}).duplicate(true)
@@ -850,7 +849,24 @@ func _ai_play_ball(player_index: int) -> void:
 	var actor: Node3D = players[player_index].node
 	var distance_to_goal: float = absf((PITCH_LENGTH*0.5*attack_direction)-actor.position.x)
 	var can_shoot: bool = distance_to_goal < 27.0 and absf(actor.position.z) < 22.0
-	var shoot: bool = can_shoot and _rng.randf() < 0.55
+	var tactics: Dictionary = match_data.get(team+"_tactics",{})
+	var style: String = str(tactics.get("style","Possesso"))
+	var mentality: String = str(tactics.get("mentality","Equilibrata"))
+	var player_data: Dictionary = players[player_index].get("data",{})
+	var attributes: Dictionary = player_data.get("attributes",{})
+	var shooting: float = float(attributes.get("shooting",player_data.get("overall",60)))
+	var shot_probability: float = 0.52+(shooting-70.0)*0.004
+	if mentality == "Offensiva":
+		shot_probability += 0.16
+	elif mentality == "Difensiva":
+		shot_probability -= 0.16
+	if style == "Contropiede":
+		shot_probability += 0.12
+	elif style == "Possesso":
+		shot_probability -= 0.08
+	elif style == "Ampiezza" and absf(actor.position.z) > 12.0:
+		shot_probability += 0.08
+	var shoot: bool = can_shoot and _rng.randf() < clampf(shot_probability,0.18,0.86)
 	if shoot:
 		_kick_ball(team,true,player_index)
 	else:
