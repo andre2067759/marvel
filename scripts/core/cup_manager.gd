@@ -37,10 +37,11 @@ static func simulate_next_round(cup: Dictionary,clubs_by_id: Dictionary,squads_b
 		var away_club: Dictionary = clubs_by_id.get(away_id,{"id":away_id,"name":away_id,"rating":65})
 		var home_squad: Array = _best_eleven(squads_by_id.get(home_id,[]))
 		var away_squad: Array = _best_eleven(squads_by_id.get(away_id,[]))
+		var home_reference: Dictionary = {"mentality":"Equilibrata","style":"Contropiede"}
+		var home_tactics: Dictionary = OpponentAI.prepare(home_club,home_squad,home_reference,true,0,rng)
+		var away_tactics: Dictionary = OpponentAI.prepare(away_club,away_squad,home_tactics,false,0,rng)
 		var match_state: Dictionary = MatchEngine.start_match(
-			home_club,away_club,home_squad,away_squad,
-			{"mentality":"Equilibrata","style":"Possesso"},
-			{"mentality":"Equilibrata","style":"Possesso"},rng.randi()
+			home_club,away_club,home_squad,away_squad,home_tactics,away_tactics,rng.randi()
 		)
 		while not bool(match_state.finished):
 			MatchEngine.advance_minute(match_state)
