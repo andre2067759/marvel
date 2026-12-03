@@ -24,6 +24,7 @@ var cups: Dictionary = {}
 var fixtures: Array = []
 var standings: Array = []
 var transfer_targets: Array = []
+var scouting_watchlist: Array = []
 var academy_candidates: Array = []
 var inbox: Array = []
 var budget: int = 0
@@ -97,6 +98,7 @@ func start_career(new_manager_name: String, selected_club_id: String) -> void:
 	paired_fixtures = CompetitionManager.build_round_robin(paired_ids)
 	paired_standings = CompetitionManager.empty_table(paired_clubs)
 	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
+	scouting_watchlist.clear()
 	inbox = [
 		{"title":"Benvenuto al club","body":"La dirigenza ti affida la guida tecnica. Costruisci una squadra vincente.","date":"01/07/2026","read":false},
 		{"title":"Obiettivi stagionali","body":"Raggiungi gli obiettivi concordati e gestisci il budget con attenzione.","date":"01/07/2026","read":false}
@@ -792,6 +794,7 @@ func _start_new_season() -> void:
 	paired_standings = CompetitionManager.empty_table(paired_clubs)
 	_build_cups()
 	transfer_targets = TransferMarket.generate_targets(squads_by_club,str(club.id),rng,72)
+	_prune_scouting_watchlist()
 	_add_message("Nuova stagione","La stagione "+previous+" è terminata. È iniziata "+season+". Rose, classifiche e calendari sono stati aggiornati con promozioni, retrocessioni, ritiri e crescita dei giovani.")
 
 func _finish_user_match() -> void:
@@ -872,6 +875,35 @@ func _finish_user_match() -> void:
 			player["fitness"] = mini(100,int(player.get("fitness",80))+rng.randi_range(1,4))
 			player["morale"] = clampi(int(player.get("morale",65))+1,35,100)
 
+func is_scouting_player(player_id: String) -> bool:
+	return scouting_watchlist.has(player_id)
+
+func toggle_scouting_watch(player_id: String) -> Dictionary:
+	var available: bool = false
+	for player in transfer_targets:
+		if str(player.get("id","")) == player_id:
+			available = true
+			break
+	if not available:
+		return {"status":"Giocatore non disponibile","message":"Questo calciatore non è più presente nel mercato."}
+	if scouting_watchlist.has(player_id):
+		scouting_watchlist.erase(player_id)
+		_add_message("Osservazione rimossa","Un calciatore è stato rimosso dalla lista degli osservati.")
+		return {"status":"Rimosso","message":"Calciatore rimosso dalla lista degli osservati."}
+	if scouting_watchlist.size() >= 24:
+		return {"status":"Lista piena","message":"Puoi seguire al massimo 24 calciatori contemporaneamente."}
+	scouting_watchlist.append(player_id)
+	_add_message("Nuovo obiettivo osservato","Un calciatore è stato aggiunto alla tua lista degli osservati.")
+	return {"status":"Osservato","message":"Calciatore aggiunto alla lista degli osservati."}
+
+func _prune_scouting_watchlist() -> void:
+	var available_ids: Array[String] = []
+	for player in transfer_targets:
+		available_ids.append(str(player.get("id","")))
+	for index in range(scouting_watchlist.size()-1,-1,-1):
+		if not available_ids.has(str(scouting_watchlist[index])):
+			scouting_watchlist.remove_at(index)
+
 func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dictionary:
 	for i in range(transfer_targets.size()):
 		var player: Dictionary = transfer_targets[i]
@@ -915,6 +947,7 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 			wage_bill += weekly_wage
 			_refresh_financial_projection()
 			transfer_targets.remove_at(i)
+			scouting_watchlist.erase(player_id)
 			_add_message("Nuovo acquisto",str(signed.get("name","Il giocatore"))+" ha firmato per il club.")
 			negotiation["status"] = "Trasferimento concluso"
 			negotiation["message"] = str(signed.get("name","Il giocatore"))+" è ufficialmente un nuovo calciatore del club."
@@ -1069,7 +1102,7 @@ func save_dict() -> Dictionary:
 		"stadium_capacity":stadium_capacity,"ticket_price":ticket_price,"season_objective":season_objective,
 		"formation":formation,
 		"mentality":mentality,"play_style":play_style,"training_focus":training_focus,
-		"transfer_targets":transfer_targets,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
+		"transfer_targets":transfer_targets,"scouting_watchlist":scouting_watchlist,"academy_candidates":academy_candidates,"inbox":inbox,"history":history,
 		"current_match":current_match,"last_result":last_result
 	}
 
@@ -1123,6 +1156,8 @@ func load_dict(data: Dictionary) -> bool:
 	play_style = str(data.get("play_style","Possesso"))
 	training_focus = str(data.get("training_focus","Equilibrato"))
 	transfer_targets = data.get("transfer_targets",[])
+	scouting_watchlist = data.get("scouting_watchlist",[])
+	_prune_scouting_watchlist()
 	academy_candidates = data.get("academy_candidates",[])
 	inbox = data.get("inbox",[])
 	history = data.get("history",[])
