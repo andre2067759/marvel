@@ -32,10 +32,13 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 		if is_starter:
 			starter_count += 1
 			morale += 1
-		elif str(player.get("role","")) in ["Fondamentale","Importante"] and int(player.get("appearances",0)) < 3:
-			morale -= 4
-		elif str(player.get("role","")) == "Promessa" and int(player.get("age",25)) < 22 and not is_starter:
-			morale -= 1
+			player["consecutive_bench_matches"] = 0
+		else:
+			player["consecutive_bench_matches"] = int(player.get("consecutive_bench_matches",0))+1
+			if str(player.get("role","")) in ["Fondamentale","Importante"] and int(player.get("consecutive_bench_matches",0)) >= 2:
+				morale -= 4
+			elif str(player.get("role","")) == "Promessa" and int(player.get("age",25)) < 22:
+				morale -= 1
 		if wins > 0: morale += 3
 		elif losses > 0: morale -= 3
 		match str(player.get("personality","Professionista")):
