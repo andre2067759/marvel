@@ -420,8 +420,22 @@ func _run() -> void:
 		if not _check(away_entry.get("base",Vector3.ZERO).is_equal_approx(expected_position),"3D CPU tactical formation did not mirror the away team"):
 			match_world.free()
 			return
+	match_world.match_data = {
+		"home":{"id":"qa_cpu","name":"CPU","rating":80},
+		"away":{"id":"qa_user","name":"User","rating":70},
+		"home_tactics":{"formation":"4-2-3-1","mentality":"Equilibrata","style":"Possesso"},
+		"away_tactics":{"formation":"4-3-3","mentality":"Equilibrata","style":"Possesso"}
+	}
+	match_world.user_club_id = "qa_user"
+	match_world.home_score = 0
+	match_world.away_score = 1
+	match_world.match_clock = 60.0
+	match_world._adapt_3d_opponents()
+	if not _check(str(match_world.match_data.home_tactics.get("formation","")) == "4-3-3" and str(match_world.match_data.home_tactics.get("mentality","")) == "Offensiva","Playable 3D CPU did not adapt its formation while trailing"):
+		match_world.free()
+		return
 	match_world.free()
-	print("[QA] 3D formation placement passed.")
+	print("[QA] 3D formation placement and live CPU tactical adaptation passed.")
 	print("[QA] Automatic promotion and relegation in both career tiers...")
 	_seed_promotion_tables(state.standings,state.paired_standings,str(state.club.get("id","")))
 	var expected_promoted: Array = state._sorted_table_rows(state.paired_standings).slice(0,2)
@@ -441,6 +455,10 @@ func _run() -> void:
 		return
 	var stored_playoff_winner: String = str(state.last_playoff.get("winner",""))
 	if not _check(str(state._world_club_by_id(stored_playoff_winner).get("league_id","")) == "ITA","Playoff winner was not promoted to the top division"):
+		return
+	var playoff_save: Dictionary = state.save_dict()
+	var playoff_restore := GameState.new()
+	if not _check(playoff_restore.load_dict(playoff_save) and str(playoff_restore.last_playoff.get("winner","")) == stored_playoff_winner,"Playoff bracket and winner were not preserved in the career save"):
 		return
 	var lower_league_clubs: Array = FootballDatabase.clubs_for_league("ITA2")
 	if not _check(not lower_league_clubs.is_empty(),"No base Serie B clubs were available for the promotion scenario"):
