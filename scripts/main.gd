@@ -940,6 +940,7 @@ func _set_selected_squad_role(player_id: String,new_role: String) -> void:
 	_show_tab("Spogliatoio")
 func _team_talk(tone: String) -> void:
 	var result: Dictionary = game.give_team_talk(tone)
+	SaveManager.save_game(game.save_dict())
 	_show_toast(str(result.get("status","Spogliatoio"))+" · "+str(result.get("message","")))
 	_show_tab("Spogliatoio")
 func _show_statistics() -> void:
