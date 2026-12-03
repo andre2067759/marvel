@@ -10,6 +10,7 @@ var ball_node: Node3D
 var ball_velocity: Vector3 = Vector3.ZERO
 var ball_holder_index: int = -1
 var ai_decision_cooldown: float = 0.0
+var ai_tactical_checkpoints: Array[int] = []
 var camera_node: Camera3D
 var home_score: int = 0
 var away_score: int = 0
@@ -74,6 +75,7 @@ func _process(delta: float) -> void:
 			hud_hint.text = controls_hint
 		return
 	match_clock += delta
+	_adapt_3d_opponents()
 	if goal_banner_timer > 0.0 and goal_banner != null:
 		goal_banner_timer = maxf(0.0,goal_banner_timer-delta)
 		goal_banner.modulate.a = minf(1.0,goal_banner_timer/0.55) if goal_banner_timer < 0.55 else 1.0
@@ -782,6 +784,63 @@ func _trigger_goal_cinematic(side: float) -> void:
 		goal_banner_timer = 2.4
 	if hud_hint != null:
 		hud_hint.text = "⚽  GOOOOOL!  ·  LO STADIO ESPLODE  ·  RIPRESA CINEMATOGRAFICA"
+
+func _adapt_3d_opponents() -> void:
+	var minute: int = int(floor(match_clock))
+	if not [30,45,60,75].has(minute) or ai_tactical_checkpoints.has(minute):
+		return
+	ai_tactical_checkpoints.append(minute)
+	for team_key in ["home","away"]:
+		var team_club: Dictionary = match_data.get(team_key,{})
+		if str(team_club.get("id","")) == user_club_id:
+			continue
+		var other_key: String = "away" if team_key == "home" else "home"
+		var own_goals: int = home_score if team_key == "home" else away_score
+		var rival_goals: int = away_score if team_key == "home" else home_score
+		var tactics: Dictionary = match_data.get(team_key+"_tactics",{}).duplicate(true)
+		var old_formation: String = str(tactics.get("formation","4-2-3-1"))
+		var old_mentality: String = str(tactics.get("mentality","Equilibrata"))
+		var old_style: String = str(tactics.get("style","Possesso"))
+		var tactical_message: String = ""
+		if own_goals < rival_goals and minute >= 45:
+			tactics["formation"] = "4-3-3"
+			tactics["mentality"] = "Offensiva"
+			tactics["style"] = "Pressing alto"
+			tactical_message = str(team_club.get("name","L'avversario"))+" passa al 4-3-3 e al pressing alto per recuperare."
+		elif own_goals > rival_goals and minute >= 60:
+			tactics["formation"] = "4-1-4-1"
+			tactics["mentality"] = "Difensiva"
+			tactics["style"] = "Contropiede"
+			tactical_message = str(team_club.get("name","L'avversario"))+" si compatta e cerca ripartenze."
+		elif own_goals == rival_goals and minute >= 60 and int(team_club.get("rating",65)) >= 78:
+			tactics["formation"] = "3-4-3"
+			tactics["mentality"] = "Offensiva"
+			tactics["style"] = "Ampiezza"
+			tactical_message = str(team_club.get("name","L'avversario"))+" aumenta la spinta sulle fasce."
+		if tactical_message.is_empty():
+			continue
+		if old_formation == str(tactics.get("formation","")) and old_mentality == str(tactics.get("mentality","")) and old_style == str(tactics.get("style","")):
+			continue
+		match_data[team_key+"_tactics"] = tactics
+		_apply_3d_formation(team_key,str(tactics.get("formation","4-2-3-1")))
+		if hud_hint != null:
+			hud_hint.text = "CAMBIO TATTICO  ·  "+tactical_message
+
+func _apply_3d_formation(team_key: String,formation: String) -> void:
+	var positions: Array[Vector3] = _formation_positions(formation)
+	for slot in range(11):
+		var player_index: int = slot*2 if team_key == "home" else slot*2+1
+		if player_index >= players.size():
+			continue
+		var entry: Dictionary = players[player_index]
+		var new_position: Vector3 = positions[slot]
+		if team_key == "away":
+			new_position = Vector3(-new_position.x,0,-new_position.z)
+		entry["base"] = new_position
+		var actor: Node3D = entry.get("node")
+		if actor != null:
+			actor.position = actor.position.lerp(new_position,0.35)
+		players[player_index] = entry
 
 func _ai_play_ball(player_index: int) -> void:
 	if player_index < 0 or player_index >= players.size():
