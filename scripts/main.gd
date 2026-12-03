@@ -545,6 +545,8 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	var has_session: bool = game.transfer_sessions.has(player_id)
 	if has_session:
 		var session: Dictionary = game.transfer_sessions[player_id]
+		offer.value = int(session.get("asking_price",offer.value))
+		wage.value = int(session.get("weekly_wage",wage.value))
 		var stage_text: String = "CLUB VENDITORE" if str(session.get("stage","")) == "club" else "TRATTATIVA CON IL CALCIATORE"
 		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
 		body.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected)),true))
