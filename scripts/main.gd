@@ -1613,7 +1613,7 @@ func _player_card(player: Dictionary) -> PanelContainer:
 	var club_meta := _label("#"+str(player.get("number",0))+"  ·  "+str(player.get("age",0))+" ANNI  ·  POT "+str(player.get("potential",0)),9,MUTED)
 	club_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(club_meta)
-	var attr := player.get("attributes",{})
+	var attr: Dictionary = player.get("attributes",{})
 	var stat_line := HBoxContainer.new()
 	stat_line.alignment = BoxContainer.ALIGNMENT_CENTER
 	stat_line.add_theme_constant_override("separation",9)
