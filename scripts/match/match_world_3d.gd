@@ -18,6 +18,8 @@ var match_finished: bool = false
 var user_club_id: String = ""
 var hud_score: Label
 var hud_hint: Label
+var goal_banner: Label
+var goal_banner_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var cinematic_timer: float = 0.0
 var cinematic_side: float = 0.0
@@ -60,6 +62,12 @@ func _process(delta: float) -> void:
 			hud_hint.text = controls_hint
 		return
 	match_clock += delta
+	if goal_banner_timer > 0.0 and goal_banner != null:
+		goal_banner_timer = maxf(0.0,goal_banner_timer-delta)
+		goal_banner.modulate.a = minf(1.0,goal_banner_timer/0.55) if goal_banner_timer < 0.55 else 1.0
+		if goal_banner_timer <= 0.0:
+			goal_banner.visible = false
+
 	if cinematic_timer > 0.0:
 		cinematic_timer = maxf(0.0,cinematic_timer-delta)
 		if camera_node != null:
@@ -567,6 +575,23 @@ func _build_stadium_hud() -> void:
 	hud_score.add_theme_font_size_override("font_size",24)
 	hud_score.add_theme_color_override("font_color",Color("#FFFFFF"))
 	score_panel.add_child(hud_score)
+	goal_banner = Label.new()
+	goal_banner.anchor_left = 0.5
+	goal_banner.anchor_right = 0.5
+	goal_banner.anchor_top = 0.0
+	goal_banner.anchor_bottom = 0.0
+	goal_banner.offset_left = -470
+	goal_banner.offset_right = 470
+	goal_banner.offset_top = 104
+	goal_banner.offset_bottom = 176
+	goal_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	goal_banner.add_theme_font_size_override("font_size",38)
+	goal_banner.add_theme_color_override("font_color",Color("#F0C36A"))
+	goal_banner.add_theme_color_override("font_outline_color",Color("#09131E"))
+	goal_banner.add_theme_constant_override("outline_size",7)
+	goal_banner.visible = false
+	root.add_child(goal_banner)
 	var hint_panel := PanelContainer.new()
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
@@ -714,6 +739,13 @@ func _trigger_goal_cinematic(side: float) -> void:
 	if camera_node != null:
 		camera_node.fov = 40.0
 		camera_node.position.x = clampf(ball_node.position.x*0.24,-11.0,11.0)
+	if goal_banner != null:
+		var scoring_club: Dictionary = match_data.get("home",{}) if side > 0.0 else match_data.get("away",{})
+		goal_banner.text = "GOOOOOOL!  "+str(scoring_club.get("name","RETE")).to_upper()
+		goal_banner.visible = true
+		goal_banner.modulate.a = 1.0
+		goal_banner.scale = Vector2(1.0,1.0)
+		goal_banner_timer = 2.4
 	if hud_hint != null:
 		hud_hint.text = "⚽  GOOOOOL!  ·  LO STADIO ESPLODE  ·  RIPRESA CINEMATOGRAFICA"
 
