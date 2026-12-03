@@ -518,7 +518,7 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	var player_id: String = str(player.get("id",""))
 	var is_watched: bool = game.is_scouting_player(player_id)
 	var seller: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
-	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,178))
+	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,245))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body: VBoxContainer = card.get_child(0)
 	body.add_child(_label(str(seller.get("name","Club"))+"  ·  "+str(player.get("age",0))+" anni  ·  "+str(player.get("country","")),10,MUTED))
@@ -540,33 +540,60 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	controls.add_child(wage)
 	var role := _option(["Fondamentale","Importante","Promessa","Turnover","Sporadico"],"Importante")
 	role.custom_minimum_size.x = 145
+	var contract_years := SpinBox.new()
+	contract_years.min_value = 1
+	contract_years.max_value = 5
+	contract_years.value = 3
+	contract_years.step = 1
+	contract_years.custom_minimum_size.x = 78
+	var signing_bonus := SpinBox.new()
+	signing_bonus.min_value = 0
+	signing_bonus.max_value = minf(5000000.0,float(game.budget))
+	signing_bonus.step = 25000
+	signing_bonus.custom_minimum_size.x = 105
+	var appearance_bonus := SpinBox.new()
+	appearance_bonus.min_value = 0
+	appearance_bonus.max_value = 100000
+	appearance_bonus.step = 1000
+	appearance_bonus.custom_minimum_size.x = 90
+	var terms_row := HBoxContainer.new()
+	terms_row.add_child(_field_label("ANNI",contract_years))
+	terms_row.add_child(_field_label("BONUS FIRMA",signing_bonus))
+	terms_row.add_child(_field_label("BONUS PRESENZA",appearance_bonus))
 	body.add_child(controls)
 	body.add_child(_field_label("RUOLO PROMESSO",role))
+	body.add_child(terms_row)
 	var has_session: bool = game.transfer_sessions.has(player_id)
 	if has_session:
 		var session: Dictionary = game.transfer_sessions[player_id]
 		offer.value = int(session.get("asking_price",offer.value))
 		wage.value = int(session.get("weekly_wage",wage.value))
+		contract_years.value = int(session.get("contract_years",3))
+		signing_bonus.value = int(session.get("signing_bonus",0))
+		appearance_bonus.value = int(session.get("appearance_bonus",0))
+		for role_index in range(role.item_count):
+			if role.get_item_text(role_index) == str(session.get("role","Importante")):
+				role.select(role_index)
 		var stage_text: String = "CLUB VENDITORE" if str(session.get("stage","")) == "club" else "TRATTATIVA CON IL CALCIATORE"
 		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
-		body.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected)),true))
+		body.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
 	else:
-		body.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected)),true))
+		body.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
 	var watch_button := _button("★ OSSERVATO" if is_watched else "OSSERVA",func(): _toggle_scouting_target(player_id),false)
 	watch_button.custom_minimum_size.x = 140
 	body.add_child(watch_button)
 	return card
 
-func _start_negotiation(player_id: String,offer: int,wage: int,role: String) -> void:
-	var result: Dictionary = game.start_transfer_negotiation(player_id,offer,wage,role)
+func _start_negotiation(player_id: String,offer: int,wage: int,role: String,years: int,signing_bonus: int,appearance_bonus: int) -> void:
+	var result: Dictionary = game.start_transfer_negotiation(player_id,offer,wage,role,years,signing_bonus,appearance_bonus)
 	SaveManager.save_game(game.save_dict())
 	_show_toast(str(result.get("status","Trattativa"))+" · "+str(result.get("message","")))
 	_show_tab("Mercato")
 
-func _respond_negotiation(player_id: String,offer: int,wage: int,role: String) -> void:
+func _respond_negotiation(player_id: String,offer: int,wage: int,role: String,years: int,signing_bonus: int,appearance_bonus: int) -> void:
 	var session: Dictionary = game.transfer_sessions.get(player_id,{})
 	var is_club_stage: bool = str(session.get("stage","")) == "club"
-	var result: Dictionary = game.respond_transfer_negotiation(player_id,true,wage,role,offer if is_club_stage else -1)
+	var result: Dictionary = game.respond_transfer_negotiation(player_id,true,wage,role,offer if is_club_stage else -1,years,signing_bonus,appearance_bonus)
 	SaveManager.save_game(game.save_dict())
 	_show_toast(str(result.get("status","Trattativa"))+" · "+str(result.get("message","")))
 	_show_tab("Mercato")
