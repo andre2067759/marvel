@@ -1021,12 +1021,12 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 	if player.is_empty():
 		transfer_sessions.erase(player_id)
 		return {"status":"Giocatore non disponibile","message":"Il calciatore non è più disponibile."}
+	if revised_offer >= 0:
+		session["club_offer"] = revised_offer
 	if str(session.get("stage","")) == "club":
 		var club_response: Dictionary = TransferNegotiations.club_response(session,player,rng)
 		transfer_sessions[player_id] = club_response.get("session",session)
 		return club_response
-	if revised_offer >= 0:
-		session["club_offer"] = revised_offer
 	if weekly_wage >= 0:
 		session["weekly_wage"] = weekly_wage
 	if not role.is_empty():
