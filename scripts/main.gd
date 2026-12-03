@@ -432,44 +432,124 @@ func _replace_tactical_starter(player_id: String) -> void:
 		_show_toast(response)
 
 func _show_market() -> void:
-	content_box.add_child(_section_title("CALCIOMERCATO","Scouting, valutazioni e negoziazioni"))
+	content_box.add_child(_section_title("CALCIOMERCATO E SCOUTING","Ricerca, trattative e giocatori seguiti dagli osservatori"))
 	var top := HBoxContainer.new()
 	top.add_child(_stat_card("BUDGET TRASFERIMENTI",_money(game.budget),"Disponibilità residua",ACCENT))
 	top.add_child(_stat_card("MONTE INGAGGI",_money(game.wage_bill),"Costo settimanale",GOLD))
+	top.add_child(_stat_card("OSSERVATI",str(game.scouting_watchlist.size())+"/24","Obiettivi monitorati",Color("#91B9FF")))
 	content_box.add_child(top)
-	var target_grid := GridContainer.new()
-	target_grid.columns = 2
-	target_grid.add_theme_constant_override("h_separation",12)
-	target_grid.add_theme_constant_override("v_separation",12)
-	var candidates: Array = game.transfer_targets.duplicate()
-	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.overall)>int(b.overall))
-	for player in candidates:
-		var card := _panel(str(player.name)+"  ·  "+str(player.position),Vector2(420,142))
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var body: VBoxContainer = card.get_child(0)
-		var club_data: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
-		body.add_child(_label(str(club_data.get("name","Club"))+"  ·  "+str(player.age)+" anni  ·  POT "+str(player.potential),10,MUTED))
-		body.add_child(_label("GEN "+str(player.overall)+"     VALORE "+_money(int(player.value))+"     RICHIESTA "+_money(int(player.asking_price)),12,TEXT,true))
-		var controls := HBoxContainer.new()
-		var offer := SpinBox.new()
-		offer.min_value = 0
-		offer.max_value = maxf(100000.0,float(game.budget)*2.0)
-		offer.step = 50000
-		offer.value = int(player.asking_price)
-		offer.custom_minimum_size.x = 140
-		controls.add_child(offer)
-		var wage := SpinBox.new()
-		wage.min_value = 1000
-		wage.max_value = 1000000
-		wage.step = 1000
-		wage.value = int(player.wage)
-		wage.custom_minimum_size.x = 130
-		controls.add_child(wage)
-		var player_id: String = str(player.id)
-		controls.add_child(_button("OFFRI",func(): _make_offer(player_id,int(offer.value),int(wage.value)),true))
-		body.add_child(controls)
-		target_grid.add_child(card)
-	content_box.add_child(target_grid)
+	var filter_panel := _panel("RICERCA E FILTRI",Vector2(760,116))
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation",10)
+	var position_filter := _option(["Tutti","Portieri","Difensori","Centrocampisti","Attaccanti"],"Tutti")
+	position_filter.custom_minimum_size.x = 165
+	filter_row.add_child(_field_label("REPARTO",position_filter))
+	var search := LineEdit.new()
+	search.placeholder_text = "Cerca calciatore, club o nazionalità..."
+	search.custom_minimum_size = Vector2(280,42)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	filter_row.add_child(_field_label("CERCA",search))
+	var sort_filter := _option(["Valutazione","Potenziale","Prezzo crescente","Età"],"Valutazione")
+	sort_filter.custom_minimum_size.x = 170
+	filter_row.add_child(_field_label("ORDINA PER",sort_filter))
+	var only_watched := CheckBox.new()
+	only_watched.text = "Solo osservati"
+	only_watched.add_theme_color_override("font_color",TEXT)
+	filter_row.add_child(only_watched)
+	filter_panel.get_child(0).add_child(filter_row)
+	content_box.add_child(filter_panel)
+	var count_label := _label("",10,MUTED,true)
+	content_box.add_child(count_label)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.add_child(grid)
+	var refresh := func() -> void:
+		for child in grid.get_children():
+			grid.remove_child(child)
+			child.queue_free()
+		var filtered: Array = []
+		var normalized_query: String = search.text.strip_edges().to_lower()
+		var selected_position: String = position_filter.get_item_text(position_filter.selected)
+		for player in game.transfer_targets:
+			if selected_position != "Tutti" and FootballDatabase.position_group(str(player.get("position",""))) != selected_position:
+				continue
+			if only_watched.button_pressed and not game.is_scouting_player(str(player.get("id",""))):
+				continue
+			if not normalized_query.is_empty():
+				var seller: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
+				var searchable: String = str(player.get("name","")).to_lower()+" "+str(seller.get("name","")).to_lower()+" "+str(player.get("country","")).to_lower()
+				if not searchable.contains(normalized_query):
+					continue
+			filtered.append(player)
+		filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			match sort_filter.get_item_text(sort_filter.selected):
+				"Potenziale":
+					if int(a.get("potential",0)) != int(b.get("potential",0)):
+						return int(a.get("potential",0)) > int(b.get("potential",0))
+					return int(a.get("overall",0)) > int(b.get("overall",0))
+				"Prezzo crescente":
+					return int(a.get("asking_price",a.get("value",0))) < int(b.get("asking_price",b.get("value",0)))
+				"Età":
+					if int(a.get("age",0)) != int(b.get("age",0)):
+						return int(a.get("age",0)) < int(b.get("age",0))
+					return int(a.get("overall",0)) > int(b.get("overall",0))
+				_:
+					return int(a.get("overall",0)) > int(b.get("overall",0))
+		)
+		count_label.text = str(filtered.size())+" PROFILI MOSTRATI  ·  "+str(game.transfer_targets.size())+" DISPONIBILI"
+		if filtered.is_empty():
+			var empty := _panel("NESSUN CALCIATORE TROVATO",Vector2(420,100))
+			empty.get_child(0).add_child(_label("Modifica i filtri oppure rimuovi il filtro Solo osservati.",11,MUTED))
+			grid.add_child(empty)
+			return
+		for player in filtered:
+			grid.add_child(_transfer_target_card(player))
+	position_filter.item_selected.connect(func(_i: int): refresh.call())
+	sort_filter.item_selected.connect(func(_i: int): refresh.call())
+	search.text_changed.connect(func(_value: String): refresh.call())
+	only_watched.toggled.connect(func(_enabled: bool): refresh.call())
+	refresh.call()
+
+func _transfer_target_card(player: Dictionary) -> PanelContainer:
+	var player_id: String = str(player.get("id",""))
+	var is_watched: bool = game.is_scouting_player(player_id)
+	var seller: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
+	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,178))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var body: VBoxContainer = card.get_child(0)
+	body.add_child(_label(str(seller.get("name","Club"))+"  ·  "+str(player.get("age",0))+" anni  ·  "+str(player.get("country","")),10,MUTED))
+	body.add_child(_label("GEN "+str(player.get("overall",0))+"   POT "+str(player.get("potential",0))+"   VALORE "+_money(int(player.get("value",0)))+"   RICHIESTA "+_money(int(player.get("asking_price",0)),12,TEXT,true))
+	var controls := HBoxContainer.new()
+	var offer := SpinBox.new()
+	offer.min_value = 0
+	offer.max_value = maxf(0.0,float(game.budget))
+	offer.step = 50000
+	offer.value = int(player.get("asking_price",0))
+	offer.custom_minimum_size.x = 128
+	controls.add_child(offer)
+	var wage := SpinBox.new()
+	wage.min_value = 1000
+	wage.max_value = 1000000
+	wage.step = 1000
+	wage.value = int(player.get("wage",1000))
+	wage.custom_minimum_size.x = 118
+	controls.add_child(wage)
+	controls.add_child(_button("OFFRI",func(): _make_offer(player_id,int(offer.value),int(wage.value)),true))
+	body.add_child(controls)
+	var watch_button := _button("★ OSSERVATO" if is_watched else "OSSERVA",func(): _toggle_scouting_target(player_id),false)
+	watch_button.custom_minimum_size.x = 140
+	body.add_child(watch_button)
+	return card
+
+func _toggle_scouting_target(player_id: String) -> void:
+	var result: Dictionary = game.toggle_scouting_watch(player_id)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status","Aggiornamento lista osservati"))))
+	_show_tab("Mercato")
+
 
 func _show_youth_academy() -> void:
 	content_box.add_child(_section_title("SETTORE GIOVANILE","Scopri talenti, sviluppali e portali in prima squadra"))
