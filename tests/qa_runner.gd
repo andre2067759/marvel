@@ -47,6 +47,21 @@ func _run() -> void:
 		return
 	if not _check(state.squads_by_club.size() >= 198,"World squad database was not built for all ten divisions"):
 		return
+	if not _check(not state.transfer_targets.is_empty(),"Transfer market did not generate scouting targets"):
+		return
+	var watched_target_id: String = str(state.transfer_targets[0].get("id",""))
+	var watch_result: Dictionary = state.toggle_scouting_watch(watched_target_id)
+	if not _check(str(watch_result.get("status","")) == "Osservato" and state.is_scouting_player(watched_target_id),"Could not add a market target to the scouting watchlist"):
+		return
+	var scouting_snapshot: Dictionary = state.save_dict()
+	var scouting_restore := GameState.new()
+	if not _check(scouting_restore.load_dict(scouting_snapshot) and scouting_restore.is_scouting_player(watched_target_id),"Scouting watchlist was not preserved in a career save"):
+		return
+	var unwatch_result: Dictionary = state.toggle_scouting_watch(watched_target_id)
+	if not _check(str(unwatch_result.get("status","")) == "Rimosso" and not state.is_scouting_player(watched_target_id),"Could not remove a player from the scouting watchlist"):
+		return
+	state.toggle_scouting_watch(watched_target_id)
+	print("[QA] Scouting watchlist, toggling and save/load persistence passed.")
 	if not _check(state.starting_xi_ids.size() == 11,"Starting XI should contain exactly 11 players"):
 		return
 	if not _check(state.academy_candidates.size() == 6,"Youth academy should generate six prospects"):
@@ -137,6 +152,15 @@ func _run() -> void:
 	test_ui._refresh_squad_grid(test_grid,count_label,"Portieri","","Valutazione")
 	if not _check(test_grid.get_child_count() == expected_goalkeepers,"Goalkeeper roster filter count mismatch"):
 		return
+	var market_ui: Variant = main_script.new()
+	market_ui.game = state
+	market_ui.content_box = VBoxContainer.new()
+	market_ui.add_child(market_ui.content_box)
+	root.add_child(market_ui)
+	market_ui._show_market()
+	if not _check(market_ui.content_box.get_child_count() >= 5 and market_ui.content_box.get_child(4).get_child_count() > 0,"Market search and scouting screen did not create its filtered player cards"):
+		return
+	market_ui.queue_free()
 	for card in test_grid.get_children():
 		var card_player_id: String = str(card.get_meta("player_id",""))
 		var matched_player: Dictionary = {}
