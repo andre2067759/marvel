@@ -1,15 +1,16 @@
 extends Control
 
-const BG := Color("#0A1019")
-const PANEL := Color("#121C29")
-const PANEL_ALT := Color("#182536")
-const ACCENT := Color("#66E3A4")
-const MUTED := Color("#93A4B8")
-const TEXT := Color("#F0F5FA")
-const GOLD := Color("#F0C36A")
+const BG := Color("#080E17")
+const PANEL := Color("#101B29")
+const PANEL_ALT := Color("#19293A")
+const ACCENT := Color("#B7F36B")
+const MUTED := Color("#96A8BA")
+const TEXT := Color("#F3F6F8")
+const GOLD := Color("#E6C16D")
 
 var game := GameState.new()
 var current_tab: String = "Home"
+var _nav_buttons: Array[Button] = []
 var content_box: VBoxContainer
 var title_label: Label
 var subtitle_label: Label
@@ -200,8 +201,11 @@ func _build_shell() -> void:
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
 	nav.add_theme_constant_override("separation",5)
 	nav_bar.add_child(nav)
-	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Spogliatoio","Allenamento","Finanze","Posta","Partita"]:
-		nav.add_child(_nav_button(item))
+	_nav_buttons.clear()
+	for item in ["Home","Rosa","Tattiche","Mercato","Giovanili","Competizioni","Statistiche","Spogliatoio","Allenamento","Finanze","Posta","Partita"]:
+		var nav_button: Button = _nav_button(item)
+		_nav_buttons.append(nav_button)
+		nav.add_child(nav_button)
 	var main := VBoxContainer.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -238,6 +242,11 @@ func _build_shell() -> void:
 
 func _show_tab(tab: String) -> void:
 	current_tab = tab
+	for nav_button in _nav_buttons:
+		var active: bool = str(nav_button.get_meta("tab_name","")) == tab
+		nav_button.add_theme_color_override("font_color",ACCENT if active else Color("#A7B5C4"))
+		nav_button.add_theme_stylebox_override("normal",_style(Color("#1A2B3B") if active else Color("#101B29"),ACCENT if active else Color("#101B29"),7,8))
+		nav_button.add_theme_stylebox_override("hover",_style(Color("#22394B"),Color("#52677A"),7,8))
 	if content_box == null:
 		return
 	for child in content_box.get_children():
@@ -1539,15 +1548,16 @@ func _show_toast(message: String) -> void:
 func _nav_button(label: String) -> Button:
 	var active: bool = label == current_tab
 	var button := Button.new()
+	button.set_meta("tab_name",label)
 	button.text = label.to_upper()
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.custom_minimum_size = Vector2(82,40)
+	button.custom_minimum_size = Vector2(78,40)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size",10)
+	button.add_theme_font_size_override("font_size",9)
 	button.add_theme_color_override("font_color",ACCENT if active else Color("#A7B5C4"))
 	button.add_theme_color_override("font_hover_color",TEXT)
-	button.add_theme_stylebox_override("normal",_style(Color("#101B29") if active else Color("#101B29"),ACCENT if active else Color("#101B29"),7,8))
-	button.add_theme_stylebox_override("hover",_style(Color("#1B2A39"),Color("#52677A"),7,8))
+	button.add_theme_stylebox_override("normal",_style(Color("#1A2B3B") if active else Color("#101B29"),ACCENT if active else Color("#101B29"),7,8))
+	button.add_theme_stylebox_override("hover",_style(Color("#22394B"),Color("#52677A"),7,8))
 	button.add_theme_stylebox_override("pressed",_style(Color("#243A4A"),ACCENT,7,8))
 	button.pressed.connect(func(): _show_tab(label))
 	return button
