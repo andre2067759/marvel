@@ -405,6 +405,21 @@ func _run() -> void:
 		var world_positions: Array[Vector3] = match_world._formation_positions(formation_name)
 		if not _check(world_positions.size() == 11,"3D formation did not place exactly 11 players: "+formation_name):
 			return
+	for slot in range(11):
+		var home_node := Node3D.new()
+		var away_node := Node3D.new()
+		match_world.add_child(home_node)
+		match_world.add_child(away_node)
+		match_world.players.append({"node":home_node,"base":Vector3.ZERO,"team":"home"})
+		match_world.players.append({"node":away_node,"base":Vector3.ZERO,"team":"away"})
+	match_world._apply_3d_formation("away","4-3-3")
+	var away_positions: Array[Vector3] = match_world._formation_positions("4-3-3")
+	for slot in range(11):
+		var away_entry: Dictionary = match_world.players[slot*2+1]
+		var expected_position: Vector3 = Vector3(-away_positions[slot].x,0,-away_positions[slot].z)
+		if not _check(away_entry.get("base",Vector3.ZERO).is_equal_approx(expected_position),"3D CPU tactical formation did not mirror the away team"):
+			match_world.free()
+			return
 	match_world.free()
 	print("[QA] 3D formation placement passed.")
 	print("[QA] Automatic promotion and relegation in both career tiers...")
