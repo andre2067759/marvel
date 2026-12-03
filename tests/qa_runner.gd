@@ -96,6 +96,17 @@ func _run() -> void:
 		return
 	if not _check(str(trainee.get("development_focus","")) == "Velocità","Individual development plan was not stored on the player"):
 		return
+	var training_snapshot: Dictionary = state.save_dict()
+	var training_restore := GameState.new()
+	if not _check(training_restore.load_dict(training_snapshot),"Career save/load failed immediately after player training"):
+		return
+	var restored_training_player: Dictionary = {}
+	for restored_player in training_restore.squad:
+		if str(restored_player.get("id","")) == trainee_id:
+			restored_training_player = restored_player
+			break
+	if not _check(str(restored_training_player.get("development_focus","")) == "Velocità" and float(restored_training_player.get("development_progress",0.0)) < 100.0,"Saving immediately after training lost the player's individual plan or progress"):
+		return
 	print("[QA] Weekly and individual player development plans passed.")
 	print("[QA] Career, contracts, youth academy and starting XI passed.")
 	print("[QA] Procedural player portraits and squad filters...")
@@ -446,13 +457,6 @@ func _run() -> void:
 	if not _check(restored_state.fixtures.size() == state.fixtures.size(),"Save/load lost the league calendar"):
 		return
 	if not _check(restored_state.club_balance == state.club_balance,"Save/load lost club cash"):
-		return
-	var restored_trainee: Dictionary = {}
-	for restored_player in restored_state.squad:
-		if str(restored_player.get("id","")) == trainee_id:
-			restored_trainee = restored_player
-			break
-	if not _check(str(restored_trainee.get("development_focus","")) == "Velocità" and float(restored_trainee.get("development_progress",0.0)) < 100.0,"Career save/load lost the player's individual training plan or progress"):
 		return
 	if not _check(restored_state.facility_level == state.facility_level,"Save/load lost facility upgrades"):
 		return
