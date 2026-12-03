@@ -19,6 +19,9 @@ var user_club_id: String = ""
 var hud_score: Label
 var hud_hint: Label
 var _rng := RandomNumberGenerator.new()
+var cinematic_timer: float = 0.0
+var cinematic_side: float = 0.0
+var camera_base_fov: float = 49.0
 
 const PITCH_LENGTH := 105.0
 const PITCH_WIDTH := 68.0
@@ -41,6 +44,14 @@ func _process(delta: float) -> void:
 	if match_finished:
 		return
 	match_clock += delta
+	if cinematic_timer > 0.0:
+		cinematic_timer = maxf(0.0,cinematic_timer-delta)
+		if camera_node != null:
+			camera_node.fov = lerpf(camera_node.fov,40.0 if cinematic_timer > 0.0 else camera_base_fov,clampf(delta*2.8,0.0,1.0))
+			camera_node.position.x += sin(match_clock*32.0)*delta*cinematic_timer*0.22
+	else:
+		if camera_node != null:
+			camera_node.fov = lerpf(camera_node.fov,camera_base_fov,clampf(delta*2.0,0.0,1.0))
 	if hud_score != null:
 		var displayed_minute: int = clampi(int(floor(match_clock))+1,1,90)
 		hud_score.text = "%02d'   %s   %d  -  %d   %s" % [
@@ -670,14 +681,25 @@ func _update_ball(delta: float) -> void:
 		home_score += 1
 		if hud_hint != null:
 			hud_hint.text = "GOAL!  ·  PALLONE AL CENTRO  ·  WASD MOVIMENTO  ·  SPACE TIRO"
+		_trigger_goal_cinematic(1.0)
 		goal_scored.emit(str(match_data.get("home",{}).get("id","home")),home_score,away_score)
 		_reset_ball()
 	elif ball_node.position.x < -PITCH_LENGTH*0.5 and absf(ball_node.position.z) < 3.7:
 		away_score += 1
 		if hud_hint != null:
 			hud_hint.text = "GOAL OSPITE!  ·  PALLONE AL CENTRO"
+		_trigger_goal_cinematic(-1.0)
 		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score)
 		_reset_ball()
+
+func _trigger_goal_cinematic(side: float) -> void:
+	cinematic_timer = 3.2
+	cinematic_side = side
+	if camera_node != null:
+		camera_node.fov = 40.0
+		camera_node.position.x = clampf(ball_node.position.x*0.24,-11.0,11.0)
+	if hud_hint != null:
+		hud_hint.text = "⚽  GOOOOOL!  ·  LO STADIO ESPLODE  ·  RIPRESA CINEMATOGRAFICA"
 
 func _ai_play_ball(player_index: int) -> void:
 	if player_index < 0 or player_index >= players.size():
