@@ -652,53 +652,90 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	var player_id: String = str(player.get("id",""))
 	var is_watched: bool = game.is_scouting_player(player_id)
 	var seller: Dictionary = game.club_for_id(str(player.get("seller_club_id","")))
-	var card := _panel(str(player.get("name","Calciatore"))+"  ·  "+str(player.get("position","")),Vector2(420,285))
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(700,300)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var body: VBoxContainer = card.get_child(0)
-	body.add_child(_label(str(seller.get("name","Club"))+"  ·  "+str(player.get("age",0))+" anni  ·  "+str(player.get("country","")),10,MUTED))
-	body.add_child(_label("GEN "+str(player.get("overall",0))+"   POT "+str(player.get("potential",0))+"   VALORE "+_money(int(player.get("value",0)))+"   RICHIESTA "+_money(int(player.get("asking_price",0))),12,TEXT,true))
+	var tier_colour := Color("#A9B6C5")
+	var overall := int(player.get("overall",0))
+	if overall >= 85:
+		tier_colour = Color("#D8B66B")
+	elif overall >= 78:
+		tier_colour = Color("#A8D9E8")
+	card.add_theme_stylebox_override("panel",_style(Color("#101D2D"),Color("#344C61"),12,12))
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation",14)
+	card.add_child(layout)
+	var identity_column := VBoxContainer.new()
+	identity_column.custom_minimum_size.x = 170
+	identity_column.add_theme_constant_override("separation",5)
+	var portrait := PlayerPortrait.new()
+	portrait.setup(player,seller,Vector2(160,205))
+	identity_column.add_child(portrait)
+	var overall_label := _label("GEN  "+str(overall)+"   ·   POT "+str(player.get("potential",0)),13,tier_colour,true)
+	overall_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_column.add_child(overall_label)
+	var club_label := _label(str(seller.get("name","Club")),9,MUTED,true)
+	club_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_column.add_child(club_label)
+	layout.add_child(identity_column)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",5)
+	layout.add_child(body)
+	var top := HBoxContainer.new()
+	top.add_child(_label(str(player.get("name","Calciatore")).to_upper(),18,TEXT,true))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+	var pos := PanelContainer.new()
+	pos.add_theme_stylebox_override("panel",_style(Color("#26394A"),Color("#52697D"),6,7))
+	pos.add_child(_label(str(player.get("position","")),11,tier_colour,true))
+	top.add_child(pos)
+	body.add_child(top)
+	body.add_child(_label(str(player.get("age",0))+" ANNI  ·  "+str(player.get("country",""))+"  ·  "+str(player.get("personality","Professionista")),9,MUTED))
+	body.add_child(_label("VALORE  "+_money(int(player.get("value",0)))+"    RICHIESTA  "+_money(int(player.get("asking_price",0))),11,ACCENT,true))
 	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation",8)
 	var offer := SpinBox.new()
 	offer.min_value = 0
 	offer.max_value = maxf(0.0,float(game.budget))
 	offer.step = 50000
 	offer.value = int(player.get("asking_price",0))
-	offer.custom_minimum_size.x = 128
-	controls.add_child(offer)
+	offer.custom_minimum_size.x = 145
+	controls.add_child(_field_label("OFFERTA  €",offer))
 	var wage := SpinBox.new()
 	wage.min_value = 1000
 	wage.max_value = 1000000
 	wage.step = 1000
 	wage.value = int(player.get("wage",1000))
-	wage.custom_minimum_size.x = 118
-	controls.add_child(wage)
+	wage.custom_minimum_size.x = 130
+	controls.add_child(_field_label("INGAGGIO / SETT.",wage))
 	var role := _option(["Fondamentale","Importante","Promessa","Turnover","Sporadico"],"Importante")
-	role.custom_minimum_size.x = 145
+	role.custom_minimum_size.x = 150
+	body.add_child(controls)
+	body.add_child(_field_label("RUOLO PROMESSO",role))
+	var terms_row := HBoxContainer.new()
+	terms_row.add_theme_constant_override("separation",8)
 	var contract_years := SpinBox.new()
 	contract_years.min_value = 1
 	contract_years.max_value = 5
 	contract_years.value = 3
 	contract_years.step = 1
-	contract_years.custom_minimum_size.x = 78
+	contract_years.custom_minimum_size.x = 72
 	var signing_bonus := SpinBox.new()
 	signing_bonus.min_value = 0
 	signing_bonus.max_value = maxf(0.0,minf(5000000.0,float(game.budget)))
 	signing_bonus.step = 25000
-	signing_bonus.custom_minimum_size.x = 105
+	signing_bonus.custom_minimum_size.x = 120
 	var appearance_bonus := SpinBox.new()
 	appearance_bonus.min_value = 0
 	appearance_bonus.max_value = 100000
 	appearance_bonus.step = 1000
-	appearance_bonus.custom_minimum_size.x = 90
-	var terms_row := HBoxContainer.new()
+	appearance_bonus.custom_minimum_size.x = 100
 	terms_row.add_child(_field_label("ANNI",contract_years))
 	terms_row.add_child(_field_label("BONUS FIRMA",signing_bonus))
-	var appearance_row := HBoxContainer.new()
-	appearance_row.add_child(_field_label("BONUS PER PRESENZA",appearance_bonus))
-	body.add_child(controls)
-	body.add_child(_field_label("RUOLO PROMESSO",role))
+	terms_row.add_child(_field_label("BONUS PRESENZA",appearance_bonus))
 	body.add_child(terms_row)
-	body.add_child(appearance_row)
 	var has_session: bool = game.transfer_sessions.has(player_id)
 	if has_session:
 		var session: Dictionary = game.transfer_sessions[player_id]
@@ -713,19 +750,19 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 		var is_seller_stage: bool = str(session.get("stage","")) == "club"
 		offer.editable = is_seller_stage
 		var stage_text: String = "CLUB VENDITORE" if is_seller_stage else "TRATTATIVA CON IL CALCIATORE"
-		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
+		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),9,GOLD,true))
 		if not is_seller_stage:
-			body.add_child(_label("PREZZO DEL TRASFERIMENTO CONCORDATO: "+_money(int(session.get("club_offer",0))),10,ACCENT))
+			body.add_child(_label("PREZZO CONCORDATO  "+_money(int(session.get("club_offer",0))),9,ACCENT))
 		var session_actions := HBoxContainer.new()
-		var action_caption: String = "RILANCIA CON IL CLUB" if is_seller_stage else "RILANCIA CON IL GIOCATORE"
+		var action_caption: String = "RILANCIA AL CLUB" if is_seller_stage else "RILANCIA AL GIOCATORE"
 		session_actions.add_child(_button(action_caption,func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
 		session_actions.add_child(_button("INTERROMPI",func(): _cancel_negotiation(player_id),false))
 		body.add_child(session_actions)
 	else:
-		body.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
-	var watch_button := _button("★ OSSERVATO" if is_watched else "OSSERVA",func(): _toggle_scouting_target(player_id),false)
-	watch_button.custom_minimum_size.x = 140
-	body.add_child(watch_button)
+		var action_row := HBoxContainer.new()
+		action_row.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
+		action_row.add_child(_button("★ OSSERVA" if not is_watched else "★ OSSERVATO",func(): _toggle_scouting_target(player_id),false))
+		body.add_child(action_row)
 	return card
 
 func _start_negotiation(player_id: String,offer: int,wage: int,role: String,years: int,signing_bonus: int,appearance_bonus: int) -> void:
@@ -1168,74 +1205,102 @@ func _show_match() -> void:
 	_match_stats_label = null
 	_match_log = null
 	_match_action_box = null
-	content_box.add_child(_section_title("MATCHDAY","Partita live · cronaca minuto per minuto"))
+	content_box.add_child(_section_title("MATCHDAY","Live match centre  /  Controlla la partita, leggi il campo, cambia il destino."))
 	if game.current_match.is_empty():
 		if not game.begin_match():
-			content_box.add_child(_label("Non ci sono altre partite da giocare in questa giornata. Concludi la giornata per avanzare il calendario.",13,MUTED))
-			content_box.add_child(_button("SIMULA IL RESTO DELLA GIORNATA",Callable(self,"_finish_week"),true))
+			var empty_panel := _panel("NESSUNA PARTITA IN PROGRAMMA",Vector2(600,150))
+			empty_panel.get_child(0).add_child(_label("Non ci sono altre partite da giocare in questa giornata. Puoi simulare il resto del turno.",12,MUTED))
+			empty_panel.get_child(0).add_child(_button("SIMULA IL RESTO DELLA GIORNATA  →",Callable(self,"_finish_week"),true))
+			content_box.add_child(empty_panel)
 			return
 	var match_data: Dictionary = game.current_match
-	var opponent_tactics: Dictionary = match_data.get("opponent_tactics",{})
-	var opponent_panel := _panel("DOSSIER TATTICO AVVERSARIO",Vector2(760,94))
-	var opponent_body: VBoxContainer = opponent_panel.get_child(0)
-	var opponent_summary := HBoxContainer.new()
-	opponent_summary.add_child(_stat_card("MODULO",str(opponent_tactics.get("formation","4-2-3-1")),"Assetto iniziale",ACCENT))
-	opponent_summary.add_child(_stat_card("MENTALITA",str(opponent_tactics.get("mentality","Equilibrata")),"Approccio",GOLD))
-	opponent_summary.add_child(_stat_card("STILE",str(opponent_tactics.get("style","Possesso")),"Piano partita",Color("#91B9FF")))
-	opponent_summary.add_child(_stat_card("CHIMICA",str(opponent_tactics.get("chemistry",50)),"Spogliatoio avversario",TEXT))
-	opponent_body.add_child(opponent_summary)
-	content_box.add_child(opponent_panel)
 	if bool(match_data.get("finished",false)):
-		var finished_panel := _panel("RISULTATO FINALE",Vector2(600,180))
+		var finished := PanelContainer.new()
+		finished.add_theme_stylebox_override("panel",_style(Color("#142337"),Color("#526C81"),16,24))
+		var finished_box := VBoxContainer.new()
+		finished_box.add_theme_constant_override("separation",12)
+		finished.add_child(finished_box)
+		finished_box.add_child(_label("FULL TIME  /  RISULTATO UFFICIALE",10,ACCENT,true))
 		var result: Dictionary = game.last_result
-		var finished_box: VBoxContainer = finished_panel.get_child(0)
-		finished_box.add_child(_label(str(result.get("home",""))+"   "+str(result.get("home_goals",0))+"  -  "+str(result.get("away_goals",0))+"   "+str(result.get("away","")),24,TEXT,true))
-		finished_box.add_child(_label("La partita è stata registrata nella classifica ufficiale.",12,ACCENT))
-		var final_stats := _label(_match_statistics_text(game.current_match),11,MUTED)
+		var result_row := HBoxContainer.new()
+		result_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		result_row.add_theme_constant_override("separation",22)
+		result_row.add_child(_crest(match_data.get("home",{}),72))
+		var result_text := _label(str(result.get("home","CASA"))+"   "+str(result.get("home_goals",0))+"  —  "+str(result.get("away_goals",0))+"   "+str(result.get("away","OSPITI")),25,TEXT,true)
+		result_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		result_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		result_row.add_child(result_text)
+		result_row.add_child(_crest(match_data.get("away",{}),72))
+		finished_box.add_child(result_row)
+		finished_box.add_child(_label("La partita è stata registrata nella classifica ufficiale. La cronaca completa è salvata nella carriera.",11,MUTED))
+		content_box.add_child(finished)
+		var stats_panel := _panel("MATCH STATISTICS",Vector2(760,125))
+		var final_stats := _label(_match_statistics_text(match_data),11,MUTED)
 		final_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		finished_box.add_child(final_stats)
-		content_box.add_child(finished_panel)
-		var event_panel := _panel("CRONACA E SVOLTE TATTICHE",Vector2(760,240))
+		stats_panel.get_child(0).add_child(final_stats)
+		content_box.add_child(stats_panel)
+		var event_panel := _panel("MATCH TIMELINE  /  EVENTI E SVOLTE TATTICHE",Vector2(760,260))
 		var event_log := RichTextLabel.new()
-		event_log.custom_minimum_size.y = 190
+		event_log.custom_minimum_size.y = 205
 		event_log.bbcode_enabled = true
 		event_log.scroll_active = true
 		event_log.add_theme_color_override("default_color",MUTED)
-		var saved_events: Array = game.current_match.get("events",[])
+		var saved_events: Array = match_data.get("events",[])
 		if saved_events.is_empty():
-			event_log.append_text("[color=#93A4B8]Nessun evento dettagliato registrato per questa partita.[/color]")
+			event_log.append_text("[color=#91A0B1]Nessun evento dettagliato registrato per questa partita.[/color]")
 		else:
-			var first_event: int = maxi(0,saved_events.size()-24)
+			var first_event: int = maxi(0,saved_events.size()-32)
 			for event_index in range(first_event,saved_events.size()):
 				var saved_event: Dictionary = saved_events[event_index]
 				var event_type: String = str(saved_event.get("type",""))
-				var event_colour: String = "#91B9FF" if event_type == "ai_tactical_adaptation" else "#F0C36A" if event_type == "goal" else "#66E3A4"
+				var event_colour: String = "#91B9FF" if event_type == "ai_tactical_adaptation" else "#D8B66B" if event_type == "goal" else "#A9BBCD"
 				event_log.append_text("[color="+event_colour+"]%02d'[/color]  %s\n" % [int(saved_event.get("minute",0)),str(saved_event.get("text",""))])
 		event_panel.get_child(0).add_child(event_log)
 		content_box.add_child(event_panel)
 		content_box.add_child(_button("CONCLUDI LA GIORNATA  →",Callable(self,"_finish_week"),true))
 		return
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel",_style(Color("#101D2D"),Color("#354C61"),14,16))
 	var clubs_row := HBoxContainer.new()
-	clubs_row.add_child(_crest(match_data.home,74))
-	var score_box := VBoxContainer.new()
-	score_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_match_score = _label(str(match_data.home.name)+"   "+str(match_data.home_goals)+"  -  "+str(match_data.away_goals)+"   "+str(match_data.away.name),22,TEXT,true)
+	clubs_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	clubs_row.add_theme_constant_override("separation",18)
+	header.add_child(clubs_row)
+	var home_column := VBoxContainer.new()
+	home_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	home_column.add_child(_crest(match_data.get("home",{}),72))
+	var home_name := _label(str(match_data.get("home",{}).get("name","CASA")).to_upper(),11,TEXT,true)
+	home_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	home_column.add_child(home_name)
+	clubs_row.add_child(home_column)
+	var score_column := VBoxContainer.new()
+	score_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	score_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	score_column.add_child(_label("LEAGUE MATCH  ·  GIORNATA "+str(game.week),9,ACCENT,true))
+	_match_score = _label(str(match_data.get("home_goals",0))+"   —   "+str(match_data.get("away_goals",0)),38,TEXT,true)
 	_match_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score_box.add_child(_match_score)
-	_match_clock_label = _label("MINUTO "+str(match_data.minute)+"  ·  POSSESSO "+str(match_data.home_possession)+"% - "+str(100-int(match_data.home_possession))+"%",11,MUTED)
+	score_column.add_child(_match_score)
+	_match_clock_label = _label("MIN "+str(match_data.get("minute",0))+"   ·   POSSESSO "+str(match_data.get("home_possession",50))+"% — "+str(100-int(match_data.get("home_possession",50)))+"%",10,MUTED)
 	_match_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score_box.add_child(_match_clock_label)
-	clubs_row.add_child(score_box)
-	clubs_row.add_child(_crest(match_data.away,74))
-	content_box.add_child(clubs_row)
-	var stats_panel := _panel("STATISTICHE LIVE",Vector2(760,100))
-	_match_stats_label = _label(_match_statistics_text(match_data),11,MUTED)
+	score_column.add_child(_match_clock_label)
+	clubs_row.add_child(score_column)
+	var away_column := VBoxContainer.new()
+	away_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	away_column.add_child(_crest(match_data.get("away",{}),72))
+	var away_name := _label(str(match_data.get("away",{}).get("name","OSPITI")).to_upper(),11,TEXT,true)
+	away_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	away_column.add_child(away_name)
+	clubs_row.add_child(away_column)
+	content_box.add_child(header)
+	var stats_panel := _panel("LIVE MATCH DATA",Vector2(760,92))
+	_match_stats_label = _label(_match_statistics_text(match_data),10,MUTED)
 	_match_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_match_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats_panel.get_child(0).add_child(_match_stats_label)
 	content_box.add_child(stats_panel)
+	var viewport_panel := _panel("LIVE BROADCAST  /  3D MATCH ENGINE",Vector2(1100,570))
+	viewport_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var viewport_holder := SubViewportContainer.new()
-	viewport_holder.custom_minimum_size = Vector2(960,540)
+	viewport_holder.custom_minimum_size = Vector2(1120,520)
 	viewport_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	viewport_holder.stretch = true
 	var match_viewport := SubViewport.new()
@@ -1251,25 +1316,27 @@ func _show_match() -> void:
 	match_world.connect("tactics_adapted",Callable(self,"_on_3d_tactics_adapted"))
 	match_world.connect("match_completed",Callable(self,"_on_3d_match_completed"))
 	match_viewport.add_child(match_world)
-	content_box.add_child(viewport_holder)
+	viewport_panel.get_child(0).add_child(viewport_holder)
+	content_box.add_child(viewport_panel)
 	content_box.add_child(_build_live_manager_panel(match_data))
-	content_box.add_child(_label("PARTITA GIOCABILE 3D  ·  WASD/FRECCE MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RIPOSIZIONA",10,ACCENT,true))
-	content_box.add_child(_label("La partita 3D dura 90 secondi reali: il risultato viene registrato in campionato al fischio finale.",10,MUTED))
+	var controls_panel := _panel("MATCH SIMULATION",Vector2(760,88))
+	var controls_row := HBoxContainer.new()
+	controls_row.add_child(_button("SIMULA 1 MINUTO",Callable(self,"_advance_match"),true))
+	controls_row.add_child(_button("SIMULA 5 MINUTI",Callable(self,"_advance_five"),false))
+	controls_row.add_child(_button("SIMULA FINO AL 90'",Callable(self,"_simulate_match"),false))
+	controls_panel.get_child(0).add_child(controls_row)
+	content_box.add_child(controls_panel)
+	content_box.add_child(_label("CONTROLLI 3D  ·  WASD/FRECCE MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET",9,ACCENT,true))
+	var commentary_panel := _panel("COMMENTARY  /  CRONACA LIVE",Vector2(760,200))
 	_match_log = RichTextLabel.new()
-	_match_log.custom_minimum_size.y = 150
+	_match_log.custom_minimum_size.y = 160
 	_match_log.bbcode_enabled = true
 	_match_log.add_theme_color_override("default_color",MUTED)
-	_match_log.add_theme_stylebox_override("normal",_style(PANEL,Color("#26384B"),10,12))
-	for event in match_data.events:
-		_match_log.append_text("[color=#66E3A4]%02d'[/color]  %s\n" % [int(event.minute),str(event.text)])
-	content_box.add_child(_match_log)
-	_match_action_box = HBoxContainer.new()
-	_match_action_box.add_child(_button("SIMULA 1 MINUTO · MANAGER",Callable(self,"_advance_match"),true))
-	_match_action_box.add_child(_button("SIMULA 5 MINUTI",Callable(self,"_advance_five"),false))
-	_match_action_box.add_child(_button("SIMULA FINO AL 90'",Callable(self,"_simulate_match"),false))
-	if bool(match_data.finished):
-		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
-	content_box.add_child(_match_action_box)
+	_match_log.add_theme_stylebox_override("normal",_style(Color("#0B1420"),Color("#2D4257"),8,12))
+	for event in match_data.get("events",[]):
+		_match_log.append_text("[color=#A6D96B]%02d'[/color]  %s\n" % [int(event.get("minute",0)),str(event.get("text",""))])
+	commentary_panel.get_child(0).add_child(_match_log)
+	content_box.add_child(commentary_panel)
 
 func _build_live_manager_panel(match_data: Dictionary) -> Control:
 	var panel := _panel("GESTIONE DALLA PANCHINA",Vector2(760,230))
