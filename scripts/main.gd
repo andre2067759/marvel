@@ -1044,6 +1044,24 @@ func _show_match() -> void:
 		final_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		finished_box.add_child(final_stats)
 		content_box.add_child(finished_panel)
+		var event_panel := _panel("CRONACA E SVOLTE TATTICHE",Vector2(760,240))
+		var event_log := RichTextLabel.new()
+		event_log.custom_minimum_size.y = 190
+		event_log.bbcode_enabled = true
+		event_log.scroll_active = true
+		event_log.add_theme_color_override("default_color",MUTED)
+		var saved_events: Array = game.current_match.get("events",[])
+		if saved_events.is_empty():
+			event_log.append_text("[color=#93A4B8]Nessun evento dettagliato registrato per questa partita.[/color]")
+		else:
+			var first_event: int = maxi(0,saved_events.size()-24)
+			for event_index in range(first_event,saved_events.size()):
+				var saved_event: Dictionary = saved_events[event_index]
+				var event_type: String = str(saved_event.get("type",""))
+				var event_colour: String = "#91B9FF" if event_type == "ai_tactical_adaptation" else "#F0C36A" if event_type == "goal" else "#66E3A4"
+				event_log.append_text("[color="+event_colour+"]%02d'[/color]  %s\n" % [int(saved_event.get("minute",0)),str(saved_event.get("text",""))])
+		event_panel.get_child(0).add_child(event_log)
+		content_box.add_child(event_panel)
 		content_box.add_child(_button("CONCLUDI LA GIORNATA  →",Callable(self,"_finish_week"),true))
 		return
 	var clubs_row := HBoxContainer.new()
@@ -1079,6 +1097,7 @@ func _show_match() -> void:
 	match_world.set("match_data",match_data)
 	match_world.set("user_club_id",str(game.club.get("id","")))
 	match_world.connect("goal_scored",Callable(self,"_on_3d_goal"))
+	match_world.connect("tactics_adapted",Callable(self,"_on_3d_tactics_adapted"))
 	match_world.connect("match_completed",Callable(self,"_on_3d_match_completed"))
 	match_viewport.add_child(match_world)
 	content_box.add_child(viewport_holder)
@@ -1193,12 +1212,30 @@ func _renew_player(player_id: String,new_wage: int,years: int) -> void:
 	_show_toast(str(result.get("message",result.get("status",""))))
 	_show_tab("Rosa")
 
-func _on_3d_goal(team_id: String,home_score: int,away_score: int) -> void:
-	if _match_score != null and not game.current_match.is_empty():
+func _on_3d_goal(team_id: String,home_score: int,away_score: int,minute: int) -> void:
+	if game.current_match.is_empty():
+		return
+	if _match_score != null:
 		_match_score.text = str(game.current_match.home.name)+"   "+str(home_score)+" - "+str(away_score)+"   "+str(game.current_match.away.name)
+	var is_home_goal: bool = team_id == str(game.current_match.get("home",{}).get("id",""))
+	var scoring_club: Dictionary = game.current_match.get("home",{}) if is_home_goal else game.current_match.get("away",{})
+	var team_name: String = str(scoring_club.get("name","Squadra"))
+	var goal_text: String = "GOAL! "+team_name+" segna. "+str(home_score)+" - "+str(away_score)
+	var goal_events: Array = game.current_match.get("events",[])
+	goal_events.append({"minute":minute,"type":"goal","team":"home" if is_home_goal else "away","text":goal_text})
+	game.current_match["events"] = goal_events
 	if _match_log != null:
-		var team_name: String = str(game.club.get("name","La tua squadra")) if team_id == str(game.club.get("id","")) else str(game.current_match.get("away",{}).get("name","Avversari"))
-		_match_log.append_text("[color=#F0C36A]GOAL  ·  "+team_name+"  "+str(home_score)+" - "+str(away_score)+"[/color]\n")
+		_match_log.append_text("[color=#F0C36A]%02d'  GOAL  ·  %s  %d - %d[/color]\n" % [minute,team_name,home_score,away_score])
+
+func _on_3d_tactics_adapted(team_key: String,minute: int,message: String) -> void:
+	if game.current_match.is_empty():
+		return
+	var tactical_events: Array = game.current_match.get("events",[])
+	tactical_events.append({"minute":minute,"type":"ai_tactical_adaptation","team":team_key,"text":message})
+	game.current_match["events"] = tactical_events
+	var team_data: Dictionary = game.current_match.get(team_key,{})
+	if _match_log != null:
+		_match_log.append_text("[color=#91B9FF]%02d'  ANALISI TATTICA  ·  %s[/color]\n" % [minute,message])
 
 func _on_3d_match_completed(home_score: int,away_score: int) -> void:
 	if game.finish_direct_match(home_score,away_score):
