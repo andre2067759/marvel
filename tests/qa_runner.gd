@@ -61,7 +61,13 @@ func _run() -> void:
 		return
 	if not _check(state.squad.size() == 23,"Promoted youth was not added to the first-team squad"):
 		return
-	var trainee: Dictionary = state.squad[2]
+	var trainee: Dictionary = {}
+	for candidate in state.squad:
+		if str(candidate.get("position","")) != "POR":
+			trainee = candidate
+			break
+	if not _check(not trainee.is_empty(),"No outfield player was available for individual development QA"):
+		return
 	var trainee_id: String = str(trainee.get("id",""))
 	var trainee_fitness_before: int = int(trainee.get("fitness",80))
 	var trainee_sharpness_before: int = int(trainee.get("sharpness",70))
