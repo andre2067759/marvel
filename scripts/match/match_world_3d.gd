@@ -28,6 +28,8 @@ var pending_match_completion: bool = false
 var _rng := RandomNumberGenerator.new()
 var cinematic_timer: float = 0.0
 var cinematic_side: float = 0.0
+var celebration_timer: float = 0.0
+var celebration_team: String = ""
 var camera_base_fov: float = 49.0
 var intro_timer: float = 3.6
 var controls_hint: String = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET"
@@ -112,6 +114,7 @@ func _process(delta: float) -> void:
 		return
 	_update_players(delta)
 	_update_ball(delta)
+	_update_celebrations(delta)
 	_update_camera(delta)
 
 func _build_environment() -> void:
@@ -770,9 +773,26 @@ func _update_ball(delta: float) -> void:
 		goal_scored.emit(str(match_data.get("away",{}).get("id","away")),home_score,away_score,int(match_clock))
 		_reset_ball()
 
+func _update_celebrations(delta: float) -> void:
+	if celebration_timer <= 0.0:
+		return
+	celebration_timer = maxf(0.0,celebration_timer-delta)
+	var celebration_wave: float = sin(match_clock*10.0)*0.22
+	for entry in players:
+		if str(entry.get("team","")) != celebration_team:
+			continue
+		var left_arm: Node3D = entry.get("left_arm")
+		var right_arm: Node3D = entry.get("right_arm")
+		if left_arm != null:
+			left_arm.rotation.z = -1.05-celebration_wave
+		if right_arm != null:
+			right_arm.rotation.z = 1.05+celebration_wave
+
 func _trigger_goal_cinematic(side: float) -> void:
 	cinematic_timer = 3.2
 	cinematic_side = side
+	celebration_team = "home" if side > 0.0 else "away"
+	celebration_timer = 2.2
 	if camera_node != null:
 		camera_node.fov = 40.0
 		camera_node.position.x = clampf(ball_node.position.x*0.24,-11.0,11.0)
