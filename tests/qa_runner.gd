@@ -541,6 +541,17 @@ func _run() -> void:
 	if not _check(leadership_restore.load_dict(leadership_snapshot) and str(leadership_restore.dressing_room.get("captain_id","")) == str(captain_candidate.get("id","")),"Captain appointment was not saved"): return
 	if not _check(str(leadership_restore.squad[0].get("role","")) == "Fondamentale","Squad role promise was not saved"): return
 	print("[QA] Adaptive match AI, captaincy, role promises and chemistry passed.")
+	print("[QA] Personality-driven locker room and playing-time dissatisfaction...")
+	var personality_squad: Array = [{"id":"qa_ambitious","name":"Ambizioso QA","personality":"Ambizioso","morale":50,"overall":70},{"id":"qa_impulsive","name":"Impulsivo QA","personality":"Impulsivo","morale":50,"overall":70}]
+	var personality_room: Dictionary = {"mood":55,"chemistry":50,"cohesion":50,"captain_id":"qa_ambitious"}
+	var personality_talk: Dictionary = DressingRoom.team_talk(personality_squad,"Motivazionale",personality_room)
+	if not _check(str(personality_talk.get("status","")) == "Discorso tenuto","Personality-aware team talk failed"): return
+	if not _check(int(personality_squad[0].get("morale",0)) > int(personality_squad[1].get("morale",0)),"Ambitious player did not react differently to a motivational talk"): return
+	var unhappy_squad: Array = [{"id":"qa_unhappy","name":"Scontento QA","personality":"Professionista","role":"Fondamentale","morale":80,"appearances":40,"consecutive_bench_matches":1}]
+	var unhappy_room: Dictionary = DressingRoom.create_state(unhappy_squad)
+	DressingRoom.weekly_update(unhappy_squad,[],{},"Equilibrato",unhappy_room,ai_rng)
+	if not _check(int(unhappy_squad[0].get("consecutive_bench_matches",0)) == 2 and int(unhappy_squad[0].get("morale",100)) < 80,"Important player dissatisfaction did not track repeated benching"): return
+	print("[QA] Locker room personalities and playing-time satisfaction passed.")
 	print("FOOTBALL DYNASTY QA PASSED — 10 divisions, 198 clubs, career, parallel leagues, contracts, youth, lineups, match engine, direct match, cups, season rollover, promotion/relegation, board objectives, interactive tactics board, 3D formations, bench substitutions, player portraits, club crests, squad filters, club finances, facilities and career save/load.")
 	quit(0)
 
