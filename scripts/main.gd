@@ -548,7 +548,7 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	contract_years.custom_minimum_size.x = 78
 	var signing_bonus := SpinBox.new()
 	signing_bonus.min_value = 0
-	signing_bonus.max_value = minf(5000000.0,float(game.budget))
+	signing_bonus.max_value = maxf(0.0,minf(5000000.0,float(game.budget)))
 	signing_bonus.step = 25000
 	signing_bonus.custom_minimum_size.x = 105
 	var appearance_bonus := SpinBox.new()
@@ -576,7 +576,10 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 				role.select(role_index)
 		var stage_text: String = "CLUB VENDITORE" if str(session.get("stage","")) == "club" else "TRATTATIVA CON IL CALCIATORE"
 		body.add_child(_label("TRATTATIVA APERTA  ·  "+stage_text+"  ·  TURNO "+str(session.get("round",1)),10,GOLD,true))
-		body.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
+		var session_actions := HBoxContainer.new()
+		session_actions.add_child(_button("RILANCIA / NEGOZIA",func(): _respond_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
+		session_actions.add_child(_button("INTERROMPI",func(): _cancel_negotiation(player_id),false))
+		body.add_child(session_actions)
 	else:
 		body.add_child(_button("AVVIA TRATTATIVA",func(): _start_negotiation(player_id,int(offer.value),int(wage.value),role.get_item_text(role.selected),int(contract_years.value),int(signing_bonus.value),int(appearance_bonus.value)),true))
 	var watch_button := _button("★ OSSERVATO" if is_watched else "OSSERVA",func(): _toggle_scouting_target(player_id),false)
@@ -597,6 +600,12 @@ func _respond_negotiation(player_id: String,offer: int,wage: int,role: String,ye
 	SaveManager.save_game(game.save_dict())
 	_show_toast(str(result.get("status","Trattativa"))+" · "+str(result.get("message","")))
 	_show_tab("Mercato")
+func _cancel_negotiation(player_id: String) -> void:
+	var result: Dictionary = game.respond_transfer_negotiation(player_id,false)
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message",result.get("status","Trattativa interrotta"))))
+	_show_tab("Mercato")
+
 func _toggle_scouting_target(player_id: String) -> void:
 	var result: Dictionary = game.toggle_scouting_watch(player_id)
 	SaveManager.save_game(game.save_dict())
