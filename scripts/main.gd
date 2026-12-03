@@ -645,6 +645,22 @@ func _show_competitions() -> void:
 	summary.add_child(_stat_card("GIORNATA",str(game.week),"Calendario andata e ritorno",TEXT))
 	summary.add_child(_stat_card("PARTITE GIOCATE",str(_played_fixtures()),"Nel campionato",GOLD))
 	content_box.add_child(summary)
+	if not game.last_playoff.is_empty():
+		var playoff_panel := _panel("PLAYOFF PROMOZIONE · ULTIMO TABELLONE",Vector2(780,210))
+		var playoff_body: VBoxContainer = playoff_panel.get_child(0)
+		var playoff_winner_id: String = str(game.last_playoff.get("winner",""))
+		var playoff_winner: Dictionary = game.club_for_id(playoff_winner_id)
+		playoff_body.add_child(_label("PROMOSSA: "+str(playoff_winner.get("name",playoff_winner_id)),14,GOLD,true))
+		for playoff_index in range(game.last_playoff.get("matches",[]).size()):
+			var playoff_match: Dictionary = game.last_playoff.matches[playoff_index]
+			var playoff_home: Dictionary = game.club_for_id(str(playoff_match.get("home","")))
+			var playoff_away: Dictionary = game.club_for_id(str(playoff_match.get("away","")))
+			var playoff_winner_club: Dictionary = game.club_for_id(str(playoff_match.get("winner","")))
+			var playoff_label: String = "FINALE" if playoff_index == 2 else "SEMIFINALE "+str(playoff_index+1)
+			var playoff_score: String = str(playoff_match.get("home_goals",playoff_match.get("home_aggregate",0)))+" - "+str(playoff_match.get("away_goals",playoff_match.get("away_aggregate",0)))
+			var tie_note: String = " · "+str(playoff_match.get("decided_by","")) if str(playoff_match.get("decided_by","")) in ["extra_time","penalties"] else ""
+			playoff_body.add_child(_label(playoff_label+"  ·  "+str(playoff_home.get("name",""))+"  "+playoff_score+"  "+str(playoff_away.get("name",""))+"  ·  Vince "+str(playoff_winner_club.get("name",""))+tie_note,10,TEXT))
+		content_box.add_child(playoff_panel)
 	content_box.add_child(_label("COPPE NAZIONALI ED EUROPEE",14,TEXT,true))
 	var cup_grid := GridContainer.new()
 	cup_grid.columns = 2
