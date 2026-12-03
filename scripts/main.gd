@@ -586,23 +586,85 @@ func _show_competitions() -> void:
 	content_box.add_child(fixture_panel)
 
 func _show_training() -> void:
-	content_box.add_child(_section_title("CENTRO ALLENAMENTO","Gestione della condizione e sviluppo dei talenti"))
-	var panel := _panel("PROGRAMMA SETTIMANALE",Vector2(720,320))
-	var box: VBoxContainer = panel.get_child(0)
+	content_box.add_child(_section_title("CENTRO ALLENAMENTO","Programmazione settimanale e sviluppo individuale dei calciatori"))
+	var summary := HBoxContainer.new()
+	summary.add_child(_stat_card("CENTRO SPORTIVO","LIV. "+str(game.facility_level)+"/5,"Qualità delle strutture",ACCENT))
+	summary.add_child(_stat_card("FOCUS SETTIMANALE",game.training_focus,"Si applica alla prossima settimana",GOLD))
+	var development_ready: int = 0
+	for player in game.squad:
+		if int(player.get("overall",0)) < int(player.get("potential",0)) and int(player.get("age",25)) < 36:
+			development_ready += 1
+	summary.add_child(_stat_card("IN SVILUPPO",str(development_ready),"Calciatori con margine di crescita",TEXT))
+	content_box.add_child(summary)
+	var programme := _panel("PROGRAMMA DELLA SQUADRA",Vector2(720,190))
+	var programme_box: VBoxContainer = programme.get_child(0)
 	var focus := _option(["Equilibrato","Recupero","Tecnica","Tattica"],game.training_focus)
-	box.add_child(_field_label("Focus",focus))
-	box.add_child(_label("Recupero aumenta la condizione; tecnica migliora la brillantezza; tattica rafforza il morale. I giovani possono crescere nel tempo.",12,MUTED))
-	box.add_child(_button("APPLICA PROGRAMMA",func(): game.change_training_focus(focus.get_item_text(focus.selected)); _show_tab("Allenamento"),true))
-	content_box.add_child(panel)
+	programme_box.add_child(_field_label("OBIETTIVO SETTIMANALE",focus))
+	programme_box.add_child(_label("La scelta viene applicata quando concludi la prossima giornata: recupero migliora condizione e tempi di rientro, tecnica aumenta la brillantezza, tattica sostiene morale e preparazione.",11,MUTED))
+	programme_box.add_child(_button("SALVA PROGRAMMA SETTIMANALE",func():
+		game.change_training_focus(focus.get_item_text(focus.selected))
+		SaveManager.save_game(game.save_dict())
+		_show_toast("Programma "+game.training_focus+" salvato per la prossima settimana.")
+		_show_tab("Allenamento")
+	,true))
+	content_box.add_child(programme)
+	content_box.add_child(_section_title("PIANI INDIVIDUALI","Assegna un percorso specifico a ogni giocatore. La crescita dipende da età, potenziale e strutture."))
 	var grid := GridContainer.new()
 	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for player in game.squad:
-		var card := _panel(str(player.name),Vector2(220,100))
+		var card := _panel(str(player.get("name","Calciatore")),Vector2(270,190))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var body: VBoxContainer = card.get_child(0)
-		body.add_child(_label(str(player.position)+"  ·  GEN "+str(player.overall),11,TEXT,true))
-		body.add_child(_label("Fitness  "+str(player.fitness)+"%     Forma  "+str(player.sharpness)+"%",10,MUTED))
+		var row := HBoxContainer.new()
+		var portrait := PlayerPortrait.new()
+		portrait.setup(player,game.club,Vector2(58,78))
+		row.add_child(portrait)
+		var player_info := VBoxContainer.new()
+		player_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		player_info.add_child(_label(str(player.get("position",""))+"  ·  "+str(player.get("age",0))+" ANNI",9,MUTED,true))
+		player_info.add_child(_label("GEN "+str(player.get("overall",0))+"   POT "+str(player.get("potential",0)),13,GOLD,true))
+		player_info.add_child(_label("FIT "+str(player.get("fitness",0))+"%   FOR "+str(player.get("sharpness",0))+"%",9,ACCENT))
+		row.add_child(player_info)
+		body.add_child(row)
+		var focus_options: Array = ["Equilibrato","Velocità","Finalizzazione","Regia","Dribbling","Difesa","Fisico"]
+		if str(player.get("position","")) == "POR":
+			focus_options.append("Portiere")
+		var selected_focus: String = str(player.get("development_focus","Equilibrato"))
+		if not focus_options.has(selected_focus):
+			selected_focus = "Equilibrato"
+		var individual_focus := _option(focus_options,selected_focus)
+		body.add_child(_field_label("PIANO INDIVIDUALE",individual_focus))
+		var progress := ProgressBar.new()
+		progress.min_value = 0
+		progress.max_value = 100
+		progress.value = float(player.get("development_progress",0.0))
+		progress.show_percentage = false
+		progress.custom_minimum_size.y = 8
+		body.add_child(progress)
+		var focus_label: String = selected_focus.to_upper()
+		var status_text: String = "POTENZIALE RAGGIUNTO" if int(player.get("overall",0)) >= int(player.get("potential",0)) else "PROGRESSO ALLENAMENTO  "+str(int(progress.value))+"%"
+		if int(player.get("age",25)) >= 36:
+			status_text = "FASE ESPERIENZA"
+		body.add_child(_label(focus_label+"  ·  "+status_text,9,MUTED))
+		var player_id: String = str(player.get("id",""))
+		individual_focus.item_selected.connect(func(index: int):
+			_set_player_development_plan(player_id,individual_focus.get_item_text(index))
+		)
 		grid.add_child(card)
 	content_box.add_child(grid)
+
+func _set_player_development_plan(player_id: String,focus: String) -> void:
+	var result: Dictionary = game.set_player_development_focus(player_id,focus)
+	if str(result.get("status","")) == "Piano aggiornato":
+		SaveManager.save_game(game.save_dict())
+		_show_toast(str(result.get("message","Piano aggiornato")))
+		_show_tab("Allenamento")
+	else:
+		_show_toast(str(result.get("message",result.get("status","Piano non aggiornato"))))
+
 
 func _show_finances() -> void:
 	content_box.add_child(_section_title("FINANZE DEL CLUB","Bilancio, stipendi, investimenti e fiducia della dirigenza"))
