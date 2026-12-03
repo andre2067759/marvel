@@ -3,7 +3,7 @@ class_name OpponentAI
 
 const FORMATIONS := ["4-2-3-1","4-3-3","4-4-2","3-5-2","4-1-4-1","3-4-3"]
 const MENTALITIES := ["Difensiva","Equilibrata","Offensiva","Pressing alto"]
-const STYLES := ["Contropiede","Possesso","Gioco diretto","Ampiezza"]
+const STYLES := ["Contropiede","Possesso","Pressing alto","Ampiezza","Transizioni rapide"]
 
 static func prepare(opponent: Dictionary, squad: Array, user_tactics: Dictionary, is_home: bool, recent_form: int, rng: RandomNumberGenerator) -> Dictionary:
 	var rating := int(opponent.get("rating",65))
@@ -19,9 +19,9 @@ static func prepare(opponent: Dictionary, squad: Array, user_tactics: Dictionary
 	elif user_style == "Contropiede":
 		style = "Possesso"
 	elif user_style == "Gioco diretto":
-		style = "Pressione sulle seconde palle"
+		style = "Pressing alto"
 	else:
-		style = "Gioco diretto"
+		style = "Ampiezza"
 	if user_mentality in ["Offensiva","Pressing alto"]:
 		mentality = "Difensiva"
 	elif rating >= 82 and opponent_attack >= opponent_defence:
