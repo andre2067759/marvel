@@ -12,7 +12,7 @@ func _check(condition: bool,message: String) -> bool:
 
 func _run() -> void:
 	print("[UI SMOKE] Launching main scene...")
-	var scene := load("res://scenes/main.tscn").instantiate()
+	var scene: Variant = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	await process_frame
 	if not _check(scene.content_box == null or scene.title_label != null,"Main scene did not initialize its setup screen or page shell"):
