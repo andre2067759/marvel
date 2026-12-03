@@ -988,7 +988,6 @@ func make_transfer_offer(player_id: String,offer: int,weekly_wage: int) -> Dicti
 		return negotiation
 	return {"status":"Giocatore non disponibile"}
 
-func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictionary:
 func give_team_talk(tone: String) -> Dictionary:
 	var result: Dictionary = DressingRoom.team_talk(squad,tone,dressing_room)
 	if str(result.get("status","")) == "Discorso tenuto":
@@ -1064,6 +1063,7 @@ func respond_transfer_negotiation(player_id: String,accept: bool,weekly_wage: in
 	return response
 
 
+func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictionary:
 	for player in squad:
 		if str(player.id) == player_id:
 			var current_wage: int = int(player.get("wage",0))
