@@ -2,6 +2,8 @@
 
 Football Dynasty 27 is a Windows PC football game designed as a hybrid of deep club management and a controllable 3D matchday experience.
 
+The interface has been rebuilt around a modern premium-football presentation: a cinematic career hub, a squad collection with player cards, a tactical pitch, a staged pre-match presentation and a live 3D match centre. Its visual identity is original and inspired by the clarity and pacing of current football games; it does not reuse EA Sports FC logos, screens or proprietary artwork.
+
 ## Project
 
 - Engine: Godot 4.4.1
@@ -38,11 +40,23 @@ Football Dynasty 27 is a Windows PC football game designed as a hybrid of deep c
 - Training focus, club finances, facility upgrades, board confidence, objectives, inbox and local career saves.
 - Automated gameplay QA and Windows build through GitHub Actions.
 
+## Current game presentation
+
+- Modern horizontal career navigation with live club, wage and budget information.
+- Cinematic stadium dashboard with upcoming match, league table and club news.
+- Player collection cards with overall rating, position, attributes, fitness, potential and direct squad actions.
+- Interactive formation board with drag-and-swap lineup editing.
+- Transfer cards with player portrait, asking price, negotiations, wage, role, contract and bonuses.
+- Pre-match presentation with both clubs, tactical scouting report, starting XI and explicit kickoff confirmation.
+- Upgraded 3D stadium with roof, lighting, crowd, LED advertising boards and animated match events.
+
 ## Run from the editor
 
 1. Install Godot 4.4.1.
 2. Open project.godot.
 3. Run the main scene.
+
+For the packaged Windows version, extract the complete ZIP and keep `FOOTBALL_DYNASTY.exe` and `FOOTBALL_DYNASTY.pck` together in the same folder. Launch the EXE; do not move or rename either file separately.
 
 The game is designed for keyboard and mouse. In the 3D match, use WASD or arrow keys to move, SHIFT to sprint, SPACE to shoot, E to pass, TAB to switch the controlled player, and R to reset the ball.
 
