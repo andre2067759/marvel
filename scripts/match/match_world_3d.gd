@@ -20,6 +20,9 @@ var hud_score: Label
 var hud_hint: Label
 var goal_banner: Label
 var goal_banner_timer: float = 0.0
+var intro_banner: Label
+var fulltime_timer: float = 0.0
+var pending_match_completion: bool = false
 var _rng := RandomNumberGenerator.new()
 var cinematic_timer: float = 0.0
 var cinematic_side: float = 0.0
@@ -48,6 +51,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if match_finished:
+		if fulltime_timer > 0.0:
+			fulltime_timer = maxf(0.0,fulltime_timer-delta)
+			if goal_banner != null:
+				goal_banner.modulate.a = minf(1.0,fulltime_timer/0.4) if fulltime_timer < 0.4 else 1.0
+		if fulltime_timer <= 0.0 and pending_match_completion:
+			pending_match_completion = false
+			match_completed.emit(home_score,away_score)
 		return
 	if intro_timer > 0.0:
 		intro_timer = maxf(0.0,intro_timer-delta)
@@ -58,6 +68,8 @@ func _process(delta: float) -> void:
 			camera_node.position.z = lerpf(100.0,77.0,intro_progress)
 			camera_node.look_at(Vector3(0,0,0),Vector3.UP)
 			camera_node.fov = lerpf(64.0,49.0,intro_progress)
+		if intro_banner != null:
+			intro_banner.modulate.a = clampf(minf((3.6-intro_timer)*1.5,intro_timer*1.5),0.0,1.0)
 		if intro_timer <= 0.0 and hud_hint != null:
 			hud_hint.text = controls_hint
 		return
@@ -86,9 +98,14 @@ func _process(delta: float) -> void:
 		]
 	if match_clock >= 90.0:
 		match_finished = true
+		pending_match_completion = true
+		fulltime_timer = 1.7
+		if goal_banner != null:
+			goal_banner.text = "FINE PARTITA  ·  "+str(home_score)+" - "+str(away_score)
+			goal_banner.visible = true
+			goal_banner.modulate.a = 1.0
 		if hud_hint != null:
-			hud_hint.text = "FINE PARTITA  ·  RISULTATO REGISTRATO NELLA CARRIERA"
-		match_completed.emit(home_score,away_score)
+			hud_hint.text = "FISCHIO FINALE  ·  RISULTATO UFFICIALE"
 		return
 	_update_players(delta)
 	_update_ball(delta)
@@ -592,6 +609,23 @@ func _build_stadium_hud() -> void:
 	goal_banner.add_theme_constant_override("outline_size",7)
 	goal_banner.visible = false
 	root.add_child(goal_banner)
+	intro_banner = Label.new()
+	intro_banner.anchor_left = 0.5
+	intro_banner.anchor_right = 0.5
+	intro_banner.anchor_top = 0.5
+	intro_banner.anchor_bottom = 0.5
+	intro_banner.offset_left = -500
+	intro_banner.offset_right = 500
+	intro_banner.offset_top = -36
+	intro_banner.offset_bottom = 36
+	intro_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	intro_banner.text = str(match_data.get("home",{}).get("name","HOME")).to_upper()+"   VS   "+str(match_data.get("away",{}).get("name","AWAY")).to_upper()
+	intro_banner.add_theme_font_size_override("font_size",25)
+	intro_banner.add_theme_color_override("font_color",Color("#FFFFFF"))
+	intro_banner.add_theme_color_override("font_outline_color",Color("#09131E"))
+	intro_banner.add_theme_constant_override("outline_size",6)
+	root.add_child(intro_banner)
 	var hint_panel := PanelContainer.new()
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
@@ -807,6 +841,8 @@ func _update_camera(delta: float) -> void:
 	camera_node.look_at(Vector3(ball_node.position.x*0.12,0,0),Vector3.UP)
 
 func _input(event: InputEvent) -> void:
+	if intro_timer > 0.0:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_TAB and not players.is_empty():
 			var base_team: String = str(players[controlled_index].team)
