@@ -521,7 +521,7 @@ func _transfer_target_card(player: Dictionary) -> PanelContainer:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body: VBoxContainer = card.get_child(0)
 	body.add_child(_label(str(seller.get("name","Club"))+"  ·  "+str(player.get("age",0))+" anni  ·  "+str(player.get("country","")),10,MUTED))
-	body.add_child(_label("GEN "+str(player.get("overall",0))+"   POT "+str(player.get("potential",0))+"   VALORE "+_money(int(player.get("value",0)))+"   RICHIESTA "+_money(int(player.get("asking_price",0)),12,TEXT,true))
+	body.add_child(_label("GEN "+str(player.get("overall",0))+"   POT "+str(player.get("potential",0))+"   VALORE "+_money(int(player.get("value",0)))+"   RICHIESTA "+_money(int(player.get("asking_price",0))),12,TEXT,true))
 	var controls := HBoxContainer.new()
 	var offer := SpinBox.new()
 	offer.min_value = 0
