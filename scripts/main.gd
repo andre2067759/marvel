@@ -588,7 +588,7 @@ func _show_competitions() -> void:
 func _show_training() -> void:
 	content_box.add_child(_section_title("CENTRO ALLENAMENTO","Programmazione settimanale e sviluppo individuale dei calciatori"))
 	var summary := HBoxContainer.new()
-	summary.add_child(_stat_card("CENTRO SPORTIVO","LIV. "+str(game.facility_level)+"/5,"Qualità delle strutture",ACCENT))
+	summary.add_child(_stat_card("CENTRO SPORTIVO","LIV. "+str(game.facility_level)+"/5","Qualità delle strutture",ACCENT))
 	summary.add_child(_stat_card("FOCUS SETTIMANALE",game.training_focus,"Si applica alla prossima settimana",GOLD))
 	var development_ready: int = 0
 	for player in game.squad:
