@@ -686,7 +686,6 @@ func simulate_entire_week() -> void:
 			var away_id: String = str(fixture.away)
 			var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
 			var away_players: Array = _starting_players() if away_id == str(club.id) else _best_eleven(squads_by_club.get(away_id,[]))
-			var home_base: Dictionary = {"mentality":"Equilibrata","style":"Possesso"}
 			var away_base: Dictionary = {"mentality":"Equilibrata","style":"Contropiede"}
 			var home_tactics: Dictionary = OpponentAI.prepare(club_for_id(home_id),home_players,away_base,true,rng.randi_range(-2,2),rng)
 			var away_tactics: Dictionary = OpponentAI.prepare(club_for_id(away_id),away_players,home_tactics,false,rng.randi_range(-2,2),rng)
