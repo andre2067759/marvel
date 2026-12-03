@@ -534,6 +534,27 @@ func _available_bench() -> Array:
 	)
 	return result
 
+func _club_recent_form(target_club_id: String) -> int:
+	var completed: Array = []
+	for fixture in fixtures:
+		if bool(fixture.get("played",false)) and (str(fixture.get("home","")) == target_club_id or str(fixture.get("away","")) == target_club_id):
+			completed.append(fixture)
+	for fixture in paired_fixtures:
+		if bool(fixture.get("played",false)) and (str(fixture.get("home","")) == target_club_id or str(fixture.get("away","")) == target_club_id):
+			completed.append(fixture)
+	completed.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("week",0)) > int(b.get("week",0)))
+	var points: int = 0
+	var matches_count: int = mini(5,completed.size())
+	for index in range(matches_count):
+		var fixture: Dictionary = completed[index]
+		var is_home: bool = str(fixture.get("home","")) == target_club_id
+		var goals_for: int = int(fixture.get("home_goals",0)) if is_home else int(fixture.get("away_goals",0))
+		var goals_against: int = int(fixture.get("away_goals",0)) if is_home else int(fixture.get("home_goals",0))
+		if goals_for > goals_against: points += 3
+		elif goals_for == goals_against: points += 1
+	if matches_count == 0:
+		return 0
+	return int(round(float(points)/float(matches_count)))
 func begin_match() -> bool:
 	if not current_match.is_empty() and not bool(current_match.get("finished",false)):
 		return true
@@ -546,7 +567,7 @@ func begin_match() -> bool:
 	var opponent_id: String = away_id if home_id == str(club.id) else home_id
 	var opponent_club: Dictionary = club_for_id(opponent_id)
 	var opponent_squad: Array = _best_eleven(squads_by_club.get(opponent_id,[]))
-	var cpu_tactics: Dictionary = OpponentAI.prepare(opponent_club,opponent_squad,user_tactics,home_id == opponent_id,0,rng)
+	var cpu_tactics: Dictionary = OpponentAI.prepare(opponent_club,opponent_squad,user_tactics,home_id == opponent_id,_club_recent_form(opponent_id),rng)
 	var home_tactics: Dictionary = user_tactics if home_id == str(club.id) else cpu_tactics
 	var away_tactics: Dictionary = user_tactics if away_id == str(club.id) else cpu_tactics
 	var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
@@ -559,7 +580,7 @@ func begin_match() -> bool:
 	current_match["user_club_id"] = str(club.id)
 	current_match["user_is_home"] = home_id == str(club.id)
 	current_match["opponent_tactics"] = cpu_tactics.duplicate(true)
-	opponent_reports.push_front({"week":week,"club":opponent_club.get("name","Avversario"),"tactics":cpu_tactics.duplicate(true)})
+	opponent_reports.push_front({"week":week,"club":opponent_club.get("name","Avversario"),"tactics":cpu_tactics.duplicate(true),"recent_form":_club_recent_form(opponent_id)})
 	while opponent_reports.size() > 12:
 		opponent_reports.pop_back()
 	current_match["home_bench"] = _available_bench() if home_id == str(club.id) else []
@@ -687,8 +708,8 @@ func simulate_entire_week() -> void:
 			var home_players: Array = _starting_players() if home_id == str(club.id) else _best_eleven(squads_by_club.get(home_id,[]))
 			var away_players: Array = _starting_players() if away_id == str(club.id) else _best_eleven(squads_by_club.get(away_id,[]))
 			var away_base: Dictionary = {"mentality":"Equilibrata","style":"Contropiede"}
-			var home_tactics: Dictionary = OpponentAI.prepare(club_for_id(home_id),home_players,away_base,true,rng.randi_range(-2,2),rng)
-			var away_tactics: Dictionary = OpponentAI.prepare(club_for_id(away_id),away_players,home_tactics,false,rng.randi_range(-2,2),rng)
+			var home_tactics: Dictionary = OpponentAI.prepare(club_for_id(home_id),home_players,away_base,true,_club_recent_form(home_id),rng)
+			var away_tactics: Dictionary = OpponentAI.prepare(club_for_id(away_id),away_players,home_tactics,false,_club_recent_form(away_id),rng)
 			var match_data: Dictionary = MatchEngine.start_match(
 				club_for_id(home_id),club_for_id(away_id),
 				home_players,away_players,home_tactics,away_tactics,rng.randi()
