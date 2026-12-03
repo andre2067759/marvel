@@ -620,10 +620,11 @@ func _spawn_ball() -> void:
 
 func _build_camera() -> void:
 	camera_node = Camera3D.new()
-	camera_node.position = Vector3(0,78,100)
+	camera_node.position = Vector3(0,53,68)
 	camera_node.rotation_degrees = Vector3(-34,0,0)
-	camera_node.fov = 64
+	camera_node.fov = 62
 	camera_node.current = true
+	camera_node.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(camera_node)
 	camera_node.look_at(Vector3(0,0,0),Vector3.UP)
 
@@ -992,12 +993,14 @@ func _update_camera(delta: float) -> void:
 	if ball_node == null or camera_node == null:
 		return
 	var is_goal_cinematic: bool = cinematic_timer > 0.0
-	var target_height: float = 49.0 if is_goal_cinematic else 58.0
-	var target_depth: float = 64.0 if is_goal_cinematic else 77.0
-	var target_x: float = clampf(ball_node.position.x*0.24,-11.0,11.0) if is_goal_cinematic else clampf(ball_node.position.x*0.18,-8.0,8.0)
-	var desired := Vector3(target_x,target_height,target_depth)
-	camera_node.position = camera_node.position.lerp(desired,clampf(delta*(1.15 if is_goal_cinematic else 0.35),0.0,1.0))
-	camera_node.look_at(Vector3(ball_node.position.x*0.12,0,0),Vector3.UP)
+	var target_height: float = 46.0 if is_goal_cinematic else 53.0
+	var target_depth: float = 58.0 if is_goal_cinematic else 68.0
+	var target_x: float = clampf(ball_node.position.x*0.22,-10.0,10.0)
+	var target_z: float = clampf(ball_node.position.z*0.22,-9.0,9.0)
+	var desired := Vector3(target_x,target_height,target_depth+target_z)
+	camera_node.position = camera_node.position.lerp(desired,clampf(delta*(1.55 if is_goal_cinematic else 0.48),0.0,1.0))
+	var look_target := Vector3(ball_node.position.x*0.16,0,ball_node.position.z*0.13)
+	camera_node.look_at(look_target,Vector3.UP)
 
 func _input(event: InputEvent) -> void:
 	if intro_timer > 0.0:
