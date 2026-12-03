@@ -3,6 +3,8 @@ class_name GameState
 
 const LEAGUE_PAIRS := {"ITA":"ITA2","ITA2":"ITA","ENG":"ENG2","ENG2":"ENG","ESP":"ESP2","ESP2":"ESP","GER":"GER2","GER2":"GER","FRA":"FRA2","FRA2":"FRA"}
 const TOP_LEAGUES := ["ITA","ENG","ESP","GER","FRA"]
+const DEVELOPMENT_FOCI := ["Equilibrato","Velocità","Finalizzazione","Regia","Dribbling","Difesa","Fisico","Portiere"]
+const TRAINING_FOCI := ["Equilibrato","Recupero","Tecnica","Tattica"]
 
 var manager_name: String = "Allenatore"
 var season: String = "2026/27"
@@ -943,29 +945,118 @@ func renew_contract(player_id: String,new_weekly_wage: int,years: int) -> Dictio
 func _currency(value: int) -> String:
 	return "€ "+str(value)
 
-func change_training_focus(focus: String) -> void:
-	training_focus = focus
+func set_player_development_focus(player_id: String,focus: String) -> Dictionary:
+	if not DEVELOPMENT_FOCI.has(focus):
+		return {"status":"Piano non valido","message":"Il piano di sviluppo selezionato non è disponibile."}
 	for player in squad:
-		if focus == "Recupero":
-			player.fitness = mini(100,int(player.fitness)+5)
-		elif focus == "Tecnica":
-			player.sharpness = mini(100,int(player.sharpness)+3)
-		elif focus == "Tattica":
-			player.morale = mini(100,int(player.morale)+1)
+		if str(player.get("id","")) != player_id:
+			continue
+		if focus == "Portiere" and str(player.get("position","")) != "POR":
+			return {"status":"Ruolo incompatibile","message":"Il lavoro specifico da portiere è riservato ai portieri."}
+		player["development_focus"] = focus
+		player["development_progress"] = float(player.get("development_progress",0.0))
+		player["overall_development_xp"] = float(player.get("overall_development_xp",0.0))
+		_add_message("Piano individuale aggiornato",str(player.get("name","Il calciatore"))+" seguirà il programma "+focus+".")
+		return {"status":"Piano aggiornato","message":"Piano individuale di "+str(player.get("name","Il calciatore"))+" impostato su "+focus+"."}
+	return {"status":"Calciatore non trovato","message":"Il calciatore non è più nella rosa."}
+
+func _development_attribute_for_player(player: Dictionary,focus: String) -> String:
+	match focus:
+		"Velocità":
+			return "pace"
+		"Finalizzazione":
+			return "shooting"
+		"Regia":
+			return "passing"
+		"Dribbling":
+			return "dribbling"
+		"Difesa":
+			return "defending"
+		"Fisico":
+			return "physical"
+		"Portiere":
+			return "keeping"
+		_:
+			var position: String = str(player.get("position",""))
+			if position == "POR":
+				return "keeping"
+			if position in ["DC","TD","TS","CDC"]:
+				return "defending"
+			if position == "CC":
+				return "passing"
+			return "shooting"
+
+func change_training_focus(focus: String) -> void:
+	if not TRAINING_FOCI.has(focus):
+		return
+	# Selecting a programme schedules it for the next training week.
+	# It must not grant an immediate, repeatable attribute or fitness boost.
+	training_focus = focus
 
 func train_week() -> void:
-	change_training_focus(training_focus)
+	var global_multiplier: float = 1.0
+	match training_focus:
+		"Recupero":
+			global_multiplier = 0.45
+		"Tecnica":
+			global_multiplier = 1.20
+		"Tattica":
+			global_multiplier = 0.95
 	for player in squad:
-		if int(player.get("injury_weeks",0)) > 0:
-			player.injury_weeks = maxi(0,int(player.injury_weeks)-1)
-			if training_focus == "Recupero":
-				player.injury_weeks = maxi(0,int(player.injury_weeks)-1)
+		var injury_weeks: int = int(player.get("injury_weeks",0))
+		if injury_weeks > 0:
+			player["injury_weeks"] = maxi(0,injury_weeks-(2 if training_focus == "Recupero" else 1))
+			player["fitness"] = mini(100,int(player.get("fitness",80))+5)
 			continue
-		if int(player.get("suspension_weeks",0)) > 0:
-			player.suspension_weeks = maxi(0,int(player.suspension_weeks)-1)
-		if int(player.age) < 24 and int(player.overall) < int(player.potential) and training_focus != "Recupero":
-			if rng.randf() < 0.12:
-				player.overall = mini(int(player.potential),int(player.overall)+1)
+		var suspension_weeks: int = int(player.get("suspension_weeks",0))
+		if suspension_weeks > 0:
+			player["suspension_weeks"] = maxi(0,suspension_weeks-1)
+		match training_focus:
+			"Recupero":
+				player["fitness"] = mini(100,int(player.get("fitness",80))+9)
+				player["sharpness"] = mini(100,int(player.get("sharpness",70))+1)
+			"Tecnica":
+				player["fitness"] = maxi(45,int(player.get("fitness",80))-1)
+				player["sharpness"] = mini(100,int(player.get("sharpness",70))+4)
+			"Tattica":
+				player["fitness"] = mini(100,int(player.get("fitness",80))+2)
+				player["sharpness"] = mini(100,int(player.get("sharpness",70))+1)
+				player["morale"] = mini(100,int(player.get("morale",65))+2)
+			_:
+				player["fitness"] = mini(100,int(player.get("fitness",80))+4)
+				player["sharpness"] = mini(100,int(player.get("sharpness",70))+2)
+		var focus: String = str(player.get("development_focus","Equilibrato"))
+		if not DEVELOPMENT_FOCI.has(focus):
+			focus = "Equilibrato"
+			player["development_focus"] = focus
+		var potential: int = int(player.get("potential",int(player.get("overall",60))))
+		var overall: int = int(player.get("overall",60))
+		var age: int = int(player.get("age",25))
+		if overall >= potential or age >= 36:
+			continue
+		var age_factor: float = 1.55 if age <= 20 else 1.25 if age <= 23 else 0.85 if age <= 27 else 0.55 if age <= 30 else 0.25
+		var potential_gap_factor: float = clampf(float(potential-overall)/15.0,0.25,1.0)
+		var facility_factor: float = 0.85+float(clampi(facility_level,1,5))*0.08
+		var training_gain: float = 8.0*age_factor*potential_gap_factor*facility_factor*global_multiplier
+		var attributes: Dictionary = player.get("attributes",{})
+		var target_attribute: String = _development_attribute_for_player(player,focus)
+		var target_value: int = int(attributes.get(target_attribute,0))
+		if target_value < 99:
+			var progress: float = float(player.get("development_progress",0.0))+training_gain
+			if progress >= 100.0:
+				attributes[target_attribute] = mini(99,target_value+1)
+				progress -= 100.0
+				_add_message("Progressi individuali",str(player.get("name","Un calciatore"))+" ha migliorato "+target_attribute+".")
+			player["development_progress"] = clampf(progress,0.0,99.99)
+			player["attributes"] = attributes
+		var overall_xp: float = float(player.get("overall_development_xp",0.0))+training_gain*0.48
+		if overall_xp >= 250.0 and overall < potential:
+			player["overall"] = mini(potential,overall+1)
+			overall_xp -= 250.0
+			player["value"] = int(float(player.get("value",0))*1.12)
+			_add_message("Crescita del calciatore",str(player.get("name","Un calciatore"))+" è salito a GEN "+str(player.get("overall",overall+1))+".")
+		player["overall_development_xp"] = clampf(overall_xp,0.0,249.99)
+
 
 func save_dict() -> Dictionary:
 	return {
