@@ -5,6 +5,8 @@ const GENERATED_DATABASE_PATH := "res://data/generated/current_rosters.json"
 static var _external_database_cache: Dictionary = {}
 static var _external_database_loaded: bool = false
 
+const PLAYER_PERSONALITIES := ["Leader","Professionista","Ambizioso","Riservato","Carismatico","Impulsivo"]
+
 const LEAGUES := {
 	"ITA": {"name":"Serie A","country":"Italia","teams":20,"tier":1},
 	"ITA2": {"name":"Serie B","country":"Italia","teams":20,"tier":2,"parent":"ITA"},
@@ -182,7 +184,7 @@ static func _make_player(club_id: String, index: int, player_name: String, posit
 	if position in ["AD","AS","ATT"]:
 		attributes.pace = clampi(overall+rng.randi_range(2,15),35,99)
 		attributes.shooting = clampi(overall+rng.randi_range(-2,14),30,99)
-	return {"id":club_id+"_p"+str(index)+"_"+str(rng.randi_range(1000,9999)),"name":player_name,"position":position,"overall":overall,"potential":potential,"age":age,"country":country,"value":value,"wage":int(maxf(1200.0,float(overall*overall)*10.0)),"contract_years":rng.randi_range(1,4),"morale":rng.randi_range(65,92),"fitness":rng.randi_range(85,100),"sharpness":rng.randi_range(60,90),"attributes":attributes,"number":index+1,"role":"Importante" if overall>=83 else "Rotazione","real_seed":real_seed,"appearances":0,"goals":0,"assists":0}
+	return {"id":club_id+"_p"+str(index)+"_"+str(rng.randi_range(1000,9999)),"name":player_name,"position":position,"overall":overall,"potential":potential,"age":age,"country":country,"value":value,"wage":int(maxf(1200.0,float(overall*overall)*10.0)),"contract_years":rng.randi_range(1,4),"morale":rng.randi_range(65,92),"fitness":rng.randi_range(85,100),"sharpness":rng.randi_range(60,90),"attributes":attributes,"number":index+1,"role":"Importante" if overall>=83 else "Rotazione","personality":PLAYER_PERSONALITIES[rng.randi_range(0,PLAYER_PERSONALITIES.size()-1)],"real_seed":real_seed,"appearances":0,"goals":0,"assists":0}
 
 static func position_group(position: String) -> String:
 	if position == "POR":
