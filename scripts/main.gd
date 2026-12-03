@@ -20,6 +20,7 @@ var _match_pitch: FootballPitch
 var _match_log: RichTextLabel
 var _match_score: Label
 var _match_action_box: HBoxContainer
+var _match_clock_label: Label
 var _match_stats_label: Label
 
 func _ready() -> void:
@@ -648,6 +649,11 @@ func _show_inbox() -> void:
 		content_box.add_child(panel)
 
 func _show_match() -> void:
+	_match_score = null
+	_match_clock_label = null
+	_match_stats_label = null
+	_match_log = null
+	_match_action_box = null
 	content_box.add_child(_section_title("MATCHDAY","Partita live · cronaca minuto per minuto"))
 	if game.current_match.is_empty():
 		if not game.begin_match():
@@ -674,8 +680,9 @@ func _show_match() -> void:
 	_match_score = _label(str(match_data.home.name)+"   "+str(match_data.home_goals)+"  -  "+str(match_data.away_goals)+"   "+str(match_data.away.name),22,TEXT,true)
 	_match_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_box.add_child(_match_score)
-	score_box.add_child(_label("MINUTO "+str(match_data.minute)+"  ·  POSSESSO "+str(match_data.home_possession)+"% - "+str(100-int(match_data.home_possession))+"%",11,MUTED))
-	score_box.get_child(1).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_match_clock_label = _label("MINUTO "+str(match_data.minute)+"  ·  POSSESSO "+str(match_data.home_possession)+"% - "+str(100-int(match_data.home_possession))+"%",11,MUTED)
+	_match_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_box.add_child(_match_clock_label)
 	clubs_row.add_child(score_box)
 	clubs_row.add_child(_crest(match_data.away,74))
 	content_box.add_child(clubs_row)
@@ -702,6 +709,7 @@ func _show_match() -> void:
 	match_world.connect("match_completed",Callable(self,"_on_3d_match_completed"))
 	match_viewport.add_child(match_world)
 	content_box.add_child(viewport_holder)
+	content_box.add_child(_build_live_manager_panel(match_data))
 	content_box.add_child(_label("PARTITA GIOCABILE 3D  ·  WASD/FRECCE MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RIPOSIZIONA",10,ACCENT,true))
 	content_box.add_child(_label("La partita 3D dura 90 secondi reali: il risultato viene registrato in campionato al fischio finale.",10,MUTED))
 	_match_log = RichTextLabel.new()
@@ -719,6 +727,80 @@ func _show_match() -> void:
 	if bool(match_data.finished):
 		_match_action_box.add_child(_button("CONCLUDI GIORNATA",Callable(self,"_finish_week"),true))
 	content_box.add_child(_match_action_box)
+
+func _build_live_manager_panel(match_data: Dictionary) -> Control:
+	var panel := _panel("GESTIONE DALLA PANCHINA",Vector2(760,230))
+	var body: VBoxContainer = panel.get_child(0)
+	var team_key: String = "home" if bool(match_data.get("user_is_home",true)) else "away"
+	var active_players: Array = match_data.get(team_key+"_squad",[])
+	var bench_players: Array = match_data.get(team_key+"_bench",[])
+	var used: int = int(match_data.get("substitutions_used",0))
+	var windows: Array = match_data.get("substitution_windows_used",[])
+	body.add_child(_label("CAMBI UTILIZZATI  "+str(used)+" / 5    ·    FINESTRE UTILIZZATE  "+str(windows.size())+" / 3    ·    MINUTO "+str(match_data.get("minute",0)),10,GOLD,true))
+	var substitution_row := HBoxContainer.new()
+	substitution_row.add_theme_constant_override("separation",10)
+	var outgoing := OptionButton.new()
+	outgoing.custom_minimum_size = Vector2(250,42)
+	for player in active_players:
+		outgoing.add_item(str(player.get("position",""))+" · "+str(player.get("name","Calciatore"))+"  ("+str(player.get("overall",0))+")")
+		outgoing.set_item_metadata(outgoing.item_count-1,str(player.get("id","")))
+	if outgoing.item_count > 0:
+		outgoing.select(0)
+	var incoming := OptionButton.new()
+	incoming.custom_minimum_size = Vector2(250,42)
+	for player in bench_players:
+		incoming.add_item(str(player.get("position",""))+" · "+str(player.get("name","Calciatore"))+"  ("+str(player.get("overall",0))+")")
+		incoming.set_item_metadata(incoming.item_count-1,str(player.get("id","")))
+	if incoming.item_count > 0:
+		incoming.select(0)
+	else:
+		incoming.add_item("Nessuna riserva disponibile")
+	incoming.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	substitution_row.add_child(_field_label("ESCE",outgoing))
+	substitution_row.add_child(_field_label("ENTRA",incoming))
+	var substitute_button := _button("EFFETTUA CAMBIO",func():
+		if outgoing.item_count > 0 and incoming.item_count > 0 and outgoing.selected >= 0 and incoming.selected >= 0:
+			_make_live_substitution(str(outgoing.get_item_metadata(outgoing.selected)),str(incoming.get_item_metadata(incoming.selected)))
+	,true)
+	substitute_button.disabled = bench_players.is_empty() or used >= 5 or active_players.is_empty()
+	substitution_row.add_child(substitute_button)
+	body.add_child(substitution_row)
+	var tactical_row := HBoxContainer.new()
+	tactical_row.add_theme_constant_override("separation",10)
+	var tactics: Dictionary = match_data.get(team_key+"_tactics",{})
+	var formation := _option(["4-3-3","4-2-3-1","3-5-2","3-4-3","4-4-2","4-1-4-1"],str(tactics.get("formation",game.formation)))
+	var mentality := _option(["Difensiva","Equilibrata","Offensiva"],str(tactics.get("mentality",game.mentality)))
+	var style := _option(["Possesso","Pressing alto","Contropiede","Ampiezza","Transizioni rapide"],str(tactics.get("style",game.play_style)))
+	formation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mentality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	style.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tactical_row.add_child(_field_label("MODULO",formation))
+	tactical_row.add_child(_field_label("MENTALITÀ",mentality))
+	tactical_row.add_child(_field_label("STILE",style))
+	tactical_row.add_child(_button("APPLICA",func():
+		_apply_live_match_tactics(formation.get_item_text(formation.selected),mentality.get_item_text(mentality.selected),style.get_item_text(style.selected))
+	,true))
+	body.add_child(tactical_row)
+	body.add_child(_label("I cambi incidono sulla formazione attiva e sulle valutazioni; le istruzioni modificano subito il rendimento simulato della squadra.",10,MUTED))
+	return panel
+
+func _make_live_substitution(outgoing_id: String,incoming_id: String) -> void:
+	var result: Dictionary = game.make_match_substitution(outgoing_id,incoming_id)
+	if str(result.get("status","")) != "Cambio effettuato":
+		_show_toast(str(result.get("message",result.get("status","Cambio non riuscito"))))
+		return
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message","Cambio effettuato")))
+	_show_tab("Partita")
+
+func _apply_live_match_tactics(new_formation: String,new_mentality: String,new_style: String) -> void:
+	var result: Dictionary = game.apply_match_tactics(new_formation,new_mentality,new_style)
+	if str(result.get("status","")) != "Tattiche aggiornate":
+		_show_toast(str(result.get("message",result.get("status","Modifica non riuscita"))))
+		return
+	SaveManager.save_game(game.save_dict())
+	_show_toast(str(result.get("message","Tattiche aggiornate")))
+	_show_tab("Partita")
 
 func _upgrade_facilities() -> void:
 	var result: Dictionary = game.upgrade_facilities()
@@ -779,6 +861,8 @@ func _refresh_match_header() -> void:
 	var m: Dictionary = game.current_match
 	if _match_score != null:
 		_match_score.text = str(m.home.name)+"   "+str(m.home_goals)+"  -  "+str(m.away_goals)+"   "+str(m.away.name)
+	if _match_clock_label != null:
+		_match_clock_label.text = "MINUTO "+str(m.get("minute",0))+"  ·  POSSESSO "+str(m.get("home_possession",50))+"% - "+str(100-int(m.get("home_possession",50)))+"%"
 	if _match_pitch != null:
 		_match_pitch.set_match_data(m)
 	if _match_stats_label != null:
@@ -811,7 +895,7 @@ func _finish_week() -> void:
 
 func _make_offer(player_id: String,offer: int,wage: int) -> void:
 	var result: Dictionary = game.make_transfer_offer(player_id,offer,wage)
-	_show_toast(str(result.get("status","Nessuna risposta")))
+	_show_toast(str(result.get("message",result.get("status","Nessuna risposta"))))
 	_build_shell()
 	_show_tab("Mercato")
 
@@ -908,6 +992,9 @@ func _player_card(player: Dictionary) -> PanelContainer:
 		stat_row.add_child(_label(str(int(bar.value)),9,TEXT,true))
 		box.add_child(stat_row)
 	box.add_child(_label("FIT "+str(player.fitness)+"%   MOR "+str(player.morale),9,ACCENT))
+	var average_rating: float = float(player.get("average_rating",0.0))
+	var rating_text: String = "—" if int(player.get("appearances",0)) == 0 else str(snappedf(average_rating,0.01))
+	box.add_child(_label("PRES "+str(player.get("appearances",0))+"  ·  GOL "+str(player.get("goals",0))+"  ·  ASS "+str(player.get("assists",0))+"  ·  MEDIA "+rating_text,9,TEXT))
 	var actions := HBoxContainer.new()
 	var player_id: String = str(player.id)
 	card.set_meta("player_id",player_id)
@@ -957,6 +1044,9 @@ func _show_player_profile(player: Dictionary) -> void:
 	box.add_child(_label("FORMA "+str(player.sharpness)+"%     FITNESS "+str(player.fitness)+"%     MORALE "+str(player.morale),12,ACCENT))
 	box.add_child(_label("INFORTUNI "+str(player.get("injury_weeks",0))+" sett.  ·  SQUALIFICA "+str(player.get("suspension_weeks",0))+" sett.",11,Color("#F18B8B") if int(player.get("injury_weeks",0)) > 0 else MUTED))
 	box.add_child(_label("AMMONIZIONI "+str(player.get("yellow_cards",0))+"  ·  ESPULSIONI "+str(player.get("red_cards",0)),11,MUTED))
+	var profile_average: String = "—" if int(player.get("appearances",0)) == 0 else str(snappedf(float(player.get("average_rating",0.0)),0.01))
+	box.add_child(_label("PRESENZE "+str(player.get("appearances",0))+"  ·  GOL "+str(player.get("goals",0))+"  ·  ASSIST "+str(player.get("assists",0)),12,TEXT,true))
+	box.add_child(_label("MEDIA VOTO "+profile_average+"  ·  ULTIMA PAGELLA "+str(player.get("last_rating","—")),11,ACCENT))
 	box.add_child(_label("INGAGGIO "+_money(int(player.wage))+" / settimana  ·  CONTRATTO "+str(player.get("contract_years",2))+" STAGIONI",12,MUTED))
 	var renewal_controls := HBoxContainer.new()
 	var wage_offer := SpinBox.new()
