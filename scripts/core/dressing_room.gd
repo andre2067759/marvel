@@ -29,9 +29,12 @@ static func weekly_update(squad: Array, starters: Array, result: Dictionary, tra
 		var player_id := str(player.get("id",""))
 		var is_starter := starters.has(player_id)
 		var morale := int(player.get("morale",65))
+		var unavailable: bool = int(player.get("injury_weeks",0)) > 0 or int(player.get("suspension_weeks",0)) > 0
 		if is_starter:
 			starter_count += 1
 			morale += 1
+			player["consecutive_bench_matches"] = 0
+		elif unavailable:
 			player["consecutive_bench_matches"] = 0
 		else:
 			player["consecutive_bench_matches"] = int(player.get("consecutive_bench_matches",0))+1
