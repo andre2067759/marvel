@@ -22,6 +22,8 @@ var _rng := RandomNumberGenerator.new()
 var cinematic_timer: float = 0.0
 var cinematic_side: float = 0.0
 var camera_base_fov: float = 49.0
+var intro_timer: float = 3.6
+var controls_hint: String = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET"
 
 const PITCH_LENGTH := 105.0
 const PITCH_WIDTH := 68.0
@@ -39,11 +41,17 @@ func _ready() -> void:
 	_spawn_ball()
 	_build_camera()
 	_build_stadium_hud()
+	if hud_hint != null:
+		hud_hint.text = "PRESENTAZIONE UFFICIALE  ·  LE SQUADRE ENTRANO IN CAMPO"
 
 func _process(delta: float) -> void:
 	if match_finished:
 		return
 	match_clock += delta
+	if intro_timer > 0.0:
+		intro_timer = maxf(0.0,intro_timer-delta)
+		if intro_timer <= 0.0 and hud_hint != null and cinematic_timer <= 0.0:
+			hud_hint.text = controls_hint
 	if cinematic_timer > 0.0:
 		cinematic_timer = maxf(0.0,cinematic_timer-delta)
 		if camera_node != null:
@@ -51,7 +59,7 @@ func _process(delta: float) -> void:
 			camera_node.position.x += sin(match_clock*32.0)*delta*cinematic_timer*0.22
 	else:
 		if camera_node != null:
-			camera_node.fov = lerpf(camera_node.fov,camera_base_fov,clampf(delta*2.0,0.0,1.0))
+			camera_node.fov = lerpf(camera_node.fov,62.0 if intro_timer > 0.0 else camera_base_fov,clampf(delta*0.75,0.0,1.0))
 	if hud_score != null:
 		var displayed_minute: int = clampi(int(floor(match_clock))+1,1,90)
 		hud_score.text = "%02d'   %s   %d  -  %d   %s" % [
@@ -511,9 +519,9 @@ func _spawn_ball() -> void:
 
 func _build_camera() -> void:
 	camera_node = Camera3D.new()
-	camera_node.position = Vector3(0,58,77)
+	camera_node.position = Vector3(0,78,100)
 	camera_node.rotation_degrees = Vector3(-34,0,0)
-	camera_node.fov = 49
+	camera_node.fov = 64
 	camera_node.current = true
 	add_child(camera_node)
 	camera_node.look_at(Vector3(0,0,0),Vector3.UP)
@@ -570,7 +578,7 @@ func _build_stadium_hud() -> void:
 	hint_panel.add_theme_stylebox_override("panel",hint_style)
 	root.add_child(hint_panel)
 	hud_hint = Label.new()
-	hud_hint.text = "WASD MOVIMENTO  ·  SHIFT SCATTO  ·  SPAZIO TIRO  ·  E PASSAGGIO  ·  TAB CAMBIA GIOCATORE  ·  R RESET"
+	hud_hint.text = controls_hint
 	hud_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_hint.add_theme_font_size_override("font_size",12)
 	hud_hint.add_theme_color_override("font_color",Color("#E2EBF4"))
